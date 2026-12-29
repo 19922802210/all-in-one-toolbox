@@ -176,6 +176,15 @@ function menuItems(msg, faved) {
 
 const errorText = (error) => (error ? `${error.message}（${error.code}）` : '');
 
+// 给界面用的消息：补上收藏状态、是否正在生成、错误文案
+function decorateMessages(list, { streamingId = '', isFav = () => false } = {}) {
+  return list.map((m) => Object.assign({}, m, {
+    fav: isFav(m),
+    streaming: m.id === streamingId,
+    errText: errorText(m.error)
+  }));
+}
+
 // ---------- 生成流程 ----------
 
 const plainError = (e) => ({ code: (e && e.code) || 'E_UNKNOWN', message: (e && e.message) || '生成失败，请重试', retryable: !e || e.retryable !== false });
@@ -207,6 +216,6 @@ module.exports = {
   retireDate, modelOptions, isRetired,
   promptList, resolvePromptId, systemPromptText, addCustomPrompt, removeCustomPrompt,
   clampRounds, clampTemperature, inputHeight,
-  favType, favPayload, menuItems, errorText,
+  favType, favPayload, menuItems, errorText, decorateMessages,
   resultToPatch, generateReply
 };
