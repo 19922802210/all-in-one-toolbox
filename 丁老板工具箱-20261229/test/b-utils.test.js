@@ -73,9 +73,34 @@ test('模型与工具配置', () => {
   assert.strictEqual(models.modelStatus('deepseek-v4.1-flash-1017', edge), 'retired');
   assert.deepStrictEqual(models.resolveModel('deepseek-v4.1-flash', edge), { model: 'hy4-flash', replaced: true });
   assert.deepStrictEqual(models.resolveModel('hy4', edge), { model: 'hy4', replaced: false });
+  // 不得保留 replacement 字段，也不得出现 1214（不在赠送清单）
+  models.MODELS.forEach((m) => assert.strictEqual(m.replacement, undefined));
+  assert.ok(!JSON.stringify(models.MODELS).includes('1214'));
+  assert.ok(!JSON.stringify(models.MODELS).match(/hy3|hy4-preview/));
   assert.strictEqual(TOOLS.length, 11);
   for (const t of TOOLS) {
     assert.ok(app.pages.includes(t.path.slice(1)), t.path);
     assert.ok(icons.ICONS[t.icon], t.icon);
   }
+});
+
+test('base64：非法输入抛 E_BASE64（含非法 UTF-8）；中文往返', () => {
+  assert.strictEqual(base64.decode(base64.encode('张三 示例公司 😀')), '张三 示例公司 😀');
+  for (const bad of ['!!!', 'abc', '/w==']) {
+    assert.throws(() => base64.decode(bad), (e) => e.code === 'E_BASE64', bad);
+  }
+});
+
+test('design §15 导出形式：Node 里 require 不访问 wx', () => {
+  assert.strictEqual(typeof global.wx, 'undefined');
+  const keys = (m) => Object.keys(require(m)).sort();
+  assert.deepStrictEqual(keys('../services/ai'), ['chat', 'createAi', 'image', 'saveImage', 'setMock', 'stream', 'support']);
+  assert.deepStrictEqual(keys('../services/usage'), ['createUsage', 'record', 'reset', 'summary']);
+  assert.deepStrictEqual(keys('../utils/storage').filter((k) => ['storage', 'createStorage'].includes(k)), ['createStorage', 'storage']);
+  assert.deepStrictEqual(keys('../utils/format'), ['formatDate', 'formatDateTime', 'formatNumber', 'formatSize', 'greeting', 'weekday']);
+  assert.deepStrictEqual(keys('../utils/token'), ['estimateMessages', 'estimateTokens']);
+  assert.deepStrictEqual(keys('../utils/theme'), ['apply', 'resolve', 'systemTheme']);
+  assert.deepStrictEqual(keys('../utils/clipboard'), ['copy']);
+  assert.deepStrictEqual(keys('../utils/guard'), ['createLocker', 'throttle']);
+  assert.deepStrictEqual(keys('../utils/backup'), ['applyBackup', 'buildBackup', 'exportToFile', 'readFromChosenFile', 'validateBackup']);
 });
