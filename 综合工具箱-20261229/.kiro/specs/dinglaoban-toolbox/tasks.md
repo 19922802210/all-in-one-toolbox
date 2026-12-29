@@ -1,7 +1,7 @@
-# 任务清单：丁老板工具箱
+# 任务清单：综合工具箱
 
 依据：`requirements.md`（R 号）、`design.md`（§ 号）。规则：每个任务一小步、可验证；完成后把 `[ ]` 改 `[x]`；C 组只调用公共接口，不改公共文件；缺接口时写入 `进度.md` 的「待办/缺口」，由 B 补，不自己改公共文件。
-项目根目录：仓库内 `丁老板工具箱-20261229/`（下文路径均相对它）；工作记录在仓库根 `dinglaoban-toolbox-work/`；进度记在 `丁老板工具箱-20261229/进度.md`；每完成一块就本地 `git commit`（中文信息，只 add 自己改的文件）。不再使用 `work_report`/handoff 流程。
+项目根目录：仓库内 `综合工具箱-20261229/`（下文路径均相对它）；工作记录在仓库根 `dinglaoban-toolbox-work/`；进度记在 `综合工具箱-20261229/进度.md`；每完成一块就本地 `git commit`（中文信息，只 add 自己改的文件）。不再使用 `work_report`/handoff 流程。
 
 ## 需求对照自检表（A 已自检）
 
@@ -60,7 +60,7 @@
 
 | # | 规则 | 需求号 | 任务号 | 状态 |
 |---|---|---|---|---|
-| a1 | 目录/zip 改名为「丁老板工具箱-20261229」 | R13.1 | D3 | ✔ |
+| a1 | 目录/zip 改名为「综合工具箱-20261229」 | R13.1 | D3 | ✔ |
 | a2 | spec 先写、自检无误再写代码；任务拆小步可验证 | R15.1/15.2 | A、本表、每任务「验证」 | ✔ |
 | a3 | 不写密钥/密码/AppSecret/真实个人数据；演示用假数据 | R1.3, R1.8 | D2（密钥 grep、假数据检查）、C2-3、C3 | ✔ |
 | a4 | 不开通付费、不绑卡、不自动续费；需付费/注册停下问 | R1.5, R15.3 | 全员（流程约束）、D1 | ✔ |
@@ -162,7 +162,7 @@
 
 - [x] **D1 README**（R13.5, R14）：功能清单；导入开发者工具；填自己的 AppID（游客模式不能用云开发）；基础库选 3.17.4+；运行；上传体验版；加体验成员；数据备份方法（含「图片文件不在备份中」）；第三方库表（qrcode-generator / MIT / 二维码 / 来源）；隐私声明清单；常见报错排查（基础库、额度、隐私、downloadFile 域名、游客模式、温度参数、流式降级）；已知问题（个人主体不能正式发布 AI 问答、deepseek 2027-01-22 下线、停止不取消服务端、流式用量为估算、温度参数未核实、本机无开发者工具未做导入验证）；后续扩展方向；自测三栏表。
 - [x] **D2 静态自检脚本** `scripts/check.js`（R13.6，§14 全部 11 条）+ `test/d-check.test.js`（对坏样例报错）。验证：对当前项目运行通过；对坏样例退出码 1。
-- [x] **D3 打包** `scripts/pack.js`（R13.1）：生成仓库根下 `丁老板工具箱-20261229.zip`（`.gitignore` 已排除 `*.zip`，不提交），排除 `.git node_modules project.private.config.json *.log` 与 `dinglaoban-toolbox-work`；用 PowerShell `Compress-Archive` 或 Node 实现（不装新依赖）；验证：解压到临时目录后再跑 `check.js` 与 `node --test`，且 zip 内无排除项；`.gitignore` 终版。
+- [x] **D3 打包** `scripts/pack.js`（R13.1）：生成仓库根下 `综合工具箱-20261229.zip`（`.gitignore` 已排除 `*.zip`，不提交），排除 `.git node_modules project.private.config.json *.log` 与 `dinglaoban-toolbox-work`；用 PowerShell `Compress-Archive` 或 Node 实现（不装新依赖）；验证：解压到临时目录后再跑 `check.js` 与 `node --test`，且 zip 内无排除项；`.gitignore` 终版。
 - [x] **D4 D 收尾**：最终回复草稿（功能清单、降级项、路径）写入 `dinglaoban-toolbox-work/final-reply.md`。
 
 ## E 独立检查（不改文件）

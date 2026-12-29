@@ -1,4 +1,4 @@
-# 需求文档：丁老板工具箱（微信小程序）
+# 需求文档：综合工具箱（微信小程序）
 
 来源：`dinglaoban-toolbox-work/request.md`（原始需求，以它为准）+ `request-addendum.md`（补充规则）。
 术语：「系统」= 小程序；「AI 服务」= `services/ai.js`；「公共件」= B 组产出的公共组件/工具/存储。
@@ -129,7 +129,7 @@
 4. 收藏 SHALL 使用统一结构 `{id,type,title,content,ts,meta}`。
 
 ## R13 工程与交付
-1. 目录 SHALL 为仓库内 `丁老板工具箱-20261229/`；可打包为同名 zip（不提交到仓库，`.gitignore` 排除 `*.zip`）；zip SHALL 排除 `dinglaoban-toolbox-work`、`node_modules`、`project.private.config.json`、`.git`。
+1. 目录 SHALL 为仓库内 `综合工具箱-20261229/`；可打包为同名 zip（不提交到仓库，`.gitignore` 排除 `*.zip`）；zip SHALL 排除 `dinglaoban-toolbox-work`、`node_modules`、`project.private.config.json`、`.git`。
 2. 代码结构 SHALL 分层：pages / components / utils / services / config；注释 SHALL 为中文。
 3. 复杂逻辑 SHALL 放纯函数模块（无 wx 依赖），可用 Node 测试。
 4. 引入第三方库 SHALL 仅限来源清晰、许可明确的库，并在 README 列出名称、用途、许可证、来源链接。

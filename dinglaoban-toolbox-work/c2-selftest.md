@@ -1,7 +1,7 @@
 # C2 生图与文案工坊自测记录
 
 范围：`pages/image/**`、`pages/copy/**`、`config/copy-templates.js`、`test/c2-*.test.js`（4 个文件，36 项）。
-命令：`cd 丁老板工具箱-20261229 && node --test`（全仓库 143 项通过，0 失败）。
+命令：`cd 综合工具箱-20261229 && node --test`（全仓库 143 项通过，0 失败）。
 
 ## 已验证（Node 里直接跑纯函数）
 

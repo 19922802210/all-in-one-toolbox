@@ -1,6 +1,6 @@
 # E 独立检查报告
 
-范围：`丁老板工具箱-20261229/` 全部源码。检查对象是 `tasks.md` 的需求对照自检表（request 44 条 + addendum 12 条）和抽查项。
+范围：`综合工具箱-20261229/` 全部源码。检查对象是 `tasks.md` 的需求对照自检表（request 44 条 + addendum 12 条）和抽查项。
 运行：`node --test` 265 项全绿；`node scripts/check.js` 10 条规则全部通过，退出码 0。
 
 ## 结论
@@ -39,7 +39,7 @@
 | 40/41 README、最后回复 | `README.md`；`final-reply.md` | 已 |
 | 42/43 本地存储与上限 | `utils/storage.js`；`b-storage.test.js`；页面不直接调用 `wx.*Storage`（抽查 2） | 已 |
 | 44 隐私 | README 隐私清单、关于页隐私说明 | 已 |
-| a1 目录名 | `丁老板工具箱-20261229` | 已 |
+| a1 目录名 | `综合工具箱-20261229` | 已 |
 | a2 spec 先行 | requirements/design/tasks 随 a112147 入库，早于 C 组全部业务代码（git 历史） | 已 |
 | a3 无密钥、假数据 | check 规则 5、10；演示数据张三、示例公司 | 已 |
 | a4 不付费 | 无任何付费引导；deepseek 到期会被换成 hy4-flash，不使用 1214 | 已 |

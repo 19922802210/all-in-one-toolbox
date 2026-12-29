@@ -1,7 +1,7 @@
 # C3 首页、我的、收藏、设置、用量、关于、备份自测记录
 
 范围：`pages/home|mine|favorites|usage|about|settings|backup/**`、`test/c3-*.test.js`（4 个文件）。
-命令：`cd 丁老板工具箱-20261229 && node --test`（全仓库 169 项通过，0 失败）。
+命令：`cd 综合工具箱-20261229 && node --test`（全仓库 169 项通过，0 失败）。
 
 ## 已验证（Node 里直接跑纯函数）
 

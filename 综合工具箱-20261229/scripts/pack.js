@@ -1,5 +1,5 @@
 // 本地打包（可选）：node scripts/pack.js
-// 在项目目录的上一级生成 丁老板工具箱-20261229.zip；zip 已被 .gitignore 排除，不提交。
+// 在项目目录的上一级生成 综合工具箱-20261229.zip；zip 已被 .gitignore 排除，不提交。
 // 不装依赖：Windows 用 PowerShell Compress-Archive，其他系统用 zip 命令。
 const path = require('path');
 const fs = require('fs');

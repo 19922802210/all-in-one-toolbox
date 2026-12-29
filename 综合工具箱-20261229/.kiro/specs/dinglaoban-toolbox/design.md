@@ -1,4 +1,4 @@
-# 设计文档：丁老板工具箱
+# 设计文档：综合工具箱
 
 本文件写死：目录、页面路由、公共组件接口、存储结构、AI 服务接口、错误码表、主题与 tabBar 机制、视觉规范、防重复点击、SDK 结论。C 组只调用这里的接口，不改公共文件。
 标记「未核实」= 官方文档没写或本次没查到，必须按给出的降级方案实现。
@@ -13,7 +13,7 @@
 ## 2. 目录树（最终形态）
 
 ```
-丁老板工具箱-20261229/
+综合工具箱-20261229/
 ├─ app.js / app.json / app.wxss / sitemap.json
 ├─ project.config.json            # appid: touristappid；libVersion: 3.17.4
 ├─ package.json                   # 仅 scripts: test、check、pack；无依赖

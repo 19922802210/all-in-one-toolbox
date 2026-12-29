@@ -25,7 +25,7 @@
     "pages/tools/qrcode/index"
   ],
   "window": {
-    "navigationBarTitleText": "丁老板工具箱",
+    "navigationBarTitleText": "综合工具箱",
     "navigationBarBackgroundColor": "#FFF7EE",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#FFF7EE",
