@@ -160,13 +160,13 @@
 
 ## D 整合
 
-- [ ] **D1 README**（R13.5, R14）：功能清单；导入开发者工具；填自己的 AppID（游客模式不能用云开发）；基础库选 3.17.4+；运行；上传体验版；加体验成员；数据备份方法（含「图片文件不在备份中」）；第三方库表（qrcode-generator / MIT / 二维码 / 来源）；隐私声明清单；常见报错排查（基础库、额度、隐私、downloadFile 域名、游客模式、温度参数、流式降级）；已知问题（个人主体不能正式发布 AI 问答、deepseek 2027-01-22 下线、停止不取消服务端、流式用量为估算、温度参数未核实、本机无开发者工具未做导入验证）；后续扩展方向；自测三栏表。
-- [ ] **D2 静态自检脚本** `scripts/check.js`（R13.6，§14 全部 11 条）+ `test/d-check.test.js`（对坏样例报错）。验证：对当前项目运行通过；对坏样例退出码 1。
-- [ ] **D3 打包** `scripts/pack.js`（R13.1）：生成仓库根下 `丁老板工具箱-20261229.zip`（`.gitignore` 已排除 `*.zip`，不提交），排除 `.git node_modules project.private.config.json *.log` 与 `dinglaoban-toolbox-work`；用 PowerShell `Compress-Archive` 或 Node 实现（不装新依赖）；验证：解压到临时目录后再跑 `check.js` 与 `node --test`，且 zip 内无排除项；`.gitignore` 终版。
-- [ ] **D4 D 收尾**：最终回复草稿（功能清单、降级项、路径）写入 `dinglaoban-toolbox-work/final-reply.md`。
+- [x] **D1 README**（R13.5, R14）：功能清单；导入开发者工具；填自己的 AppID（游客模式不能用云开发）；基础库选 3.17.4+；运行；上传体验版；加体验成员；数据备份方法（含「图片文件不在备份中」）；第三方库表（qrcode-generator / MIT / 二维码 / 来源）；隐私声明清单；常见报错排查（基础库、额度、隐私、downloadFile 域名、游客模式、温度参数、流式降级）；已知问题（个人主体不能正式发布 AI 问答、deepseek 2027-01-22 下线、停止不取消服务端、流式用量为估算、温度参数未核实、本机无开发者工具未做导入验证）；后续扩展方向；自测三栏表。
+- [x] **D2 静态自检脚本** `scripts/check.js`（R13.6，§14 全部 11 条）+ `test/d-check.test.js`（对坏样例报错）。验证：对当前项目运行通过；对坏样例退出码 1。
+- [x] **D3 打包** `scripts/pack.js`（R13.1）：生成仓库根下 `丁老板工具箱-20261229.zip`（`.gitignore` 已排除 `*.zip`，不提交），排除 `.git node_modules project.private.config.json *.log` 与 `dinglaoban-toolbox-work`；用 PowerShell `Compress-Archive` 或 Node 实现（不装新依赖）；验证：解压到临时目录后再跑 `check.js` 与 `node --test`，且 zip 内无排除项；`.gitignore` 终版。
+- [x] **D4 D 收尾**：最终回复草稿（功能清单、降级项、路径）写入 `dinglaoban-toolbox-work/final-reply.md`。
 
 ## E 独立检查（不改文件）
-- [ ] **E1** 按本表自检表逐条在代码中找证据；运行 `node --test`、`scripts/check.js`；抽查：所有 AI 调用只在 `services/ai.js`、无密钥、无假按钮（每个可点元素都有真实方法与跳转）、三态齐全、双主题类名、tab 页 `tabIndex`；结果分「已验证 / 模拟验证 / 未验证」写 `e-report.md`，问题清单标文件与行号。
+- [x] **E1** 按本表自检表逐条在代码中找证据；运行 `node --test`、`scripts/check.js`；抽查：所有 AI 调用只在 `services/ai.js`、无密钥、无假按钮（每个可点元素都有真实方法与跳转）、三态齐全、双主题类名、tab 页 `tabIndex`；结果分「已验证 / 模拟验证 / 未验证」写 `e-report.md`，问题清单标文件与行号。
 
 ## F 修复
-- [ ] **F1** 按 E 报告修复 C 组页面问题；公共文件问题交 B 负责人。修完重跑 check 与测试，更新 zip。
+- [x] **F1** 按 E 报告修复 C 组页面问题；公共文件问题交 B 负责人。修完重跑 check 与测试，更新 zip。
