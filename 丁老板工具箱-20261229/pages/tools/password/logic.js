@@ -1,0 +1,84 @@
+// 随机密码（纯函数）
+// 随机源由调用方传入字节数组：页面先 await wx.getRandomValues 取够字节，再交给这里；
+// 不可用时用 fallbackBytes（Math.random）并在页面上标注。
+
+const SETS = {
+  lower: 'abcdefghijklmnopqrstuvwxyz',
+  upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+  digit: '0123456789',
+  symbol: '!@#$%^&*()-_=+[]{};:,.?'
+};
+const AMBIGUOUS = /[O0oIl1|]/g;
+const MIN_LEN = 4;
+const MAX_LEN = 64;
+
+// 需要准备多少随机字节：拒绝采样与洗牌都会消耗，留足余量
+function bytesNeeded(length) {
+  return Math.max(0, Math.floor(Number(length) || 0)) * 16 + 64;
+}
+
+// 降级：用 Math.random 造字节（不是密码学安全的）
+function fallbackBytes(n, rnd = Math.random) {
+  const out = new Array(n);
+  for (let i = 0; i < n; i += 1) out[i] = Math.floor(rnd() * 256);
+  return out;
+}
+
+// 从字节流里无偏地取 [0, n) 的整数（拒绝采样）
+function createPicker(bytes) {
+  let idx = 0;
+  return function pick(n) {
+    const limit = 256 - (256 % n);
+    while (idx < bytes.length) {
+      const b = bytes[idx];
+      idx += 1;
+      if (b < limit) return b % n;
+    }
+    const e = new Error('随机数不够用');
+    e.code = 'E_BYTES';
+    throw e;
+  };
+}
+
+// opts: { length, lower, upper, digit, symbol, noAmbiguous }
+function generate(opts, bytes) {
+  const length = Number(opts && opts.length);
+  if (!Number.isInteger(length) || length < MIN_LEN || length > MAX_LEN) {
+    return { ok: false, message: `长度需要是 ${MIN_LEN} 到 ${MAX_LEN} 之间的整数` };
+  }
+  const groups = Object.keys(SETS)
+    .filter((k) => opts[k])
+    .map((k) => (opts.noAmbiguous ? SETS[k].replace(AMBIGUOUS, '') : SETS[k]));
+  if (!groups.length) return { ok: false, message: '请至少选择一种字符类型' };
+  if (!bytes || !bytes.length) return { ok: false, message: '没有拿到随机数，请重试' };
+  const pick = createPicker(bytes);
+  try {
+    // 每个选中的类型先各取一个，保证至少包含一次
+    const chars = groups.map((g) => g[pick(g.length)]);
+    const pool = groups.join('');
+    while (chars.length < length) chars.push(pool[pick(pool.length)]);
+    // Fisher-Yates 洗牌，避免固定位置总是某一类
+    for (let i = chars.length - 1; i > 0; i -= 1) {
+      const j = pick(i + 1);
+      const t = chars[i]; chars[i] = chars[j]; chars[j] = t;
+    }
+    return { ok: true, text: chars.join(''), poolSize: new Set(pool).size, bits: entropyBits(length, new Set(pool).size) };
+  } catch (e) {
+    if (e && e.code === 'E_BYTES') return { ok: false, message: '随机数不够用，请再点一次生成' };
+    throw e;
+  }
+}
+
+// 估算熵（比特），仅作强度参考
+function entropyBits(length, poolSize) {
+  return Math.round(length * Math.log2(poolSize));
+}
+
+function strengthLabel(bits) {
+  if (bits < 40) return '弱';
+  if (bits < 60) return '一般';
+  if (bits < 80) return '较强';
+  return '很强';
+}
+
+module.exports = { SETS, MIN_LEN, MAX_LEN, bytesNeeded, fallbackBytes, generate, entropyBits, strengthLabel };
