@@ -47,7 +47,7 @@ createPage({
 
   onCopy(e) {
     const row = this.findRow(e.currentTarget.dataset.id);
-    if (row) this.$lock('copy', () => this.$copy(row.content, '已复制'));
+    if (row) return this.$lock('copy', () => this.$copy(row.content, '已复制'));
   },
 
   onCarry(e) {
@@ -63,7 +63,7 @@ createPage({
   },
 
   onDelete(e) {
-    this.remove(e.currentTarget.dataset.id);
+    return this.remove(e.currentTarget.dataset.id);
   },
 
   remove(id) {
