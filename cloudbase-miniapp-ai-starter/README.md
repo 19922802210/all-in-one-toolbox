@@ -274,6 +274,6 @@ node scripts/pack.js   # 可选：在上一级目录生成 zip（不提交到仓
 
 | 类别 | 内容 |
 |---|---|
-| **已验证**（Node 里真实执行） | `node --test` 325 项全部通过：Markdown 解析、存储上限与去重、备份导出/校验/导入/回滚往返、token 估算、Base64、主题解析、模型下线判断、AI 错误归一化、11 个工具与 12 个模板的纯函数、二维码库生成矩阵与中文 UTF-8、演示模式分流与示例数据、中英语言包 key 一致与切换流程；`node scripts/check.js` 12 条静态规则通过；`npx eslint .` 0 报错 0 警告（`utils/qrcode.js` 为第三方原文，不检查）；`wx.cloud.extend` 只在 `services/ai.js`，源码里没有硬编码环境 ID；脱敏搜索结果见 [docs/脱敏自查.md](docs/脱敏自查.md) |
+| **已验证**（Node 里真实执行） | `node --test` 328 项全部通过：Markdown 解析、存储上限与去重、备份导出/校验/导入/回滚往返、token 估算、Base64、主题解析、模型下线判断、AI 错误归一化、11 个工具与 12 个模板的纯函数、二维码库生成矩阵与中文 UTF-8、演示模式分流与示例数据、中英语言包 key 一致与切换流程；`node scripts/check.js` 12 条静态规则通过；`npx eslint .` 0 报错 0 警告（`utils/qrcode.js` 为第三方原文，不检查）；`wx.cloud.extend` 只在 `services/ai.js`，源码里没有硬编码环境 ID；脱敏搜索结果见 [docs/脱敏自查.md](docs/脱敏自查.md) |
 | **模拟验证**（假 `wx`、注入假 AI、真实页面对象，不是真机） | 对话流式落块、停止、降级、错误重试、重新生成、多会话；生图成功/超时/保存/画廊；文案生成与收藏；首页、收藏、设置、用量、备份、关于、我的页的数据与点击逻辑；工具页的复制与最近使用；演示模式下对话与生图的完整流程；页面卸载与进后台时停止生成 |
 | **未验证** | 导入开发者工具；全部 WXML/WXSS 渲染与深浅主题外观；基础库 3.17.4 实机；`wx.cloud.extend.AI` 真实返回形状、真实流式与温度参数；真实生图与保存相册；真实云调用与额度扣减；剪贴板、`chooseMessageFile`、`shareFileMessage` 真机表现；canvas 2d 二维码绘制；英文界面下的 WXML 排版、导航栏标题与自定义 tabBar 随语言刷新；长按手势、`textarea` 自适应高度、`showModal editable`；真实额度/审核错误对象；`darkmode` 无 `theme.json` 的实际表现；downloadFile 域名；GitHub Actions 实际运行 |

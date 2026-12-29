@@ -17,7 +17,7 @@
 - 中英双语界面，设置页可切换并立即生效，英文界面下发给模型的提示词也是英文。
 - 浅色、深色、跟随系统主题；自定义 tabBar；数据备份与恢复。
 - 开源标配：MIT 许可证、中英文 README、CONTRIBUTING、Issue/PR 模板、GitHub Actions CI、ESLint。
-- 静态自检脚本 `scripts/check.js`（12 条规则）与 325 项单元和流程测试。
+- 静态自检脚本 `scripts/check.js`（12 条规则）与 328 项单元和流程测试。
 
 ### 已知问题 / Known issues
 
