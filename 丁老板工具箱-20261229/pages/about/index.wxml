@@ -1,0 +1,8 @@
+<view class="page {{themeClass}}">
+  <view class="page-inner">
+    <dl-empty theme="{{theme}}" icon="wand" title="关于" desc="开发中" />
+  </view>
+  <dl-toast id="dl-toast" />
+  <dl-menu id="dl-menu" />
+  <dl-loading id="dl-loading" mode="overlay" theme="{{theme}}" />
+</view>
