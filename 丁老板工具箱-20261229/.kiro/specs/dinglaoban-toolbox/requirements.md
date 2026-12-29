@@ -129,7 +129,7 @@
 4. 收藏 SHALL 使用统一结构 `{id,type,title,content,ts,meta}`。
 
 ## R13 工程与交付
-1. 目录 SHALL 为 `G:\小丁\AI办公区\Kiro\丁老板工具箱-20261229\`，同级 zip `丁老板工具箱-20261229.zip`；zip SHALL 排除 `dinglaoban-toolbox-work`、`node_modules`、`project.private.config.json`、`.git`。
+1. 目录 SHALL 为仓库内 `丁老板工具箱-20261229/`；可打包为同名 zip（不提交到仓库，`.gitignore` 排除 `*.zip`）；zip SHALL 排除 `dinglaoban-toolbox-work`、`node_modules`、`project.private.config.json`、`.git`。
 2. 代码结构 SHALL 分层：pages / components / utils / services / config；注释 SHALL 为中文。
 3. 复杂逻辑 SHALL 放纯函数模块（无 wx 依赖），可用 Node 测试。
 4. 引入第三方库 SHALL 仅限来源清晰、许可明确的库，并在 README 列出名称、用途、许可证、来源链接。

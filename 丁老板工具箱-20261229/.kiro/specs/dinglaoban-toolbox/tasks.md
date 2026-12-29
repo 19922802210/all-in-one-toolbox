@@ -1,7 +1,7 @@
 # 任务清单：丁老板工具箱
 
-依据：`requirements.md`（R 号）、`design.md`（§ 号）。规则：每个任务一小步、可验证；完成后把 `[ ]` 改 `[x]`；C 组只调用公共接口，不改公共文件；缺接口时 `work_report question` 找 B/D，不自己改。
-项目根目录：`G:\小丁\AI办公区\Kiro\丁老板工具箱-20261229\`（下文路径均相对它）。
+依据：`requirements.md`（R 号）、`design.md`（§ 号）。规则：每个任务一小步、可验证；完成后把 `[ ]` 改 `[x]`；C 组只调用公共接口，不改公共文件；缺接口时写入 `进度.md` 的「待办/缺口」，由 B 补，不自己改公共文件。
+项目根目录：仓库内 `丁老板工具箱-20261229/`（下文路径均相对它）；工作记录在仓库根 `dinglaoban-toolbox-work/`；进度记在 `丁老板工具箱-20261229/进度.md`；每完成一块就本地 `git commit`（中文信息，只 add 自己改的文件）。不再使用 `work_report`/handoff 流程。
 
 ## 需求对照自检表（A 已自检）
 
@@ -101,16 +101,16 @@
 
 ## B 底座（顺序执行；每步完成即跑 `node --test`）
 
-- [ ] **B1 项目骨架**（R1, R10, R13）：`project.config.json`（appid `touristappid`、`libVersion` 3.17.4、`setting` 开启 es6/enhance/不校验域名仅限开发者工具）、`package.json`（无依赖，scripts: test/check/pack）、`.gitignore`、`sitemap.json`、`app.json`（§3：全部页面、tabBar custom、networkTimeout、全局 usingComponents）、`app.js`（唯一 `ENV_ID` 常量、`wx.cloud.init`、`globalData:{envId, theme, version, pendingPrompt:null}`（`pendingPrompt` = `{target:'chat'|'image', text}`，首页/收藏写入，对话/生图页 onShow 读取并清空）、`setTheme`、`themeListeners`、基础库检测）、`app.wxss`（§10.4 变量、`.page/.page-inner/.card/.btn/.chip/.press` 基础类、动效关键帧）。验证：`node -e "JSON.parse(...)"` 解析 app.json/project.config.json 通过；环境 ID 全仓库仅出现 1 次。
-- [ ] **B2 全部页面占位**（R9.6 例外：占位页仅在 B 阶段存在）：按 §3 为每个路由生成 js/json/wxml/wxss，js 使用 `createPage`，wxml 用 §4 骨架 + `dl-empty`「开发中」；tab 页带 `tabIndex`。验证：app.json 的每个页面 4 文件齐全（脚本核对）。
-- [ ] **B3 纯函数基础库**（R9.4, R10, R13.3）：`utils/guard.js`、`format.js`、`token.js`、`base64.js`、`theme.js`、`icons.js`（§10.5 清单全部图标 path + `iconUri`）。验证：`test/b-utils.test.js` 通过（§13 对应行）。
-- [ ] **B4 存储/用量/备份**（R7, R8, R12）：`utils/storage.js`（§7.1、§7.2 全部接口与上限）、`services/usage.js`、`utils/backup.js`。验证：`test/b-storage.test.js`、`b-backup.test.js` 通过：上限、去重、往返、回滚。
-- [ ] **B5 AI 服务**（R3.4/3.5/3.10, R4.1, R11）：`services/ai-core.js`、`services/ai.js`（§8，含降级、停止、去参重试、超时、mock、用量写入）。验证：`test/b-ai.test.js`（mock+注入 wx）覆盖 §13 对应行；`grep` 确认 `wx.cloud.extend` 只出现在 `services/ai.js`。
-- [ ] **B6 公共组件**（R9）：`dl-icon dl-toast dl-loading dl-empty dl-error dl-menu dl-skeleton`，属性/事件与 §5 完全一致。验证：每个组件 js 的 `properties/methods/triggerEvent` 与 §5 表逐项核对（B 写进 `test/b-components.test.js`，用正则读取源文件检查）。
-- [ ] **B7 dl-markdown + utils/markdown.js**（R3.6）：§5.7 与 §6。验证：`test/b-markdown.test.js` 通过；组件 wxml 含代码块复制按钮与表格 `scroll-view`。
-- [ ] **B8 tabBar、页面混入、剪贴板**（R10.3, R9.4, §12.6）：`custom-tab-bar/**`、`utils/page.js`（§4 全部注入项）、`utils/clipboard.js`。验证：`test/b-page.test.js` 用假 `Page`/`wx` 验证 onShow 同步主题、调用 `getTabBar().setData`、`$lock` 并发只执行一次、`onLeave` 在 onUnload 被调用。
-- [ ] **B9 配置**（R1.6, R3.1, R4.2/4.3, R6）：`config/models.js`（§8.1）、`config/tools.js`（11 工具：id/name/path/icon/desc/keywords）、`config/image-options.js`（8 风格词 + 5 尺寸）。验证：测试断言模型 id 恰为 4 个、无 hy3/hy4-preview；`tools.js` 的 path 全在 app.json pages 中。
-- [ ] **B10 B 组收尾自检**：运行 `node --test`；写 `dinglaoban-toolbox-work/b-handoff.md`（公共接口一页纸：createPage 用法、组件用法示例、storage/ai 调用示例、未核实项）；`work_report done` 并列出验证结果。验证：全部测试绿；handoff 存在。
+- [x] **B1 项目骨架**（R1, R10, R13）：`project.config.json`（appid `touristappid`、`libVersion` 3.17.4、`setting` 开启 es6/enhance/不校验域名仅限开发者工具）、`package.json`（无依赖，scripts: test/check/pack）、`.gitignore`、`sitemap.json`、`app.json`（§3：全部页面、`"darkmode": true`（否则跟随系统取不到主题）、tabBar custom、networkTimeout、全局 usingComponents）、`app.js`（唯一 `ENV_ID` 常量、`wx.cloud.init`、`globalData:{envId, theme, version, pendingPrompt:null}`（`pendingPrompt` = `{target:'chat'|'image', text}`，首页/收藏写入，对话/生图页 onShow 读取并清空）、`setTheme`、`themeListeners`、基础库检测）、`app.wxss`（§10.4 变量、`.page/.page-inner/.card/.btn/.chip/.press` 基础类、动效关键帧）。验证：`node -e "JSON.parse(...)"` 解析 app.json/project.config.json 通过；环境 ID 全仓库仅出现 1 次。
+- [x] **B2 全部页面占位**（R9.6 例外：占位页仅在 B 阶段存在）：按 §3 为每个路由生成 js/json/wxml/wxss，js 使用 `createPage`，wxml 用 §4 骨架 + `dl-empty`「开发中」；tab 页带 `tabIndex`。验证：app.json 的每个页面 4 文件齐全（脚本核对）。
+- [x] **B3 纯函数基础库**（R9.4, R10, R13.3）：`utils/guard.js`、`format.js`、`token.js`、`base64.js`、`theme.js`、`icons.js`（§10.5 清单全部图标 path + `iconUri`）。验证：`test/b-utils.test.js` 通过（§13 对应行）。
+- [x] **B4 存储/用量/备份**（R7, R8, R12）：`utils/storage.js`（§7.1、§7.2 全部接口与上限）、`services/usage.js`、`utils/backup.js`。验证：`test/b-storage.test.js`、`b-backup.test.js` 通过：上限、去重、往返、回滚、`removeRecent`、写返回形态。
+- [x] **B5 AI 服务**（R3.4/3.5/3.10, R4.1, R11）：`services/ai-core.js`、`services/ai.js`（§8，含降级、停止、去参重试、超时、mock、用量写入）。验证：`test/b-ai.test.js`（mock+注入 wx）覆盖 §13 对应行；`grep` 确认 `wx.cloud.extend` 只出现在 `services/ai.js`。
+- [x] **B6 公共组件**（R9）：`dl-icon dl-toast dl-loading dl-empty dl-error dl-menu dl-skeleton`，属性/事件与 §5 完全一致。验证：每个组件 js 的 `properties/methods/triggerEvent` 与 §5 表逐项核对（B 写进 `test/b-components.test.js`，用正则读取源文件检查）。
+- [x] **B7 dl-markdown + utils/markdown.js**（R3.6）：§5.7 与 §6。验证：`test/b-markdown.test.js` 通过；组件 wxml 含代码块复制按钮与表格 `scroll-view`。
+- [x] **B8 tabBar、页面混入、剪贴板**（R10.3, R9.4, §12.6）：`custom-tab-bar/**`、`utils/page.js`（§4 全部注入项）、`utils/clipboard.js`。验证：`test/b-page.test.js` 用假 `Page`/`wx` 验证 onShow 同步主题、调用 `getTabBar().setData`、`$lock` 并发只执行一次、`onLeave` 在 onUnload 被调用。
+- [x] **B9 配置**（R1.6, R3.1, R4.2/4.3, R6）：`config/models.js`（§8.1）、`config/tools.js`（11 工具：id/name/path/icon/desc/keywords）、`config/image-options.js`（8 风格词 + 5 尺寸）。验证：测试断言模型 id 恰为 4 个、无 hy3/hy4-preview；`tools.js` 的 path 全在 app.json pages 中。
+- [x] **B10 B 组收尾自检**：运行 `node --test`；写 `dinglaoban-toolbox-work/b-handoff.md`（公共接口一页纸：createPage 用法、组件用法示例、storage/ai 调用示例、未核实项）。验证：全部测试绿；`b-handoff.md` 存在。
 
 ## C1 AI 对话（独占 `pages/chat/**`、`config/chat-presets.js`）
 
@@ -119,7 +119,7 @@
 - [ ] **C1-3 多会话与抽屉**（R3.3）：`pages/chat/session-drawer/`：列表、新建、切换、重命名（`wx.showModal editable`）、删除二次确认、长按菜单。验证：logic 测试覆盖 50 会话上限与删除后切换。
 - [ ] **C1-4 模型选择器、提示词、参数**（R3.1/3.2/3.9/3.10）：选择器弹层（标签、场景句、下线提示）、系统提示词预设与自定义（≤5、≤2000 字）、轮数与温度滑杆并写入设置。验证：设置持久化测试；已下线判断测试。
 - [ ] **C1-5 消息操作**（R3.7, R3.8, R9.5）：复制、重新生成、收藏、长按菜单（复制/删除/收藏；用户消息收藏为 `prompt`）、输入框自适应 1–5 行、chips、输入草稿。验证：logic 测试；所有 `bind*` 在 js 中有方法。
-- [ ] **C1-6 C1 收尾**：自测清单写入 `dinglaoban-toolbox-work/c1-selftest.md`（已验证/模拟验证/未验证）；`work_report done`。
+- [ ] **C1-6 C1 收尾**：自测清单写入 `dinglaoban-toolbox-work/c1-selftest.md`（已验证/模拟验证/未验证）。
 
 ## C2 生图 + 文案工坊（独占 `pages/image/**`、`pages/copy/**`、`config/copy-templates.js`）
 
@@ -127,7 +127,7 @@
 - [ ] **C2-2 生图页**（R4.4–4.8, R9）：输入区、风格 chips、尺寸选择、生成（`ai.image`+`onSlow`）、骨架屏、`ai.saveImage` 入库、画廊网格、预览、保存相册（拒绝授权引导 `openSetting`）、复用提示词、删除、长按菜单（含收藏提示词为 `image-prompt`）、`missingFile`/过期项只留复用和删除、远程图先下载再存相册并提示域名、三态、基础库不足的错误状态。验证：mock 下 logic 流程测试；超时与失败可重试。
 - [ ] **C2-3 文案模板与表单逻辑**（R5.1–5.3, R1.8）：`config/copy-templates.js`（12 个指定模板，字段含 label/key/type/required/placeholder 假数据示例、`buildPrompt(values)`）；`pages/copy/logic.js`（必填校验、拼提示词）。验证：`test/c2-copy.test.js`：恰含指定 12 个名称；每模板必填校验；示例无真实个人信息。
 - [ ] **C2-4 文案页面**（R5.4–5.6, R9）：列表页（分类/搜索）、`editor` 页（表单、生成流式、可编辑结果、复制、收藏、重新生成、草稿记忆、`pushRecent`）。验证：绑定自检；mock 生成走通。
-- [ ] **C2-5 C2 收尾**：`dinglaoban-toolbox-work/c2-selftest.md`；`work_report done`。
+- [ ] **C2-5 C2 收尾**：`dinglaoban-toolbox-work/c2-selftest.md`。
 
 ## C3 首页 + 我的 + 关于（独占 home/mine/favorites/usage/about/settings/backup）
 
@@ -138,7 +138,7 @@
 - [ ] **C3-5 关于页**（R7.5）：环境 ID（读 `globalData.envId`）、版本、基础库版本、额度说明（含四模型、来源治理、个人主体限制、模型下线日期）、第三方库清单、隐私与数据说明。验证：页面不含硬编码环境 ID（check 规则 6）。
 - [ ] **C3-6 我的页**（R7）：入口列表（设置/用量/收藏/备份/关于）、主题快捷切换；每个入口都能跳到真实页面。验证：入口路径全在 app.json。
 - [ ] **C3-7 备份/恢复页**（R8）：导出（复制 JSON、写文件+`shareFileMessage`，不支持则降级提示）、导入（粘贴/选文件）、摘要确认、成功/失败结果。使用 `utils/backup`。验证：以内存 storage 做导出→清空→导入往返测试；失败不改动现有数据。
-- [ ] **C3-8 C3 收尾**：`dinglaoban-toolbox-work/c3-selftest.md`；`work_report done`。
+- [ ] **C3-8 C3 收尾**：`dinglaoban-toolbox-work/c3-selftest.md`。
 
 ## C4 工具箱（独占 `pages/tools/**`、`utils/qrcode.js`）
 
@@ -156,13 +156,13 @@
 - [ ] **C4-9 日期间隔**（R6.9）：天/周/月年差/工作日；测试闰年、跨年、反向。
 - [ ] **C4-10 单位换算**（R6.10）：长度/重量/温度，双向实时；测试精度与往返。
 - [ ] **C4-11 二维码**（R6.11, R13.4）：引入 `qrcode-generator@1.4.4`（MIT，Kazuhiko Arase）单文件为 `utils/qrcode.js`，文件头保留版权与许可注释并注明来源 URL；必须设 `qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']`（默认非 UTF-8，中文乱码）并加中文测试；canvas 2d 绘制；纠错等级选择；保存相册；过长文本提示（>1000 字符）。验证：Node 下调用库对固定文本生成矩阵，断言尺寸与首行定位图案；文件头含 MIT 声明。
-- [ ] **C4-12 C4 收尾**：`dinglaoban-toolbox-work/c4-selftest.md`；`work_report done`。
+- [ ] **C4-12 C4 收尾**：`dinglaoban-toolbox-work/c4-selftest.md`。
 
 ## D 整合
 
 - [ ] **D1 README**（R13.5, R14）：功能清单；导入开发者工具；填自己的 AppID（游客模式不能用云开发）；基础库选 3.17.4+；运行；上传体验版；加体验成员；数据备份方法（含「图片文件不在备份中」）；第三方库表（qrcode-generator / MIT / 二维码 / 来源）；隐私声明清单；常见报错排查（基础库、额度、隐私、downloadFile 域名、游客模式、温度参数、流式降级）；已知问题（个人主体不能正式发布 AI 问答、deepseek 2027-01-22 下线、停止不取消服务端、流式用量为估算、温度参数未核实、本机无开发者工具未做导入验证）；后续扩展方向；自测三栏表。
 - [ ] **D2 静态自检脚本** `scripts/check.js`（R13.6，§14 全部 11 条）+ `test/d-check.test.js`（对坏样例报错）。验证：对当前项目运行通过；对坏样例退出码 1。
-- [ ] **D3 打包** `scripts/pack.js`（R13.1）：生成 `G:\小丁\AI办公区\Kiro\丁老板工具箱-20261229.zip`，排除 `.git node_modules project.private.config.json *.log` 与 `dinglaoban-toolbox-work`；用 PowerShell `Compress-Archive` 或 Node 实现（不装新依赖）；验证：解压到临时目录后再跑 `check.js` 与 `node --test`，且 zip 内无排除项；`.gitignore` 终版。
+- [ ] **D3 打包** `scripts/pack.js`（R13.1）：生成仓库根下 `丁老板工具箱-20261229.zip`（`.gitignore` 已排除 `*.zip`，不提交），排除 `.git node_modules project.private.config.json *.log` 与 `dinglaoban-toolbox-work`；用 PowerShell `Compress-Archive` 或 Node 实现（不装新依赖）；验证：解压到临时目录后再跑 `check.js` 与 `node --test`，且 zip 内无排除项；`.gitignore` 终版。
 - [ ] **D4 D 收尾**：最终回复草稿（功能清单、降级项、路径）写入 `dinglaoban-toolbox-work/final-reply.md`。
 
 ## E 独立检查（不改文件）
