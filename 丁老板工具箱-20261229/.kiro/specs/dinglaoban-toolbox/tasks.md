@@ -114,12 +114,12 @@
 
 ## C1 AI 对话（独占 `pages/chat/**`、`config/chat-presets.js`）
 
-- [ ] **C1-1 逻辑纯函数**（R3.3, R3.8–3.10）：`pages/chat/logic.js`（会话标题由首句推导、消息追加/替换、重新生成裁剪、chips 与预设选择、`config/chat-presets.js` 的 5 预设与 ≥6 chips）+ 测试。验证：`test/c1-logic.test.js`。
-- [ ] **C1-2 对话主流程**（R3.4–3.6, R3.11–3.12, R9）：消息列表、`dl-markdown` 渲染、发送→`ai.stream`、打字机（80ms 节流）、停止、降级角标、错误气泡+重试、`onLeave` 停止、三态。验证：mock 流式下手工走查脚本 `test/c1-flow.test.js`（用 `createAi` 注入假 wx 驱动 logic）；wxml 绑定自检通过。
-- [ ] **C1-3 多会话与抽屉**（R3.3）：`pages/chat/session-drawer/`：列表、新建、切换、重命名（`wx.showModal editable`）、删除二次确认、长按菜单。验证：logic 测试覆盖 50 会话上限与删除后切换。
-- [ ] **C1-4 模型选择器、提示词、参数**（R3.1/3.2/3.9/3.10）：选择器弹层（标签、场景句、下线提示）、系统提示词预设与自定义（≤5、≤2000 字）、轮数与温度滑杆并写入设置。验证：设置持久化测试；已下线判断测试。
-- [ ] **C1-5 消息操作**（R3.7, R3.8, R9.5）：复制、重新生成、收藏、长按菜单（复制/删除/收藏；用户消息收藏为 `prompt`）、输入框自适应 1–5 行、chips、输入草稿。验证：logic 测试；所有 `bind*` 在 js 中有方法。
-- [ ] **C1-6 C1 收尾**：自测清单写入 `dinglaoban-toolbox-work/c1-selftest.md`（已验证/模拟验证/未验证）。
+- [x] **C1-1 逻辑纯函数**（R3.3, R3.8–3.10）：`pages/chat/logic.js`（会话标题由首句推导、消息追加/替换、重新生成裁剪、chips 与预设选择、`config/chat-presets.js` 的 5 预设与 ≥6 chips）+ 测试。验证：`test/c1-logic.test.js`。
+- [x] **C1-2 对话主流程**（R3.4–3.6, R3.11–3.12, R9）：消息列表、`dl-markdown` 渲染、发送→`ai.stream`、打字机（80ms 节流）、停止、降级角标、错误气泡+重试、`onLeave` 停止、三态。验证：mock 流式下手工走查脚本 `test/c1-flow.test.js`（用 `createAi` 注入假 wx 驱动 logic）；wxml 绑定自检通过。
+- [x] **C1-3 多会话与抽屉**（R3.3）：`pages/chat/session-drawer/`：列表、新建、切换、重命名（`wx.showModal editable`）、删除二次确认、长按菜单。验证：logic 测试覆盖 50 会话上限与删除后切换。
+- [x] **C1-4 模型选择器、提示词、参数**（R3.1/3.2/3.9/3.10）：选择器弹层（标签、场景句、下线提示）、系统提示词预设与自定义（≤5、≤2000 字）、轮数与温度滑杆并写入设置。验证：设置持久化测试；已下线判断测试。
+- [x] **C1-5 消息操作**（R3.7, R3.8, R9.5）：复制、重新生成、收藏、长按菜单（复制/删除/收藏；用户消息收藏为 `prompt`）、输入框自适应 1–5 行、chips、输入草稿。验证：logic 测试；所有 `bind*` 在 js 中有方法。
+- [x] **C1-6 C1 收尾**：自测清单写入 `dinglaoban-toolbox-work/c1-selftest.md`（已验证/模拟验证/未验证）。
 
 ## C2 生图 + 文案工坊（独占 `pages/image/**`、`pages/copy/**`、`config/copy-templates.js`）
 
