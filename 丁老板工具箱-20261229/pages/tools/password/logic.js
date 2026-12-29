@@ -40,16 +40,24 @@ function createPicker(bytes) {
   };
 }
 
-// opts: { length, lower, upper, digit, symbol, noAmbiguous }
-function generate(opts, bytes) {
+// 检查参数，返回人话提示；没问题返回空串
+function check(opts) {
   const length = Number(opts && opts.length);
   if (!Number.isInteger(length) || length < MIN_LEN || length > MAX_LEN) {
-    return { ok: false, message: `长度需要是 ${MIN_LEN} 到 ${MAX_LEN} 之间的整数` };
+    return `长度需要是 ${MIN_LEN} 到 ${MAX_LEN} 之间的整数`;
   }
+  if (!Object.keys(SETS).some((k) => opts[k])) return '请至少选择一种字符类型';
+  return '';
+}
+
+// opts: { length, lower, upper, digit, symbol, noAmbiguous }
+function generate(opts, bytes) {
+  const problem = check(opts);
+  if (problem) return { ok: false, message: problem };
+  const length = Number(opts.length);
   const groups = Object.keys(SETS)
     .filter((k) => opts[k])
     .map((k) => (opts.noAmbiguous ? SETS[k].replace(AMBIGUOUS, '') : SETS[k]));
-  if (!groups.length) return { ok: false, message: '请至少选择一种字符类型' };
   if (!bytes || !bytes.length) return { ok: false, message: '没有拿到随机数，请重试' };
   const pick = createPicker(bytes);
   try {
@@ -81,4 +89,4 @@ function strengthLabel(bits) {
   return '很强';
 }
 
-module.exports = { SETS, MIN_LEN, MAX_LEN, bytesNeeded, fallbackBytes, generate, entropyBits, strengthLabel };
+module.exports = { check, SETS, MIN_LEN, MAX_LEN, bytesNeeded, fallbackBytes, generate, entropyBits, strengthLabel };

@@ -1,1 +1,5 @@
 /* 字数统计 */
+@import "../tools.wxss";
+.grid3 { display: flex; flex-wrap: wrap; margin-bottom: 12rpx; }
+.stat { width: 33.33%; padding: 12rpx 0; }
+.stat-num { font-size: 48rpx; font-weight: 700; color: var(--primary); }

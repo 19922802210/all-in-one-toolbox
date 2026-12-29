@@ -1,6 +1,37 @@
 <view class="page {{themeClass}}">
   <view class="page-inner">
-    <dl-empty theme="{{theme}}" icon="wand" title="时间戳转换" desc="开发中" />
+    <view class="card">
+      <view class="title">时间戳 → 日期</view>
+      <view class="hint">10 位按秒、13 位按毫秒自动识别</view>
+      <input class="field" type="text" value="{{tsInput}}" placeholder="例如 1700000000" placeholder-class="ph" bindinput="onTsInput" />
+      <view class="err" wx:if="{{tsError}}">{{tsError}}</view>
+      <view class="rows" wx:if="{{tsRows.length}}">
+        <view class="kv" wx:for="{{tsRows}}" wx:key="label">
+          <view class="kv-k">{{item.label}}</view>
+          <view class="kv-v">{{item.value}}</view>
+          <view class="kv-act press" wx:if="{{item.label !== '识别为'}}" data-value="{{item.value}}" bindtap="onCopyRow">复制</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="title">日期 → 时间戳</view>
+      <view class="hint">按手机本地时区计算，时间可省略</view>
+      <input class="field" type="text" value="{{dtInput}}" placeholder="例如 2025-01-02 03:04:05" placeholder-class="ph" bindinput="onDtInput" />
+      <view class="err" wx:if="{{dtError}}">{{dtError}}</view>
+      <view class="rows" wx:if="{{dtRows.length}}">
+        <view class="kv" wx:for="{{dtRows}}" wx:key="label">
+          <view class="kv-k">{{item.label}}</view>
+          <view class="kv-v">{{item.value}}</view>
+          <view class="kv-act press" data-value="{{item.value}}" bindtap="onCopyRow">复制</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="acts">
+      <button class="btn" bindtap="onNowTs">现在</button>
+      <button class="btn ghost" bindtap="onClear">清空</button>
+    </view>
   </view>
   <dl-toast id="dl-toast" />
   <dl-menu id="dl-menu" />
