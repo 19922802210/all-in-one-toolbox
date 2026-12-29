@@ -112,7 +112,7 @@ function createAi(deps = {}) {
     }
   }
 
-  function mockStream(req) {
+  function mockStream() {
     let i = 0;
     const next = () => new Promise((resolve) => later(() => {
       if (i >= MOCK_TEXT.length) return resolve({ done: true });
@@ -165,7 +165,7 @@ function createAi(deps = {}) {
       const req = core.buildStreamInput(id, messages, t);
       let res;
       if (mock) {
-        res = await (mock.stream ? mock.stream(req.data) : mockStream(req));
+        res = await (mock.stream ? mock.stream(req.data) : mockStream());
       } else if (isDemo()) {
         // 演示模式：把预置回复按块吐出，效果与真实流式一致，可停止
         res = { textStream: demo.textStream(replier.pick(messages).text, { delay: demoDelay, later }) };

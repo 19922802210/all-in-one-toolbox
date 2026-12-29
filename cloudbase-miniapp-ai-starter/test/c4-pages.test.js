@@ -42,8 +42,8 @@ test('WXML 里每个事件绑定在 js 里都有同名方法，没有空绑定�
   ALL.forEach((id) => {
     const wxml = read(dir(id) + '/index.wxml');
     const js = read(dir(id) + '/index.js');
-    assert.ok(!/(bind|catch)[a-z:\-]*=""/.test(wxml), id + ' 有空绑定');
-    const names = [...wxml.matchAll(/\b(?:bind|catch|mut-bind)(?::)?[a-z\-]+="([^"{}]+)"/g)].map((m) => m[1]);
+    assert.ok(!/(bind|catch)[a-z:-]*=""/.test(wxml), id + ' 有空绑定');
+    const names = [...wxml.matchAll(/\b(?:bind|catch|mut-bind)(?::)?[a-z-]+="([^"{}]+)"/g)].map((m) => m[1]);
     assert.ok(names.length > 0, id + ' 没有任何事件');
     names.forEach((n) => assert.match(js, new RegExp(`(^|\\n)\\s*(async\\s+)?${n}\\s*\\(`), `${id || 'index'}: 缺少方法 ${n}`));
   });

@@ -1,7 +1,7 @@
 // 字数统计（纯函数）
 // 字符数按 Unicode 码点计，一个 emoji 算 1 个（带肤色或组合的 emoji 会算成多个）。
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]|[\ud840-\ud87f][\udc00-\udfff]/g;
-const WORD = /[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*/g;
+const WORD = /[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g;
 
 function count(text) {
   const s = String(text == null ? '' : text);

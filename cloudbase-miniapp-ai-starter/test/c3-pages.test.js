@@ -23,9 +23,9 @@ test('WXML 的每个事件绑定在页面 js 里都有同名方法，且没有�
   PAGES.forEach((p) => {
     const wxml = read(`pages/${p}/index.wxml`);
     const js = read(`pages/${p}/index.js`);
-    assert.ok(!/(bind|catch)[a-z:\-]*=""/.test(wxml), p + ' 有空绑定');
+    assert.ok(!/(bind|catch)[a-z:-]*=""/.test(wxml), p + ' 有空绑定');
     // 只检查页面自己的绑定；dl-* 组件标签上的 bindretry/bindaction 同样要有方法
-    const names = [...wxml.matchAll(/\b(?:bind|catch|mut-bind)(?::)?[a-z\-]+="([^"{}]+)"/g)].map((m) => m[1]);
+    const names = [...wxml.matchAll(/\b(?:bind|catch|mut-bind)(?::)?[a-z-]+="([^"{}]+)"/g)].map((m) => m[1]);
     assert.ok(names.length > 0 || p === 'about', p + ' 没有任何事件');
     names.forEach((n) => assert.match(js, new RegExp(`(^|\\n)\\s*(async\\s+)?${n}\\s*\\(`), `${p}: 缺少方法 ${n}`));
   });
@@ -53,7 +53,7 @@ test('关于页：不硬编码环境 ID，额度说明含四模型、下线日�
   const A = require('../pages/about/logic');
   const text = A.quotaParagraphs().join('\n') + A.LIMIT_NOTE;
   ['混元 4 Flash', '混元 4', 'DeepSeek V4.1 Flash', 'DeepSeek V4.1 Flash 1017', '2027-01-22', '1214', '自动转', '计费', '个人主体', '2026-12-24'].forEach((s) => assert.ok(text.includes(s), '缺少：' + s));
-  assert.ok(!/deepseek-[a-z0-9.\-]*1214/i.test(text), '不能出现带模型 id 形式的 1214');
+  assert.ok(!/deepseek-[a-z0-9.-]*1214/i.test(text), '不能出现带模型 id 形式的 1214');
   assert.deepStrictEqual(A.infoRows({ envId: 'env-x', version: '1.0.0', sdkVersion: '3.17.4' }).map((r) => r.value), ['env-x', '1.0.0', '3.17.4']);
   assert.ok(A.LIBS.every((l) => l.name && l.use && l.license));
   assert.ok(A.PRIVACY.length >= 3);

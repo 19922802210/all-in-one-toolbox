@@ -5,7 +5,7 @@ function splitWords(line) {
   return String(line)
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
-    .split(/[\s_\-]+/)
+    .split(/[\s_-]+/)
     .filter(Boolean);
 }
 
@@ -32,7 +32,7 @@ function convertLine(line, mode) {
   switch (mode) {
     case 'upper': return line.toUpperCase();
     case 'lower': return line.toLowerCase();
-    case 'title': return line.toLowerCase().replace(/(^|[\s\-_.,;:!?"“”()\[\]\/])([a-z])/g, (m, p, c) => p + c.toUpperCase());
+    case 'title': return line.toLowerCase().replace(/(^|[\s_.,;:!?"“”()[\]/-])([a-z])/g, (m, p, c) => p + c.toUpperCase());
     case 'camel': return splitWords(line).map((w, i) => (i === 0 ? w.toLowerCase() : cap(w))).join('');
     case 'snake': return splitWords(line).map((w) => w.toLowerCase()).join('_');
     case 'kebab': return splitWords(line).map((w) => w.toLowerCase()).join('-');

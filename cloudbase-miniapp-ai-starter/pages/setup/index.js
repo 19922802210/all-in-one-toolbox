@@ -3,7 +3,6 @@ const { createPage } = require('../../utils/page');
 const { storage } = require('../../utils/storage');
 const clipboard = require('../../utils/clipboard');
 const demoService = require('../../services/demo');
-const demo = require('../../config/demo');
 const i18n = require('../../utils/i18n');
 const L = require('./logic');
 
