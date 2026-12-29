@@ -1,0 +1,31 @@
+<view class="page {{themeClass}}">
+  <view class="page-inner">
+    <view class="card">
+      <view class="lab">输入文本</view>
+      <textarea class="field area" value="{{input}}" maxlength="-1" show-confirm-bar="{{false}}" placeholder="例如 https://example.com/搜索?q=张三" placeholder-class="ph" bindinput="onInput" />
+      <view class="lab">模式</view>
+      <view class="opts">
+        <view class="chip press {{mode === item.id ? 'active' : ''}}" wx:for="{{modes}}" wx:key="id" data-id="{{item.id}}" bindtap="onPickMode">{{item.name}}</view>
+      </view>
+      <view class="hint">参数值模式用于 ?a=这里 的内容；整条网址模式只转义中文和空格等</view>
+      <view class="acts">
+        <button class="btn" bindtap="onEncode">编码</button>
+        <button class="btn" bindtap="onDecode">解码</button>
+        <button class="btn ghost" bindtap="onClear">清空</button>
+      </view>
+      <view class="err" wx:if="{{error}}">{{error}}</view>
+    </view>
+
+    <view class="card" wx:if="{{output}}">
+      <view class="lab">结果</view>
+      <text class="out mono" user-select>{{output}}</text>
+      <view class="acts">
+        <button class="btn" bindtap="onCopy">复制结果</button>
+        <button class="btn ghost" bindtap="onUseOutput">放回输入框</button>
+      </view>
+    </view>
+  </view>
+  <dl-toast id="dl-toast" />
+  <dl-menu id="dl-menu" />
+  <dl-loading id="dl-loading" mode="overlay" theme="{{theme}}" />
+</view>

@@ -1,0 +1,23 @@
+<view class="page {{themeClass}}">
+  <view class="page-inner has-tabbar">
+    <view class="search row">
+      <dl-icon name="search" size="36" color="text-3" theme="{{theme}}" />
+      <input class="search-input" value="{{keyword}}" placeholder="搜索工具，例如 json、二维码" placeholder-class="ph" confirm-type="search" bindinput="onSearch" />
+      <view class="search-x press" wx:if="{{keyword}}" bindtap="onClear"><dl-icon name="close" size="32" color="text-3" theme="{{theme}}" /></view>
+    </view>
+
+    <dl-empty wx:if="{{list.length === 0}}" theme="{{theme}}" icon="search" title="没有找到工具" desc="换个关键词试试，比如「编码」「时间」" actionText="清除搜索" bindaction="onClear" />
+
+    <view class="grid" wx:else>
+      <view class="cell card press" wx:for="{{list}}" wx:key="id" data-path="{{item.path}}" bindtap="onOpenTool">
+        <view class="cell-ico"><dl-icon name="{{item.icon}}" size="48" color="primary" theme="{{theme}}" /></view>
+        <view class="cell-name">{{item.name}}</view>
+        <view class="hint cell-desc">{{item.desc}}</view>
+      </view>
+    </view>
+    <view class="hint foot" wx:if="{{list.length > 0}}">全部在手机本地完成，不联网、不上传</view>
+  </view>
+  <dl-toast id="dl-toast" />
+  <dl-menu id="dl-menu" />
+  <dl-loading id="dl-loading" mode="overlay" theme="{{theme}}" />
+</view>

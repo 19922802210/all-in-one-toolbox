@@ -1,0 +1,32 @@
+<view class="page {{themeClass}}">
+  <view class="page-inner">
+    <dl-skeleton wx:if="{{state === 'loading'}}" rows="5" theme="{{theme}}" />
+    <dl-error wx:elif="{{state === 'error'}}" theme="{{theme}}" title="读取失败" code="{{errorInfo.code}}" desc="{{errorInfo.message}}" bindretry="onRetry" />
+
+    <block wx:else>
+      <view class="card">
+        <view class="title">导出备份</view>
+        <view class="hint gap">包含设置、会话、收藏、用量、生图记录和草稿。不含图片文件，不含任何密钥。</view>
+        <view class="cur" wx:for="{{current}}" wx:key="*this">{{item}}</view>
+        <button class="btn gap" disabled="{{locks.export}}" loading="{{locks.export}}" bindtap="onCopyJson">复制 JSON</button>
+        <button class="btn ghost gap" disabled="{{locks.export}}" bindtap="onShareFile">写入文件并分享</button>
+        <view class="hint">分享文件可发给「文件传输助手」。当前微信版本不支持时请用复制。</view>
+      </view>
+
+      <view class="card">
+        <view class="title">导入恢复</view>
+        <view class="hint gap">粘贴备份 JSON，或从聊天里选择 .json 文件。导入会覆盖现有数据，先校验再确认；校验或写入失败时现有数据不变。</view>
+        <textarea class="field box" value="{{importText}}" maxlength="-1" placeholder="在这里粘贴备份 JSON" placeholder-class="ph" bindinput="onImportInput" />
+        <view class="row gap">
+          <button class="btn ghost half" disabled="{{locks.import}}" bindtap="onPickFile">选择文件</button>
+          <button class="btn ghost half" disabled="{{!canImport}}" bindtap="onClearInput">清空输入</button>
+        </view>
+        <button class="btn" disabled="{{!canImport || locks.import}}" loading="{{locks.import}}" bindtap="onImport">校验并导入</button>
+        <view class="result {{result.ok ? 'good' : 'bad'}}" wx:if="{{result}}">{{result.text}}</view>
+      </view>
+    </block>
+  </view>
+  <dl-toast id="dl-toast" />
+  <dl-menu id="dl-menu" />
+  <dl-loading id="dl-loading" mode="overlay" theme="{{theme}}" />
+</view>

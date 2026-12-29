@@ -1,0 +1,30 @@
+// 会话抽屉：只负责展示和抛事件，重命名/删除的确认由页面处理
+Component({
+  options: { styleIsolation: 'apply-shared' },
+  properties: {
+    visible: { type: Boolean, value: false },
+    sessions: { type: Array, value: [] },
+    theme: { type: String, value: 'light' }
+  },
+  methods: {
+    onClose() {
+      this.triggerEvent('close');
+    },
+    onCreate() {
+      this.triggerEvent('create');
+    },
+    onSelect(e) {
+      this.triggerEvent('select', { id: e.currentTarget.dataset.id });
+    },
+    onRename(e) {
+      this.triggerEvent('rename', { id: e.currentTarget.dataset.id });
+    },
+    onRemove(e) {
+      this.triggerEvent('remove', { id: e.currentTarget.dataset.id });
+    },
+    onLongPress(e) {
+      this.triggerEvent('itemmenu', { id: e.currentTarget.dataset.id });
+    },
+    noop() {}
+  }
+});

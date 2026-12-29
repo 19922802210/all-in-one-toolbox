@@ -1,0 +1,33 @@
+<view class="page {{themeClass}}">
+  <view class="page-inner">
+    <view class="card">
+      <view class="lab">输入 JSON</view>
+      <textarea class="field area tall mono" value="{{input}}" maxlength="-1" show-confirm-bar="{{false}}" placeholder="在这里粘贴 JSON 文本" placeholder-class="ph" bindinput="onInput" />
+      <view class="opts">
+        <view class="chip press {{indent === 2 ? 'active' : ''}}" data-n="2" bindtap="onPickIndent">缩进 2 空格</view>
+        <view class="chip press {{indent === 4 ? 'active' : ''}}" data-n="4" bindtap="onPickIndent">缩进 4 空格</view>
+      </view>
+      <view class="acts">
+        <button class="btn" bindtap="onFormat">格式化</button>
+        <button class="btn ghost" bindtap="onMinify">压缩</button>
+        <button class="btn ghost" bindtap="onCheck">校验</button>
+      </view>
+      <view class="err" wx:if="{{error}}">{{error}}</view>
+      <view class="note" wx:if="{{note}}">{{note}}</view>
+      <view class="hint">超过 16 位的整数在格式化后精度可能丢失</view>
+    </view>
+
+    <view class="card" wx:if="{{output}}">
+      <view class="lab">结果</view>
+      <text class="out mono" user-select>{{output}}</text>
+      <view class="acts">
+        <button class="btn" bindtap="onCopy">复制结果</button>
+        <button class="btn ghost" bindtap="onUseOutput">放回输入框</button>
+      </view>
+    </view>
+    <button class="btn ghost" bindtap="onClear">清空</button>
+  </view>
+  <dl-toast id="dl-toast" />
+  <dl-menu id="dl-menu" />
+  <dl-loading id="dl-loading" mode="overlay" theme="{{theme}}" />
+</view>
