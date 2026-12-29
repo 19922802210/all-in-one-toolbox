@@ -1,4 +1,4 @@
-# 丁老板工具箱
+# 综合工具箱
 
 原生微信小程序（WXML/WXSS/JS，无构建、无 npm 依赖）。AI 能力只通过小程序基础库的 `wx.cloud.extend.AI` 调用云开发 AI 模型，不部署云函数、不建数据库、不含任何密钥。数据全部存在本机（storage 与本地文件）。
 
@@ -20,7 +20,7 @@
 ## 导入微信开发者工具并运行
 
 1. 安装并登录[微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)。
-2. 导入项目，目录选本文件夹 `丁老板工具箱-20261229`（里面有 `app.json`）。
+2. 导入项目，目录选本文件夹 `综合工具箱-20261229`（里面有 `app.json`）。
 3. **AppID 必须填自己的小程序 AppID，不能用游客模式**：游客模式（`touristappid`）不能使用云开发，AI 调用会失败。`project.config.json` 里的 `touristappid` 只是占位，导入时在弹窗里改成你的 AppID，或直接改 `appid` 字段。
 4. 「详情 → 本地设置 → 调试基础库」选 **3.17.4 或更高**（文本对话最低 3.15.1，生图最低 3.17.4）。
 5. 云开发环境 ID 写在 `app.js` 的 `ENV_ID` 常量里（全项目唯一一处）。要换成自己的环境，只改这一处；该环境需要已开通云开发并有 AI 额度。
@@ -111,7 +111,7 @@
 不需要安装依赖，Node 18+ 即可：
 
 ```bash
-cd 丁老板工具箱-20261229
+cd 综合工具箱-20261229
 node --test            # 单元与流程测试
 node scripts/check.js  # 静态自检（页面文件、事件绑定、密钥、环境 ID、模型名白名单等 10 条规则）
 node scripts/pack.js   # 可选：在上一级目录生成 zip（不提交到仓库）

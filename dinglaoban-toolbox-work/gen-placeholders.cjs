@@ -1,7 +1,7 @@
 // 生成/重写 B 阶段占位页。只覆盖仍含“占位页”标记或本次新生成的页面
 const fs = require('fs');
 const path = require('path');
-process.chdir(path.join(__dirname, '..', '丁老板工具箱-20261229'));
+process.chdir(path.join(__dirname, '..', '综合工具箱-20261229'));
 const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
 const names = { home: '首页', chat: 'AI 对话', image: 'AI 生图', mine: '我的', copy: '文案工坊', 'copy/editor': '填写模板', favorites: '收藏', usage: '用量统计', about: '关于', settings: '设置', backup: '数据备份', tools: '工具箱' };
 const tools = require(path.resolve('config/tools.js')).TOOLS;

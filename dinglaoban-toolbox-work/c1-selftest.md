@@ -1,7 +1,7 @@
 # C1 AI 对话自测记录
 
 范围：`pages/chat/**`、`config/chat-presets.js`、`test/c1-logic.test.js`、`test/c1-flow.test.js`。
-命令：`cd 丁老板工具箱-20261229 && node --test`（全仓库 107 项通过，C1 占 41 项）。
+命令：`cd 综合工具箱-20261229 && node --test`（全仓库 107 项通过，C1 占 41 项）。
 
 ## 已验证（Node 里直接跑纯函数）
 

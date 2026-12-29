@@ -1,6 +1,6 @@
 # B 组公共接口一页纸
 
-C 组只调用，不改公共文件。完整签名见 `丁老板工具箱-20261229/.kiro/specs/dinglaoban-toolbox/design.md` §4、§5、§7、§8、§15。
+C 组只调用，不改公共文件。完整签名见 `综合工具箱-20261229/.kiro/specs/dinglaoban-toolbox/design.md` §4、§5、§7、§8、§15。
 
 ## 页面
 
