@@ -94,7 +94,7 @@ test('base64：非法输入抛 E_BASE64（含非法 UTF-8）；中文往返', ()
 test('design §15 导出形式：Node 里 require 不访问 wx', () => {
   assert.strictEqual(typeof global.wx, 'undefined');
   const keys = (m) => Object.keys(require(m)).sort();
-  assert.deepStrictEqual(keys('../services/ai'), ['chat', 'createAi', 'image', 'saveImage', 'setMock', 'stream', 'support']);
+  assert.deepStrictEqual(keys('../services/ai'), ['chat', 'createAi', 'image', 'isDemo', 'saveImage', 'setDemo', 'setDemoDelay', 'setMock', 'stream', 'support']);
   assert.deepStrictEqual(keys('../services/usage'), ['createUsage', 'record', 'reset', 'summary']);
   assert.deepStrictEqual(keys('../utils/storage').filter((k) => ['storage', 'createStorage'].includes(k)), ['createStorage', 'storage']);
   assert.deepStrictEqual(keys('../utils/format'), ['formatDate', 'formatDateTime', 'formatNumber', 'formatSize', 'greeting', 'weekday']);

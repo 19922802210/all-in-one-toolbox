@@ -59,13 +59,15 @@ function extractImage(res) {
   const choice = res && res.choices && res.choices[0];
   const img = (choice && choice.delta && choice.delta.image) || res;
   if (!img || !img.url) throw coded('E_EMPTY', 'no image');
-  return { url: img.url, width: img.width, height: img.height };
+  const out = { url: img.url, width: img.width, height: img.height };
+  if (img.demo) out.demo = true; // 演示模式的本地占位图
+  return out;
 }
 
 const ERRORS = {
   E_SDK_MISSING: ['当前微信基础库太旧，请升级微信，或把开发者工具基础库调到 3.17.4 以上', false],
   E_MODEL_OFFLINE: ['这个模型已下线或不可用，请换一个模型', false],
-  E_QUOTA: ['额度用完了或资源不足，请到云开发控制台查看资源包（不要开通付费）', false],
+  E_QUOTA: ['额度用完了或资源不足。赠送额度只认三类调用来源：小程序基础库直接调用、小程序调云函数/云托管、云开发控制台。请到云开发控制台查看资源包（不要开通付费）', false],
   E_RATE: ['请求太频繁，请稍等几秒再试', true],
   E_MODERATION: ['内容没通过安全审核，请换个说法', false],
   E_AUTH: ['云开发环境未就绪：请确认填了自己的 AppID（游客模式不行）', false],

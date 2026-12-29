@@ -42,7 +42,7 @@ function makeAi(handlers = {}) {
   }
   const wx = { cloud: { extend: { AI: { createModel: () => model } } }, getAppBaseInfo: () => ({ SDKVersion: '3.17.4' }) };
   const { storage } = memory();
-  return { ai: createAi({ wx, usage: createUsage(storage) }), calls };
+  return { ai: createAi({ wx, usage: createUsage(storage), isDemo: () => false }), calls };
 }
 
 const base = { model: 'hy4-flash', systemPrompt: '你是助手', history: [], userText: '你好', rounds: 6, temperature: 0.7 };
@@ -165,6 +165,7 @@ function setupPage() {
 }
 
 const ai = require('../services/ai');
+ai.setDemo(false); // 本文件测真实调用路径，不走演示模式
 const cleanup = () => { ai.setMock(null); delete global.Page; delete global.getApp; delete global.wx; };
 const reqLog = [];
 const mockStream = (chunks, opts) => (data) => { reqLog.push(data); return typeof chunks === 'function' ? chunks(data) : textStream(chunks, opts); };

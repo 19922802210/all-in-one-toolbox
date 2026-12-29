@@ -1,5 +1,6 @@
 <view class="page {{themeClass}}">
   <view class="page-inner">
+    <demo-banner theme="{{theme}}" />
     <!-- 搜索框 -->
     <view class="search">
       <dl-icon name="search" size="36" color="text-3" theme="{{theme}}" />

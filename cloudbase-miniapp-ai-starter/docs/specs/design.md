@@ -18,4 +18,15 @@
 沿用自用版结构：`pages/`（每页 `index.*` + 纯逻辑 `logic.js`）、`components/dl-*`、`custom-tab-bar/`、`utils/`、`services/`（`ai.js` 是唯一 AI 调用入口）、`config/`（模型、模板、预设、工具）、`test/`、`scripts/`。
 
 ## 演示模式与双语 / Demo & i18n
-由后续任务实现：演示回复、占位图、顶部提示条、示例数据；中英文文案表与语言切换。本步新增的文案先写中文，后续统一国际化。
+**演示模式 / Demo mode**（已实现 / implemented）
+
+- 判定：`utils/config.isDemo()`，环境 ID 为空或占位符即演示模式。`services/ai.js` 在演示模式下不调用云开发：`stream`/`chat` 返回 `services/demo.js` 选出的预置回复（打字机分块输出，可停止，重新生成轮转到下一条），`image` 返回 `assets/demo/` 下的本地 PNG 占位图（由 `scripts/gen-demo-assets.js` 生成，无第三方素材），演示调用不计入用量。
+  Detection: `utils/config.isDemo()`. In demo mode `services/ai.js` never calls CloudBase: chat streams a canned reply in chunks (stoppable, regenerate rotates), image returns a local PNG placeholder, and nothing is counted as usage.
+- 回复选择：按最后一条用户消息匹配，文案模板提示词命中模板结果，含代码关键词返回代码块，其余通用回复轮转；提问不含中文时回英文。
+  Reply choice: copy-template prompts get their own result, code keywords get a code block, other input rotates general replies. Input without CJK characters gets English.
+- 示例数据：`services/demo.seed` 在演示模式首次启动预置 3 个会话和 4 张图片，带 `demo: true`。只有「没有 `demoSeeded` 标记且没有任何会话和图片」才预置，不覆盖用户数据；配置说明页可一键清除。
+  Seed data: 3 sessions and 4 images flagged `demo: true`, written only when no data exists. The setup page can clear them.
+- 界面：`components/demo-banner` 提示条（首页、对话、生图、文案工坊、工具箱、我的）点击进入 `pages/setup/index` 配置说明页。
+- 文案集中在 `config/demo.js`（`UI.zh` / `UI.en`、演示回复、示例会话），页面不写死，后续 i18n 直接抽取。语言暂按系统语言（`detectLang`）选择。
+
+**中英文界面切换 / Full UI i18n**：未实现，留给下一步（FEAT-003）。Not done yet, planned for the next step.

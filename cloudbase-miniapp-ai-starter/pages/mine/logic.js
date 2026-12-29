@@ -4,6 +4,7 @@ const ENTRIES = [
   { id: 'usage', name: '用量统计', desc: '本地估算的调用与 Token', icon: 'doc', path: '/pages/usage/index' },
   { id: 'backup', name: '数据备份与恢复', desc: '导出或导入你的文字数据', icon: 'backup', path: '/pages/backup/index' },
   { id: 'settings', name: '设置', desc: '主题、默认模型、清空数据', icon: 'settings', path: '/pages/settings/index' },
+  { id: 'setup', name: '配置说明', desc: '演示模式、config.js 与环境 ID', icon: 'doc', path: '/pages/setup/index' },
   { id: 'about', name: '关于', desc: '额度说明、第三方库、隐私', icon: 'info', path: '/pages/about/index' }
 ];
 

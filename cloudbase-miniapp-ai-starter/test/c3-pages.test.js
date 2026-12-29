@@ -40,7 +40,7 @@ test('入口都真实可达：我的页、首页入口路径全部在 app.json �
     assert.ok(pages.has(e.path), '未注册的页面 ' + e.path);
     ['js', 'json', 'wxml', 'wxss'].forEach((ext) => assert.ok(fs.existsSync(path.join(ROOT, e.path.slice(1).replace(/index$/, 'index.' + ext))), e.path + ext));
   });
-  assert.deepStrictEqual(mine.ENTRIES.map((e) => e.id).sort(), ['about', 'backup', 'favorites', 'settings', 'usage']);
+  assert.deepStrictEqual(mine.ENTRIES.map((e) => e.id).sort(), ['about', 'backup', 'favorites', 'settings', 'setup', 'usage']);
 });
 
 test('关于页：不硬编码环境 ID，额度说明含四模型、下线日期与自动转 1214 计费风险', () => {

@@ -1,5 +1,6 @@
 <view class="page {{themeClass}}">
   <view class="page-inner has-tabbar">
+    <demo-banner theme="{{theme}}" />
     <view class="search row">
       <dl-icon name="search" size="36" color="text-3" theme="{{theme}}" />
       <input class="search-input" value="{{keyword}}" placeholder="搜索工具，例如 json、二维码" placeholder-class="ph" confirm-type="search" bindinput="onSearch" />

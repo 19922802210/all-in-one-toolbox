@@ -96,7 +96,7 @@ const mkAi = (opts = {}) => {
     downloadFile: ({ success, fail }) => (opts.domainFail ? fail({ errMsg: 'downloadFile:fail url not in domain list' }) : success({ statusCode: 200, tempFilePath: 'tmp://1' })),
     getFileSystemManager: () => ({ saveFile: ({ success }) => success({ savedFilePath: 'wxfile://saved1.png' }) })
   };
-  return { ai: createAi({ wx, usage }), usage, calls };
+  return { ai: createAi({ wx, usage, isDemo: () => false }), usage, calls };
 };
 
 test('生成成功：入库并记录用量，保存失败时保留远程地址', async () => {

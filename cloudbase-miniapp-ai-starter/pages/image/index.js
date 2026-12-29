@@ -3,6 +3,7 @@ const { createPage } = require('../../utils/page');
 const { storage } = require('../../utils/storage');
 const ai = require('../../services/ai');
 const { ERRORS } = require('../../services/ai-core');
+const demoConfig = require('../../config/demo');
 const L = require('./logic');
 
 const DEFAULT_RATIO = '1:1';
@@ -28,7 +29,8 @@ createPage({
     slow: false,
     genError: null, // {text, retryable}
     skeletonRatio: DEFAULT_RATIO,
-    gallery: []
+    gallery: [],
+    demoTag: demoConfig.ui(demoConfig.detectLang()).demoTag // 演示图片角标，文案在 config/demo.js
   },
 
   onLoad() {
@@ -239,6 +241,15 @@ createPage({
           path = res.tempFilePath;
         } catch (e) {
           this.$toast(L.downloadFailText(e && e.errMsg, g.src), 'error', 5000);
+          return;
+        }
+      }
+      if (plan === 'package') {
+        // 包内图片不能直接存相册，getImageInfo 会给出临时路径
+        try {
+          path = (await call(wx.getImageInfo, { src: g.src })).path;
+        } catch (e) {
+          this.$toast('保存失败，请重试', 'error');
           return;
         }
       }

@@ -1,5 +1,6 @@
 <view class="page {{themeClass}}">
   <view class="page-inner has-tabbar">
+    <demo-banner theme="{{theme}}" />
     <view class="head">
       <view class="avatar"><dl-icon name="user" size="56" color="primary" theme="{{theme}}" /></view>
       <view>

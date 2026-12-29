@@ -1,5 +1,6 @@
 <view class="page {{themeClass}}">
   <view class="page-inner has-tabbar">
+    <demo-banner theme="{{theme}}" />
     <view class="body-state" wx:if="{{state === 'loading'}}">
       <dl-skeleton rows="4" theme="{{theme}}" />
     </view>
@@ -55,6 +56,7 @@
               <text class="lost-text">{{item.notice}}</text>
             </view>
             <view class="tag-remote" wx:if="{{item.remote}}">12 小时内有效</view>
+            <view class="tag-remote" wx:if="{{item.demo}}">{{demoTag}}</view>
           </view>
           <view class="cap">
             <text class="cap-text">{{item.prompt}}</text>

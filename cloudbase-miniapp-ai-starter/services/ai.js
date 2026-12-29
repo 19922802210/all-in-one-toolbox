@@ -2,6 +2,8 @@
 const core = require('./ai-core');
 const usageService = require('./usage');
 const { resolveModel } = require('../config/models');
+const config = require('../utils/config');
+const demo = require('./demo');
 
 const IMAGE_OPTIONS = { modelName: core.IMAGE_MODEL, modelPath: 'cloudbase/wand/hunyuan-image/v35-generation', extractPath: 'choices.0.delta.image' };
 const FLUSH_MS = 80;
@@ -16,6 +18,10 @@ function createAi(deps = {}) {
   const cancel = deps.clearTimeout || ((t) => clearTimeout(t));
   const noTemperature = {}; // 本次启动内不接受温度的模型
   let mock = null;
+  let demoOverride = null; // null：跟随 utils/config.isDemo()；true/false：测试强制指定
+  let demoDelay = deps.demoDelay === undefined ? 30 : deps.demoDelay; // 演示打字机每块间隔（毫秒）
+  const replier = demo.createReplier();
+  const isDemo = () => (demoOverride === null ? (deps.isDemo || config.isDemo)() : demoOverride);
 
   const getWx = () => deps.wx || (typeof wx !== 'undefined' ? wx : null);
   const getAI = () => {
@@ -29,6 +35,16 @@ function createAi(deps = {}) {
     mock = value === true ? {} : value || null;
   }
 
+  // 演示模式开关：传 true/false 强制，传 null 恢复跟随配置
+  function setDemo(value) {
+    demoOverride = value === null || value === undefined ? null : !!value;
+  }
+
+  // 演示打字机的块间隔（毫秒），测试里设为 0 可加速
+  function setDemoDelay(ms) {
+    demoDelay = Math.max(0, Number(ms) || 0);
+  }
+
   function sdkVersion() {
     const w = getWx();
     try {
@@ -40,6 +56,7 @@ function createAi(deps = {}) {
 
   function support() {
     if (mock) return { text: true, image: true, sdkVersion: 'mock' };
+    if (isDemo()) return { text: true, image: true, sdkVersion: 'demo', demo: true };
     const version = sdkVersion();
     let text = true;
     try { getAI(); } catch (e) { text = false; }
@@ -72,6 +89,8 @@ function createAi(deps = {}) {
       const call = (t) => {
         const req = core.buildChatRequest(id, messages, t);
         if (mock) return Promise.resolve(mock.chat ? mock.chat(req) : { choices: [{ message: { content: MOCK_TEXT } }] });
+        // 演示模式：不调云开发，返回预置回复（不计入用量）
+        if (isDemo()) return Promise.resolve({ choices: [{ message: { content: replier.pick(messages).text } }] });
         return getAI().createModel('cloudbase').generateText(req);
       };
       const t = temperatureFor(id, temperature);
@@ -86,7 +105,7 @@ function createAi(deps = {}) {
       }
       const text = core.extractText(res);
       const used = core.extractUsage(res, messages, text);
-      record(id, used);
+      if (mock || !isDemo()) record(id, used);
       return { text, usage: used, model: id };
     } catch (e) {
       throw core.normalizeError(e);
@@ -147,6 +166,9 @@ function createAi(deps = {}) {
       let res;
       if (mock) {
         res = await (mock.stream ? mock.stream(req.data) : mockStream(req));
+      } else if (isDemo()) {
+        // 演示模式：把预置回复按块吐出，效果与真实流式一致，可停止
+        res = { textStream: demo.textStream(replier.pick(messages).text, { delay: demoDelay, later }) };
       } else {
         const m = getAI().createModel('cloudbase');
         if (typeof m.streamText !== 'function' || !Symbol.asyncIterator) return null;
@@ -216,10 +238,12 @@ function createAi(deps = {}) {
       if (onSlow) slow = later(onSlow, 90000);
       const call = mock
         ? Promise.resolve(mock.image ? mock.image(req) : { choices: [{ delta: { image: { url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpUWwAAAABJRU5ErkJggg==', width: 1, height: 1 } } }] })
-        : getAI().createModel(IMAGE_OPTIONS).generateText(req);
+        : isDemo()
+          ? new Promise((resolve) => later(() => resolve({ choices: [{ delta: { image: demo.pickImage(prompt) } }] }), demoDelay * 10))
+          : getAI().createModel(IMAGE_OPTIONS).generateText(req);
       const res = await withTimeout(call, timeoutMs);
       const img = core.extractImage(res);
-      usage.record({ model: core.IMAGE_MODEL, kind: 'image' });
+      if (mock || !isDemo()) usage.record({ model: core.IMAGE_MODEL, kind: 'image' });
       return Object.assign(img, { size, prompt, usage: res.usage });
     } catch (e) {
       throw core.normalizeError(e);
@@ -235,6 +259,8 @@ function createAi(deps = {}) {
     const host = hostMatch ? hostMatch[1] : '';
     const bad = (reason) => ({ path: url, persisted: false, reason, host });
     if (mock) return Promise.resolve(bad('mock'));
+    // 演示占位图在小程序包内，不需要下载保存
+    if (isDemo() || /^\/assets\/demo\//.test(url)) return Promise.resolve({ path: url, persisted: true, demo: true });
     return new Promise((resolve) => {
       w.downloadFile({
         url,
@@ -251,7 +277,7 @@ function createAi(deps = {}) {
     });
   }
 
-  return { chat, stream, image, saveImage, support, setMock };
+  return { chat, stream, image, saveImage, support, setMock, setDemo, setDemoDelay, isDemo };
 }
 
 module.exports = Object.assign(createAi(), { createAi });

@@ -1,5 +1,6 @@
 <view class="page {{themeClass}}">
   <view class="page-inner has-tabbar">
+    <demo-banner theme="{{theme}}" />
     <view class="hello">
       <view class="hello-title">{{greeting}}</view>
       <view class="hint">{{dateText}}</view>

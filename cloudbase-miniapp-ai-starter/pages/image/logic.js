@@ -74,6 +74,7 @@ function buildGalleryItem({ prompt, size, image, saved, now = Date.now() }) {
     height: image.height || 0,
     ts: now
   };
+  if (image.demo) item.demo = true; // 演示占位图，可被一键清除
   if (!persisted) {
     item.remoteUrl = image.url;
     item.expiresAt = now + REMOTE_TTL;
@@ -103,6 +104,7 @@ function decorateGallery(list, now = Date.now()) {
       usable: status === 'ok',
       notice: STATUS_TEXT[status] || '',
       remote: status === 'ok' && !g.persisted,
+      demo: !!g.demo,
       aspect: aspectOf(g.size)
     };
   });
@@ -132,6 +134,7 @@ function favPayload(item) {
 function albumPlan(g) {
   if (!g.usable) return 'unavailable';
   if (/^data:/.test(g.src)) return 'unavailable';
+  if (/^\/assets\//.test(g.src)) return 'package'; // 小程序包内的演示图，要先取成临时文件
   return g.remote ? 'download' : 'local';
 }
 

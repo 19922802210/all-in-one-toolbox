@@ -121,7 +121,7 @@ test('收藏载荷与最近使用', () => {
 
 test('mock 生成走通：流式返回示例文本并记用量', async () => {
   const usage = { records: [], record(x) { this.records.push(x); } };
-  const ai = createAi({ usage });
+  const ai = createAi({ usage, isDemo: () => false });
   ai.setMock(true);
   const t = getTemplate('weekly');
   const chunks = [];

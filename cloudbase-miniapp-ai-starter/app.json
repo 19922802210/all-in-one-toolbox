@@ -10,6 +10,7 @@
     "pages/favorites/index",
     "pages/usage/index",
     "pages/about/index",
+    "pages/setup/index",
     "pages/settings/index",
     "pages/backup/index",
     "pages/tools/timestamp/index",
@@ -51,7 +52,8 @@
     "dl-error": "/components/dl-error/index",
     "dl-menu": "/components/dl-menu/index",
     "dl-markdown": "/components/dl-markdown/index",
-    "dl-skeleton": "/components/dl-skeleton/index"
+    "dl-skeleton": "/components/dl-skeleton/index",
+    "demo-banner": "/components/demo-banner/index"
   },
   "darkmode": true,
   "networkTimeout": { "request": 600000, "downloadFile": 120000 },

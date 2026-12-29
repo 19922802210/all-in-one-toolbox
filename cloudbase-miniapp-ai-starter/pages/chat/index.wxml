@@ -1,5 +1,6 @@
 <view class="page {{themeClass}}">
   <view class="page-inner chat-inner">
+    <demo-banner theme="{{theme}}" />
     <!-- 顶栏：会话抽屉、标题、模型、设置。下面依次为 加载中、读取失败、空会话欢迎页、消息列表 四种内容 -->
     <view class="top">
       <view class="top-btn press" bindtap="onOpenDrawer"><dl-icon name="menu" size="40" theme="{{theme}}" /></view>

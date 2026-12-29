@@ -27,7 +27,7 @@ function make(handlers = {}, extra = {}) {
     cloud: { extend: { AI: { createModel: () => model } } },
     getAppBaseInfo: () => ({ SDKVersion: '3.17.4' })
   };
-  const ai = createAi(Object.assign({ wx, usage }, extra));
+  const ai = createAi(Object.assign({ wx, usage, isDemo: () => false }, extra));
   return { ai, usage, calls };
 }
 
@@ -168,14 +168,14 @@ test('image：成功、记用量；超时 E_TIMEOUT；onSlow 触发', async () =
 
 test('image：基础库低于 3.17.4 报 E_SDK_MISSING', async () => {
   const { ai } = make();
-  const old = createAi({ wx: { cloud: { extend: { AI: { createModel: () => ({}) } } }, getAppBaseInfo: () => ({ SDKVersion: '3.10.0' }) }, usage: { record() {} } });
+  const old = createAi({ wx: { cloud: { extend: { AI: { createModel: () => ({}) } } }, getAppBaseInfo: () => ({ SDKVersion: '3.10.0' }) }, usage: { record() {} }, isDemo: () => false });
   assert.strictEqual(old.support().image, false);
   await assert.rejects(old.image({ prompt: 'x' }), (e) => e.code === 'E_SDK_MISSING');
   assert.strictEqual(ai.support().image, true);
 });
 
 test('support：没有 wx.cloud.extend 时 text 为 false', () => {
-  const ai = createAi({ wx: {}, usage: { record() {} } });
+  const ai = createAi({ wx: {}, usage: { record() {} }, isDemo: () => false });
   assert.strictEqual(ai.support().text, false);
 });
 

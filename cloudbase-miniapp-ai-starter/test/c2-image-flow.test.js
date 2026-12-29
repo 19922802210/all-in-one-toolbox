@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const ai = require('../services/ai');
+ai.setDemo(false); // 本文件测真实调用路径，不走演示模式
 
 const PNG = { url: 'https://img.example.com/x.png', width: 1024, height: 1024 };
 

@@ -6,6 +6,6 @@
 - [x] T4 project.config.json 占位 appid；.gitignore；package.json 改名、0.1.0、MIT
 - [x] T5 脱敏：名字、环境 ID、工作痕迹文案（模板改为邮件草稿、活动策划；预设改为文字审校），测试同步
 - [x] T6 `node --test` 与 `node scripts/check.js` 通过，提交
-- [ ] T7 演示模式：预置回复、打字机、占位图、提示条、示例数据
+- [x] T7 演示模式：预置回复、打字机、占位图、提示条、示例数据
 - [ ] T8 中英双语界面
 - [ ] T9 开源标配文件、ESLint、CI、README
