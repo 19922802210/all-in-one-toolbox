@@ -59,7 +59,7 @@
       },
       clearAll: function () {
         var keepTheme = data.meta.theme;
-        data = Core.emptyData(); data.meta.theme = keepTheme; data.meta.lastChangeAt = now();
+        data = Core.emptyData(); data.meta.theme = keepTheme; // 清空后无内容可备份,不触发提醒
         if (storage) { state.mode = 'local'; state.error = ''; }
         persist(); emit();
       },

@@ -1,0 +1,79 @@
+/* 考勤统计页:按排班汇总,支持手动微调并标注,导出 Excel */
+(function (root) {
+  'use strict';
+  var h = PMUI.h, Core = PMCore;
+  root.PMPages = root.PMPages || {};
+  var ym = Core.fmtDate(new Date()).slice(0, 7);
+
+  var LABELS = { work: '白班类天数', night: '夜班天数', rest: '休息天数', leave: '请假天数' };
+
+  function openAdjust(row) {
+    var cur = (((PMApp.store.get().adjustments || {})[ym] || {})[row.staffId]) || {};
+    var inputs = {};
+    var body = h('div', null, h('p', { class: 'muted' }, '填写要增减的天数(可为负数,如 -1)。出勤 = 白班类 + 夜班。有微调时必须写标注说明原因。'));
+    Core.STAT_KEYS.forEach(function (k) {
+      inputs[k] = h('input', { class: 'input', type: 'number', step: 1, min: -31, max: 31, value: cur[k] || 0, 'aria-label': LABELS[k] });
+      body.appendChild(PMUI.field(LABELS[k] + '(自动值 ' + row.auto[k] + ')', inputs[k]));
+    });
+    var note = h('textarea', { class: 'input', rows: 2, maxlength: 100, placeholder: '例如:12 月 23 日补记白班' });
+    note.value = cur.note || '';
+    body.appendChild(PMUI.field('标注', note));
+    PMUI.modal({
+      title: '微调考勤:' + row.name + '(' + ym + ')', body: body,
+      actions: [
+        { text: '取消' },
+        { text: '保存', cls: 'btn-primary', onClick: function () {
+          var adj = { note: note.value.trim() };
+          Core.STAT_KEYS.forEach(function (k) { var v = inputs[k].value === '' ? 0 : Number(inputs[k].value); adj[k] = v; });
+          var v = Core.validateAdjustment(adj);
+          if (!v.ok) { PMUI.toast(v.errors.join(';'), 'error'); return false; }
+          PMApp.store.update(function (d) {
+            d.adjustments[ym] = d.adjustments[ym] || {};
+            if (v.hasAdjust) d.adjustments[ym][row.staffId] = adj; else delete d.adjustments[ym][row.staffId];
+          });
+          PMUI.toast('微调已保存', 'success'); PMApp.refresh();
+        } }
+      ]
+    });
+  }
+
+  root.PMPages.attendance = {
+    render: function (view) {
+      var d = PMApp.store.get();
+      view.appendChild(h('h2', { class: 'page-title' }, '考勤统计'));
+      view.appendChild(h('div', { class: 'print-only' }, ym + ' 考勤统计'));
+      view.appendChild(h('div', { class: 'toolbar' },
+        PMUI.monthBar(ym, function (v) { ym = v; PMApp.refresh(); }), h('span', { class: 'spacer' }),
+        PMUI.button('导出 Excel', { cls: 'btn-primary' }, function () {
+          if (!d.staff.length) { PMUI.toast('没有人员,无可导出内容', 'error'); return; }
+          PMUI.downloadXlsx([PMExport.attendanceSheet(PMApp.store.get(), ym)], '考勤统计-' + ym + '.xlsx'); PMUI.toast('已导出考勤统计', 'success');
+        }),
+        PMUI.button('打印', {}, function () { window.print(); })));
+      if (!d.staff.length) { view.appendChild(PMUI.emptyBlock('还没有人员,请先到排班表添加', h('a', { href: '#/schedule', class: 'btn btn-primary' }, '去添加'))); return; }
+      if (!Core.monthHasData(d.schedule[ym])) view.appendChild(h('p', { class: 'muted' }, ym + ' 还没有排班,下表自动值全为 0;可先去排班表填写。'));
+
+      var rows = Core.attendance(d, ym);
+      var tbody = h('tbody');
+      rows.forEach(function (r) {
+        var cell = function (key, bold) {
+          var a = r.auto[key], f = r.final[key], diff = f !== a;
+          return h('td', { title: '自动 ' + a + (diff ? ',最终 ' + f : '') }, bold ? h('b', null, String(f)) : String(f), diff ? h('span', { class: 'muted' }, ' (自动' + a + ')') : null);
+        };
+        tbody.appendChild(h('tr', { class: r.adjusted ? 'adjusted' : '' },
+          h('td', { class: 'left' }, r.name), cell('attend', true), cell('night'), cell('rest'), cell('leave'),
+          h('td', { class: 'left wrap' }, r.adjusted ? '微调:' + r.note : ''),
+          h('td', { class: 'print-hide' }, PMUI.button('微调', { cls: 'btn-sm' }, function () { openAdjust(r); }),
+            r.adjusted ? PMUI.button('清除微调', { cls: 'btn-sm' }, function () {
+              return PMUI.confirm({ title: '清除微调', message: '清除「' + r.name + '」在 ' + ym + ' 的微调?', okText: '清除' }).then(function (ok) {
+                if (!ok) return;
+                PMApp.store.update(function (x) { delete x.adjustments[ym][r.staffId]; }); PMApp.refresh();
+              });
+            }) : null)));
+      });
+      view.appendChild(h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' },
+        h('thead', null, h('tr', null, h('th', { class: 'left' }, '姓名'), h('th', null, '出勤天数'), h('th', null, '夜班次数'), h('th', null, '休息天数'), h('th', null, '请假天数'), h('th', { class: 'left' }, '微调标注'), h('th', { class: 'print-hide' }, '操作'))),
+        tbody)));
+      view.appendChild(h('p', { class: 'muted' }, '出勤 = 白班类 + 夜班。底色标出的行含手动微调,括号内为排班自动值。'));
+    }
+  };
+})(window);

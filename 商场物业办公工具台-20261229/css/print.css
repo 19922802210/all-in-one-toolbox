@@ -1,0 +1,29 @@
+/* 打印样式:A4 横向。排班表、抽查表、考勤、档案盒共用 */
+@page { size: A4 landscape; margin: 10mm; }
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { background: #fff !important; color: #000 !important; font-size: 10pt; }
+.no-print, .topbar, .notice-area, .toolbar, .monthbar, #toast-root, #modal-root, .nav { display: none !important; }
+.print-only { display: block !important; text-align: center; font-size: 14pt; font-weight: 700; margin: 0 0 4mm; }
+.view { padding: 0 !important; max-width: none !important; }
+h2.page-title { display: none; }
+.table-wrap { overflow: visible !important; max-height: none !important; border: 0 !important; }
+table.tbl { width: 100% !important; table-layout: fixed; font-size: 8pt; }
+.tbl th, .tbl td { padding: 1mm 0.5mm !important; border: 0.3pt solid #000 !important; color: #000 !important; white-space: normal; word-break: break-all; }
+.tbl th { position: static !important; background: #eee !important; }
+.tbl .stick { position: static !important; }
+.tbl thead { display: table-header-group; }
+.tbl tr { page-break-inside: avoid; break-inside: avoid; }
+/* 排班表列宽:总宽 277mm */
+.sched th.name, .sched td.name { width: 16mm; }
+.sched th.day, .sched td.cell { width: 6mm; min-width: 0 !important; font-size: 7pt; }
+.sched th.stat, .sched td.stat { width: 11mm; min-width: 0 !important; }
+.sched td.cell { outline: none !important; }
+.legend { display: flex !important; }
+.chip { border: 0.3pt solid #000; }
+/* 抽查表 */
+.insp th:nth-child(1), .insp td:nth-child(1) { width: 28mm; }
+.insp th:nth-child(2), .insp td:nth-child(2) { width: 40mm; }
+.insp th:nth-child(5), .insp td:nth-child(5) { width: 24mm; }
+.tbl textarea { border: 0 !important; background: transparent !important; color: #000 !important; width: 100%; min-width: 0; padding: 0; overflow: visible; }
+.insp-del, .print-hide { display: none !important; }
+.card { box-shadow: none; border: 0; padding: 0; }

@@ -1,0 +1,131 @@
+/* 夜间抽查表页:按日期生成、点位/时间段维护、手填、历史、导出、打印 */
+(function (root) {
+  'use strict';
+  var h = PMUI.h, Core = PMCore;
+  root.PMPages = root.PMPages || {};
+  var date = null;
+
+  // 从地址 #/inspection?d=YYYY-MM-DD 读取日期(首页"最近抽查"链接使用)
+  function dateFromHash() {
+    var m = location.hash.match(/[?&]d=(\d{4}-\d{2}-\d{2})/);
+    return m && Core.isDateStr(m[1]) ? m[1] : null;
+  }
+  function grow(ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
+
+  function generate() {
+    PMApp.store.update(function (d) {
+      var ins = d.inspection, old = ins.records[date];
+      ins.records[date] = { rows: Core.buildInspectionRows(ins.slots, ins.points, old && old.rows), updatedAt: Date.now() };
+    });
+    PMApp.refresh();
+  }
+
+  function openMaintain() {
+    var body = h('div');
+    function draw() {
+      PMUI.clear(body);
+      var ins = PMApp.store.get().inspection;
+      body.appendChild(h('p', { class: 'muted' }, '修改点位/时间段只影响之后生成的表;已保存的历史记录不会变。'));
+      body.appendChild(h('h3', null, '抽查点位'));
+      ins.points.forEach(function (p, i) {
+        var inp = h('input', { class: 'input', value: p.name, maxlength: 30, 'aria-label': '点位名称' });
+        inp.addEventListener('change', function () { var v = inp.value.trim(); if (!v) { PMUI.toast('名称不能为空', 'error'); inp.value = p.name; return; } PMApp.store.update(function (x) { x.inspection.points[i].name = v; }); });
+        body.appendChild(h('div', { class: 'edit-row' }, inp,
+          PMUI.button('↑', { cls: 'btn-sm' }, function () { PMApp.store.update(function (x) { PMUI.moveItem(x.inspection.points, i, -1); }); draw(); }),
+          PMUI.button('↓', { cls: 'btn-sm' }, function () { PMApp.store.update(function (x) { PMUI.moveItem(x.inspection.points, i, 1); }); draw(); }),
+          PMUI.button('删除', { cls: 'btn-sm btn-danger' }, function () {
+            if (ins.points.length <= 1) { PMUI.toast('至少保留一个点位', 'error'); return; }
+            PMApp.store.update(function (x) { x.inspection.points.splice(i, 1); }); draw();
+          })));
+      });
+      var np = h('input', { class: 'input', placeholder: '新点位名称', maxlength: 30, 'aria-label': '新点位名称' });
+      body.appendChild(h('div', { class: 'edit-row' }, np, PMUI.button('添加点位', { cls: 'btn-primary' }, function () {
+        var v = np.value.trim(); if (!v) { PMUI.toast('请输入点位名称', 'error'); return; }
+        if (ins.points.some(function (p) { return p.name === v; })) { PMUI.toast('点位已存在', 'error'); return; }
+        PMApp.store.update(function (x) { x.inspection.points.push({ id: Core.genId('p'), name: v }); }); draw();
+      })));
+      body.appendChild(h('h3', { style: 'margin-top:14px' }, '时间段'));
+      ins.slots.forEach(function (s, i) {
+        var inp = h('input', { class: 'input', value: s, maxlength: 20, 'aria-label': '时间段' });
+        inp.addEventListener('change', function () { var v = inp.value.trim(); if (!v) { PMUI.toast('时间段不能为空', 'error'); inp.value = s; return; } PMApp.store.update(function (x) { x.inspection.slots[i] = v; }); });
+        body.appendChild(h('div', { class: 'edit-row' }, inp,
+          PMUI.button('↑', { cls: 'btn-sm' }, function () { PMApp.store.update(function (x) { PMUI.moveItem(x.inspection.slots, i, -1); }); draw(); }),
+          PMUI.button('↓', { cls: 'btn-sm' }, function () { PMApp.store.update(function (x) { PMUI.moveItem(x.inspection.slots, i, 1); }); draw(); }),
+          PMUI.button('删除', { cls: 'btn-sm btn-danger' }, function () {
+            if (ins.slots.length <= 1) { PMUI.toast('至少保留一个时间段', 'error'); return; }
+            PMApp.store.update(function (x) { x.inspection.slots.splice(i, 1); }); draw();
+          })));
+      });
+      var ns = h('input', { class: 'input', placeholder: '新时间段,如 23:00-24:00', maxlength: 20, 'aria-label': '新时间段' });
+      body.appendChild(h('div', { class: 'edit-row' }, ns, PMUI.button('添加时间段', { cls: 'btn-primary' }, function () {
+        var v = ns.value.trim(); if (!v) { PMUI.toast('请输入时间段', 'error'); return; }
+        if (ins.slots.indexOf(v) >= 0) { PMUI.toast('时间段已存在', 'error'); return; }
+        PMApp.store.update(function (x) { x.inspection.slots.push(v); }); draw();
+      })));
+    }
+    draw();
+    PMUI.modal({ title: '维护点位与时间段', body: body, wide: true, onClose: function () { PMApp.refresh(); } });
+  }
+
+  function buildSheet(rec) {
+    var tb = h('tbody'), saved = h('span', { class: 'muted no-print' }, '修改后自动保存');
+    rec.rows.forEach(function (r, i) {
+      var mk = function (key, label) {
+        var ta = h('textarea', { rows: 1, maxlength: 300, 'aria-label': label });
+        ta.value = r[key] || '';
+        ta.addEventListener('input', function () { grow(ta); });
+        // 失焦/变更时保存,避免每次按键都重绘
+        ta.addEventListener('change', function () {
+          PMApp.store.update(function (d) { var rr = d.inspection.records[date]; if (rr && rr.rows[i]) { rr.rows[i][key] = ta.value; rr.updatedAt = Date.now(); } });
+          saved.textContent = '已保存 ' + new Date().toTimeString().slice(0, 8);
+        });
+        return ta;
+      };
+      tb.appendChild(h('tr', null, h('td', null, r.slot), h('td', { class: 'left' }, r.point), h('td', null, mk('situation', '情况')), h('td', null, mk('action', '处理')), h('td', null, mk('inspector', '抽查人'))));
+    });
+    var table = h('table', { class: 'tbl insp' }, h('thead', null, h('tr', null, ['时间段', '抽查点位', '情况', '处理', '抽查人'].map(function (t) { return h('th', null, t); }))), tb);
+    setTimeout(function () { Array.prototype.forEach.call(table.querySelectorAll('textarea'), grow); }, 0);
+    return h('div', null, h('div', { class: 'table-wrap' }, table), h('p', null, saved));
+  }
+
+  root.PMPages.inspection = {
+    render: function (view) {
+      var d = PMApp.store.get(), ins = d.inspection;
+      var q = dateFromHash(); if (q) { date = q; history.replaceState(null, '', '#/inspection'); }
+      if (!date) date = PMApp.today();
+      var rec = ins.records[date];
+      view.appendChild(h('h2', { class: 'page-title' }, '夜间抽查表'));
+      view.appendChild(h('div', { class: 'print-only' }, date + ' 夜间抽查表'));
+      var di = h('input', { type: 'date', class: 'input', value: date, 'aria-label': '抽查日期' });
+      di.addEventListener('change', function () { if (Core.isDateStr(di.value)) { date = di.value; history.replaceState(null, '', '#/inspection'); PMApp.refresh(); } });
+      view.appendChild(h('div', { class: 'toolbar' }, di,
+        PMUI.button(rec ? '按当前点位补齐' : '生成当天抽查表', { cls: 'btn-primary' }, generate),
+        h('span', { class: 'spacer' }),
+        PMUI.button('维护点位与时间段', {}, openMaintain),
+        PMUI.button('导出 Excel', {}, function () {
+          if (!rec) { PMUI.toast('这一天还没有生成抽查表', 'error'); return; }
+          PMUI.downloadXlsx([PMExport.inspectionSheet(date, PMApp.store.get().inspection.records[date])], '夜间抽查表-' + date + '.xlsx'); PMUI.toast('已导出', 'success');
+        }),
+        PMUI.button('打印', {}, function () { if (!rec) { PMUI.toast('这一天还没有生成抽查表', 'error'); return; } window.print(); }),
+        rec ? PMUI.button('删除当天记录', { cls: 'btn-danger' }, function () {
+          return PMUI.confirm({ title: '删除记录', message: '删除 ' + date + ' 的抽查记录?无法恢复。', danger: true, okText: '删除' }).then(function (ok) {
+            if (!ok) return; PMApp.store.update(function (x) { delete x.inspection.records[date]; }); PMApp.refresh();
+          });
+        }) : null));
+      if (rec) view.appendChild(buildSheet(rec));
+      else view.appendChild(PMUI.emptyBlock(date + ' 还没有抽查表。将按 ' + ins.slots.length + ' 个时间段 × ' + ins.points.length + ' 个点位预填。'));
+
+      // 历史
+      var keys = Object.keys(ins.records).sort().reverse();
+      var hist = h('div', { class: 'card no-print', style: 'margin-top:16px' }, h('h3', null, '历史记录'));
+      if (!keys.length) hist.appendChild(h('p', { class: 'muted' }, '暂无历史记录。'));
+      keys.slice(0, 60).forEach(function (k) {
+        var c = Core.inspectionDone(ins.records[k]);
+        hist.appendChild(h('div', { class: 'kv' }, h('span', null, k + (k === date ? '(当前)' : '')), h('span', null, '已填 ' + c.done + ' / ' + c.total + ' ',
+          PMUI.button('打开', { cls: 'btn-sm' }, function () { date = k; PMApp.refresh(); window.scrollTo(0, 0); }))));
+      });
+      if (keys.length > 60) hist.appendChild(h('p', { class: 'muted' }, '仅显示最近 60 天,更早的可用上方日期框查看。'));
+      view.appendChild(hist);
+    }
+  };
+})(window);
