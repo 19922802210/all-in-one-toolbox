@@ -2,6 +2,7 @@
 const { MODELS, modelStatus } = require('../../config/models');
 const { PROMPT_PRESETS, DEFAULT_PROMPT_ID } = require('../../config/chat-presets');
 const { buildMessages } = require('../../services/ai-core');
+const { t } = require('../../utils/i18n');
 
 const MAX_SESSIONS = 50;
 const MAX_MESSAGES = 200;
@@ -16,10 +17,14 @@ const newMessageId = () => `m_${Date.now().toString(36)}_${(seq++).toString(36)}
 
 // ---------- 标题与消息列表 ----------
 
+// 存进会话的默认标题是创建时那种语言的「新对话」，显示时按当前语言换成对应文案
+const isDefaultTitle = (title) => !title || title === t('chat.newTitle', null, 'zh') || title === t('chat.newTitle', null, 'en');
+const displayTitle = (title) => (isDefaultTitle(title) ? t('chat.newTitle') : title);
+
 // 会话标题取首句前若干字，空内容用「新对话」
 function deriveTitle(text) {
   const s = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!s) return '新对话';
+  if (!s) return t('chat.newTitle');
   const chars = Array.from(s);
   return chars.length > TITLE_CHARS ? chars.slice(0, TITLE_CHARS).join('') + '…' : s;
 }
@@ -76,8 +81,8 @@ function pickAfterDelete(sessions, deletedId, currentId) {
 function sessionRows(sessions, currentId) {
   return sessions.map((s) => ({
     id: s.id,
-    title: s.title || '新对话',
-    preview: s.preview || '还没有消息',
+    title: displayTitle(s.title),
+    preview: s.preview || t('chat.noMessages'),
     count: s.count || 0,
     current: s.id === currentId
   }));
@@ -88,7 +93,7 @@ function sessionRows(sessions, currentId) {
 // 北京时间的「Y年M月D日」
 function retireDate(retireAt) {
   const d = new Date(Date.parse(retireAt) + 8 * 3600 * 1000);
-  return `${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月${d.getUTCDate()}日`;
+  return t('chat.dateFmt', { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() });
 }
 
 // 选择器里的模型行：已下线置灰不可选，30 天内提示即将下线
@@ -96,8 +101,8 @@ function modelOptions(selectedId, now = Date.now()) {
   return MODELS.map((m) => {
     const status = modelStatus(m.id, now);
     let note = '';
-    if (status === 'retired') note = '已下线';
-    else if (status === 'soon') note = `即将下线（${retireDate(m.retireAt)}）`;
+    if (status === 'retired') note = t('chat.retired');
+    else if (status === 'soon') note = t('chat.soon', { date: retireDate(m.retireAt) });
     return { id: m.id, name: m.name, tag: m.tag || '', desc: m.desc, status, disabled: status === 'retired', note, selected: m.id === selectedId };
   });
 }
@@ -129,10 +134,10 @@ function systemPromptText(promptId, customPrompts) {
 // 新增自定义提示词：最多 5 个，每个最多 2000 字
 function addCustomPrompt(list, { name, text }, id) {
   const body = String(text || '').trim();
-  if (!body) return { ok: false, code: 'E_EMPTY', message: '提示词内容不能为空' };
-  if (body.length > MAX_PROMPT_CHARS) return { ok: false, code: 'E_TOO_LONG', message: `提示词最多 ${MAX_PROMPT_CHARS} 字` };
-  if ((list || []).length >= MAX_CUSTOM_PROMPTS) return { ok: false, code: 'E_LIMIT', message: `自定义提示词最多 ${MAX_CUSTOM_PROMPTS} 个` };
-  const title = Array.from(String(name || '').trim()).slice(0, MAX_PROMPT_NAME).join('') || `自定义${(list || []).length + 1}`;
+  if (!body) return { ok: false, code: 'E_EMPTY', message: t('chat.promptEmpty') };
+  if (body.length > MAX_PROMPT_CHARS) return { ok: false, code: 'E_TOO_LONG', message: t('chat.promptTooLong', { n: MAX_PROMPT_CHARS }) };
+  if ((list || []).length >= MAX_CUSTOM_PROMPTS) return { ok: false, code: 'E_LIMIT', message: t('chat.promptLimit', { n: MAX_CUSTOM_PROMPTS }) };
+  const title = Array.from(String(name || '').trim()).slice(0, MAX_PROMPT_NAME).join('') || t('chat.customName', { n: (list || []).length + 1 });
   const item = { id: id || `c_${Date.now().toString(36)}${(seq++).toString(36)}`, name: title, text: body };
   return { ok: true, list: (list || []).concat(item), item };
 }
@@ -166,15 +171,15 @@ const favType = (msg) => (msg.role === 'user' ? 'prompt' : 'reply');
 const favPayload = (msg) => ({ type: favType(msg), title: Array.from(msg.content).slice(0, 20).join(''), content: msg.content });
 
 function menuItems(msg, faved) {
-  const favText = faved ? '取消收藏' : msg.role === 'user' ? '收藏为提示词' : '收藏';
+  const favText = faved ? t('chat.menuUnfav') : msg.role === 'user' ? t('chat.menuFavPrompt') : t('chat.menuFav');
   return [
-    { key: 'copy', text: '复制', icon: 'copy' },
+    { key: 'copy', text: t('chat.menuCopy'), icon: 'copy' },
     { key: faved ? 'unfav' : 'fav', text: favText, icon: faved ? 'star-fill' : 'star' },
-    { key: 'delete', text: '删除', icon: 'trash', danger: true }
+    { key: 'delete', text: t('chat.menuDelete'), icon: 'trash', danger: true }
   ];
 }
 
-const errorText = (error) => (error ? `${error.message}（${error.code}）` : '');
+const errorText = (error) => (error ? t('common.withCode', { msg: error.message, code: error.code }) : '');
 
 // 给界面用的消息：补上收藏状态、是否正在生成、错误文案
 function decorateMessages(list, { streamingId = '', isFav = () => false } = {}) {
@@ -187,7 +192,7 @@ function decorateMessages(list, { streamingId = '', isFav = () => false } = {}) 
 
 // ---------- 生成流程 ----------
 
-const plainError = (e) => ({ code: (e && e.code) || 'E_UNKNOWN', message: (e && e.message) || '生成失败，请重试', retryable: !e || e.retryable !== false });
+const plainError = (e) => ({ code: (e && e.code) || 'E_UNKNOWN', message: (e && e.message) || t('chat.genFailed'), retryable: !e || e.retryable !== false });
 
 // 把 ai.stream 的结果整理成消息补丁
 function resultToPatch(res) {
@@ -211,7 +216,7 @@ function generateReply({ ai, model, systemPrompt, history, userText, rounds, tem
 
 module.exports = {
   MAX_SESSIONS, MAX_MESSAGES, MAX_CUSTOM_PROMPTS, MAX_PROMPT_CHARS,
-  deriveTitle, createMessage, appendMessage, replaceMessage, removeMessage, trimMessages, toStored, trimForRegenerate, canSend,
+  displayTitle, deriveTitle, createMessage, appendMessage, replaceMessage, removeMessage, trimMessages, toStored, trimForRegenerate, canSend,
   canCreateSession, pickAfterDelete, sessionRows,
   retireDate, modelOptions, isRetired,
   promptList, resolvePromptId, systemPromptText, addCustomPrompt, removeCustomPrompt,

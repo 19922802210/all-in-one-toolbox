@@ -11,7 +11,7 @@ English: an out-of-the-box WeChat mini program template for CloudBase AI. Fill i
 1. 脱敏：源码、文案、测试不含个人名字、真实环境 ID、原始 ID、工作痕迹。演示数据只用张三、李四、示例公司。
 2. 统一配置：`config.example.js` 全为占位符；真实配置放 `config.js`（被 `.gitignore` 忽略）；统一由 `utils/config.js` 读取。
 3. 演示模式：环境 ID 为空或占位符时进入演示模式，不调用 `wx.cloud.init`，AI 返回预置演示数据（FEAT-002 实现）。
-4. 中英双语界面（FEAT-003 实现）：界面文案支持中文与英文切换，README 顶部含英文简介。
+4. 中英双语界面（FEAT-003 已实现）：全部界面文案、页面标题、自定义 tabBar、错误提示、模板、预设、工具名称都有中英文两套，设置页可切换（跟随系统/中文/English），切换立即生效；英文界面下发给模型的提示词也是英文。README 顶部英文简介在后续步骤补。
 5. 开源标配文件：LICENSE（MIT）、README、CONTRIBUTING、Issue/PR 模板、CI（ESLint）、CHANGELOG、Release 草稿（后续步骤）。
 6. 合规：只做小程序内正常调用，不提供 API 网关、反代、access token 转发。
 

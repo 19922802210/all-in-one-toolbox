@@ -1,18 +1,21 @@
 // 工具箱 11 个工具
-const tool = (id, name, icon, desc, keywords) => ({ id, name, icon, desc, keywords, path: `/pages/tools/${id}/index` });
+const { localized } = require('../utils/i18n');
+
+// 名称和说明按界面语言取词；keywords 中英文都放，搜索不受界面语言影响
+const tool = (id, icon, keywords) => localized({ id, icon, keywords, path: `/pages/tools/${id}/index` }, 'tools.' + id, ['name', 'desc']);
 
 const TOOLS = [
-  tool('timestamp', '时间戳转换', 'clock', '秒/毫秒与日期互转', 'timestamp 时间'),
-  tool('json', 'JSON 格式化', 'code', '格式化、压缩、校验', 'json 校验'),
-  tool('wordcount', '字数统计', 'type', '字数、词数、行数', '字数 统计'),
-  tool('textlines', '去重排序', 'text', '按行去重、排序', '去重 排序'),
-  tool('case', '大小写转换', 'type', '大小写与命名风格', '大写 小写 驼峰'),
-  tool('url', 'URL 编解码', 'link', '网址编码与解码', 'url encode'),
-  tool('base64', 'Base64', 'lock', '支持中文', 'base64 编码'),
-  tool('password', '随机密码', 'key', '可选长度和字符', '密码'),
-  tool('datediff', '日期间隔', 'calendar', '天数与工作日', '日期 天数'),
-  tool('unit', '单位换算', 'ruler', '长度、重量、温度', '单位 换算'),
-  tool('qrcode', '二维码', 'qr', '文本生成二维码', '二维码 qr')
+  tool('timestamp', 'clock', 'timestamp 时间 epoch unix date'),
+  tool('json', 'code', 'json 校验 format minify validate'),
+  tool('wordcount', 'type', '字数 统计 word count characters'),
+  tool('textlines', 'text', '去重 排序 dedupe sort lines'),
+  tool('case', 'type', '大写 小写 驼峰 upper lower camel snake'),
+  tool('url', 'link', 'url encode decode 网址 编码'),
+  tool('base64', 'lock', 'base64 编码 encode decode'),
+  tool('password', 'key', '密码 password random generator'),
+  tool('datediff', 'calendar', '日期 天数 date diff days workdays'),
+  tool('unit', 'ruler', '单位 换算 unit convert length weight temperature'),
+  tool('qrcode', 'qr', '二维码 qr code')
 ];
 
 module.exports = { TOOLS };

@@ -47,7 +47,7 @@ test('列表页：分类、搜索、无结果、清除条件、点击进入编�
   const env = setup('copy/index');
   try {
     assert.strictEqual(env.inst.data.list.length, 12);
-    env.inst.onPickCategory(ev({ name: '语言' }));
+    env.inst.onPickCategory(ev({ key: 'language' }));
     assert.deepStrictEqual(env.inst.data.list.map((t) => t.name).sort(), ['中英翻译', '文章润色']);
     env.inst.onSearch(ev({}, { value: '翻译' }));
     assert.strictEqual(env.inst.data.list.length, 1);

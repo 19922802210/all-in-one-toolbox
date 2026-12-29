@@ -3,6 +3,7 @@ const { createPage } = require('../../../utils/page');
 const { storage } = require('../../../utils/storage');
 const tools = require('../logic');
 const L = require('./logic');
+const { t } = require('../../../utils/i18n');
 
 const pad = (n) => String(n).padStart(2, '0');
 // 今天（本地日期）YYYY-MM-DD
@@ -12,6 +13,8 @@ function today() {
 }
 
 createPage({
+  i18n: ['tl', 'tool_datediff'],
+  navTitleKey: 'tools.datediff.name',
   data: {
     start: '',
     end: '',
@@ -24,6 +27,11 @@ createPage({
 
   onLoad() {
     storage.pushRecent(tools.recentEntry('datediff'));
+  },
+
+  // 切换语言：结果行按当前语言重算（onLoad 时 createPage 也会调用一次，此时没有日期，什么都不做）
+  onLangChange() {
+    this.calc();
   },
 
   onPickStart(e) {
@@ -66,23 +74,23 @@ createPage({
     }
     this.setData({
       error: '',
-      reversedNote: r.reversed ? '开始日期晚于结束日期，已按相反顺序计算' : '',
+      reversedNote: r.reversed ? t('tool_datediff.reversed') : '',
       text: L.toText(r, start, end),
       rows: [
-        { label: '相差天数', value: `${r.days} 天` },
-        { label: '相差周数', value: `${r.weeks} 周 ${r.weekDays} 天` },
-        { label: '年月日', value: `${r.years} 年 ${r.months} 个月 ${r.remainDays} 天` },
-        { label: '工作日', value: `${r.workdays} 天` }
+        { label: t('tool_datediff.days'), value: t('tool_datediff.daysV', { n: r.days }) },
+        { label: t('tool_datediff.weeks'), value: t('tool_datediff.weeksV', { w: r.weeks, d: r.weekDays }) },
+        { label: t('tool_datediff.ymd'), value: t('tool_datediff.ymdV', { y: r.years, m: r.months, d: r.remainDays }) },
+        { label: t('tool_datediff.workdays'), value: t('tool_datediff.workdaysV', { n: r.workdays }) }
       ]
     });
   },
 
   onCopy() {
     if (!this.data.text) {
-      this.$toast('请先选择开始和结束日期', 'warn');
+      this.$toast(t('tool_datediff.copyFirst'), 'warn');
       return undefined;
     }
-    return this.$lock('copy', () => this.$copy(this.data.text, '已复制'));
+    return this.$lock('copy', () => this.$copy(this.data.text, t('common.copied')));
   },
 
   onClear() {

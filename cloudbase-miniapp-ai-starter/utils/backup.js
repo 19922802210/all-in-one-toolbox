@@ -1,5 +1,6 @@
 // 数据备份/恢复。图片文件不进备份
 const { LIMITS, byteSize } = require('./storage');
+const { t, PREFS } = require('./i18n');
 
 const APP = 'cloudbase-miniapp-ai-starter';
 const SCHEMA = 1;
@@ -28,19 +29,23 @@ const objList = (v, max) => Array.isArray(v) && v.length <= max && v.every(isObj
 
 function validateBackup(obj) {
   const errors = [];
-  if (!isObj(obj) || obj.app !== APP || !isObj(obj.data)) return { ok: false, errors: ['不是本工具箱的备份文件'], summary: null };
-  if (obj.schema !== SCHEMA) return { ok: false, errors: ['备份版本不支持'], summary: null };
-  if (byteSize(obj) > MAX_BYTES) return { ok: false, errors: ['备份超过 5MB'], summary: null };
+  if (!isObj(obj) || obj.app !== APP || !isObj(obj.data)) return { ok: false, errors: [t('backupCheck.notBackup')], summary: null };
+  if (obj.schema !== SCHEMA) return { ok: false, errors: [t('backupCheck.schema')], summary: null };
+  if (byteSize(obj) > MAX_BYTES) return { ok: false, errors: [t('backupCheck.tooBig')], summary: null };
   const d = obj.data;
-  if (!isObj(d.settings)) errors.push('设置缺失');
-  else if (d.settings.customPrompts !== undefined && !objList(d.settings.customPrompts, 5)) errors.push('自定义提示词格式错误');
-  if (!objList(d.sessions, LIMITS.sessions) || !d.sessions.every((s) => /^s_[a-z0-9_]+$/.test(s.id))) errors.push('会话格式错误');
-  if (!isObj(d.messages) || !Object.values(d.messages).every((m) => objList(m, LIMITS.messages) && m.every((x) => typeof x.content === 'string'))) errors.push('消息格式错误');
-  if (!objList(d.favs, LIMITS.favs) || !d.favs.every((f) => typeof f.content === 'string')) errors.push('收藏格式错误');
-  if (!objList(d.gallery, LIMITS.gallery)) errors.push('画廊格式错误');
-  if (!objList(d.recent, LIMITS.recent)) errors.push('最近使用格式错误');
-  if (d.usage !== null && d.usage !== undefined && !(isObj(d.usage) && isObj(d.usage.total) && isObj(d.usage.byModel))) errors.push('用量格式错误');
-  if (!isObj(d.drafts)) errors.push('草稿格式错误');
+  if (!isObj(d.settings)) errors.push(t('backupCheck.settingsMissing'));
+  else {
+    if (d.settings.customPrompts !== undefined && !objList(d.settings.customPrompts, 5)) errors.push(t('backupCheck.customPrompts'));
+    // 旧版备份没有 lang 字段，导入后按默认 auto；有则必须是合法取值
+    if (d.settings.lang !== undefined && !PREFS.includes(d.settings.lang)) errors.push(t('backupCheck.lang'));
+  }
+  if (!objList(d.sessions, LIMITS.sessions) || !d.sessions.every((s) => /^s_[a-z0-9_]+$/.test(s.id))) errors.push(t('backupCheck.sessions'));
+  if (!isObj(d.messages) || !Object.values(d.messages).every((m) => objList(m, LIMITS.messages) && m.every((x) => typeof x.content === 'string'))) errors.push(t('backupCheck.messages'));
+  if (!objList(d.favs, LIMITS.favs) || !d.favs.every((f) => typeof f.content === 'string')) errors.push(t('backupCheck.favs'));
+  if (!objList(d.gallery, LIMITS.gallery)) errors.push(t('backupCheck.gallery'));
+  if (!objList(d.recent, LIMITS.recent)) errors.push(t('backupCheck.recent'));
+  if (d.usage !== null && d.usage !== undefined && !(isObj(d.usage) && isObj(d.usage.total) && isObj(d.usage.byModel))) errors.push(t('backupCheck.usage'));
+  if (!isObj(d.drafts)) errors.push(t('backupCheck.drafts'));
   const summary = errors.length ? null : {
     sessions: d.sessions.length,
     messages: Object.values(d.messages).reduce((n, m) => n + m.length, 0),
@@ -83,14 +88,14 @@ function applyBackup(storage, backup) {
 // 写成文件并分享到聊天（如文件传输助手）。不支持时返回 ok:false，页面改用复制
 function exportToFile(backup) {
   return new Promise((resolve) => {
-    if (!wx.shareFileMessage) return resolve({ ok: false, error: '当前版本不支持分享文件，请用复制' });
+    if (!wx.shareFileMessage) return resolve({ ok: false, error: t('backupCheck.shareUnsupported') });
     try {
       const name = `ai-starter-backup-${backup.exportedAt}.json`;
       const filePath = `${wx.env.USER_DATA_PATH}/${name}`;
       wx.getFileSystemManager().writeFileSync(filePath, JSON.stringify(backup), 'utf8');
       wx.shareFileMessage({ filePath, fileName: name, success: () => resolve({ ok: true }), fail: (e) => resolve({ ok: false, error: e.errMsg }) });
     } catch (e) {
-      resolve({ ok: false, error: e.message || '写文件失败' });
+      resolve({ ok: false, error: e.message || t('backupCheck.writeFailed') });
     }
   });
 }
@@ -102,11 +107,11 @@ function readFromChosenFile() {
       count: 1, type: 'file', extension: ['json'],
       success: (res) => {
         const file = res.tempFiles[0];
-        if (file.size > MAX_BYTES) return resolve({ ok: false, error: '备份超过 5MB' });
+        if (file.size > MAX_BYTES) return resolve({ ok: false, error: t('backupCheck.tooBig') });
         try {
           resolve({ ok: true, text: wx.getFileSystemManager().readFileSync(file.path, 'utf8') });
         } catch (e) {
-          resolve({ ok: false, error: '读取文件失败' });
+          resolve({ ok: false, error: t('backupCheck.readFailed') });
         }
       },
       fail: (e) => resolve({ ok: false, error: e.errMsg, cancelled: /cancel/.test(e.errMsg || '') })

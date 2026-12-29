@@ -329,6 +329,48 @@ function runChecks(root) {
     add(10, '无手机号/身份证号/邮箱', sources.length, errors);
   }
 
+  // 规则 11：中英文语言包的 key 完全一致，且没有空值（locales/zh.js、locales/en.js）
+  {
+    const errors = [];
+    const zhFile = path.join(root, 'locales', 'zh.js');
+    const enFile = path.join(root, 'locales', 'en.js');
+    let count = 0;
+    if (exists(zhFile) && exists(enFile)) {
+      const flat = (obj, prefix = '', out = {}) => {
+        Object.keys(obj).forEach((k) => {
+          const v = obj[k];
+          const key = prefix ? `${prefix}.${k}` : k;
+          if (v !== null && typeof v === 'object') flat(v, key, out);
+          else out[key] = v;
+        });
+        return out;
+      };
+      const zh = flat(require(zhFile));
+      const en = flat(require(enFile));
+      count = Object.keys(zh).length;
+      Object.keys(zh).forEach((k) => { if (!(k in en)) errors.push(`en.js 缺少 ${k}`); });
+      Object.keys(en).forEach((k) => { if (!(k in zh)) errors.push(`zh.js 缺少 ${k}`); });
+      [['zh', zh], ['en', en]].forEach(([name, dict]) => {
+        Object.keys(dict).forEach((k) => { if (dict[k] === undefined || dict[k] === null || String(dict[k]).trim() === '') errors.push(`${name}.js 的 ${k} 为空`); });
+      });
+    }
+    add(11, '中英文语言包 key 一致且无空值', count, errors);
+  }
+
+  // 规则 12：WXML 和 json 里不硬编码中文（界面文字都走语言包）；注释不算
+  {
+    const errors = [];
+    const CJK = /[\u3400-\u9fff]/;
+    const files = walk(root).filter((f) => (f.endsWith('.wxml') || f.endsWith('.json')) && !['project.config.json', 'package.json', 'sitemap.json'].includes(path.basename(f)));
+    for (const f of files) {
+      const text = read(f).replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ' '));
+      text.split('\n').forEach((ln, i) => {
+        if (CJK.test(ln)) errors.push(`${rel(root, f)}:${i + 1} 含硬编码中文`);
+      });
+    }
+    add(12, 'WXML 和 json 无硬编码中文', files.length, errors);
+  }
+
   results.sort((a, b) => a.id - b.id);
   return results;
 }

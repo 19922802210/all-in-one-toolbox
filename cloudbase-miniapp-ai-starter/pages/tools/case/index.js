@@ -3,9 +3,16 @@ const { createPage } = require('../../../utils/page');
 const { storage } = require('../../../utils/storage');
 const tools = require('../logic');
 const L = require('./logic');
+const { t } = require('../../../utils/i18n');
 
 createPage({
-  data: { input: '', output: '', error: '', mode: 'upper', modes: L.MODES },
+  i18n: ['tl', 'tool_case'],
+  navTitleKey: 'tools.case.name',
+  data: { input: '', output: '', error: '', mode: 'upper', modes: [] },
+
+  onLangChange() {
+    this.setData({ modes: L.modeRows() });
+  },
 
   onLoad() {
     storage.pushRecent(tools.recentEntry('case'));
@@ -32,10 +39,10 @@ createPage({
 
   onCopy() {
     if (!this.data.output) {
-      this.$toast('还没有可复制的结果，请先点「转换」', 'warn');
+      this.$toast(t('tool_case.copyEmpty'), 'warn');
       return undefined;
     }
-    return this.$lock('copy', () => this.$copy(this.data.output, '已复制'));
+    return this.$lock('copy', () => this.$copy(this.data.output, t('common.copied')));
   },
 
   onClear() {

@@ -1,6 +1,8 @@
 // JSON 格式化 / 压缩 / 校验（纯函数）
 // 不同 JS 引擎的 JSON.parse 报错信息不一致，所以这里自带一个严格校验器来定位错误的行和列。
 
+const { t } = require('../../../utils/i18n');
+
 const WS = ' \t\n\r';
 
 // 校验文本，返回 { ok:true } 或 { ok:false, pos, reason }
@@ -9,7 +11,7 @@ function validate(text) {
   let i = 0;
   const fail = (reason, pos = i) => { const e = { pos, reason }; throw e; };
   const skip = () => { while (i < s.length && WS.includes(s[i])) i += 1; };
-  const describeChar = (c) => (c === undefined ? '文本意外结束' : `出现了意外的字符「${c}」`);
+  const describeChar = (c) => (c === undefined ? t('tool_json.unexpectedEnd') : t('tool_json.unexpectedChar', { c }));
 
   function parseString() {
     i += 1; // 开头的引号
@@ -19,24 +21,24 @@ function validate(text) {
       if (c === '\\') {
         const n = s[i + 1];
         if (n === 'u') {
-          if (!/^[0-9a-fA-F]{4}$/.test(s.slice(i + 2, i + 6))) fail('\\u 后面需要 4 位十六进制数', i);
+          if (!/^[0-9a-fA-F]{4}$/.test(s.slice(i + 2, i + 6))) fail(t('tool_json.errUnicode'), i);
           i += 6;
         } else if ('"\\/bfnrt'.includes(n) && n !== undefined) i += 2;
-        else fail('不认识的转义写法', i);
-      } else if (c < ' ') fail('字符串里不能直接换行或写控制字符', i);
+        else fail(t('tool_json.errEscape'), i);
+      } else if (c < ' ') fail(t('tool_json.errControl'), i);
       else i += 1;
     }
-    fail('字符串没有结束的引号', s.length);
+    fail(t('tool_json.errStringEnd'), s.length);
   }
 
   function parseNumber() {
     const m = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?/.exec(s.slice(i));
-    if (!m) fail('数字写法不对', i);
+    if (!m) fail(t('tool_json.errNumber'), i);
     i += m[0].length;
   }
 
   function parseValue(depth) {
-    if (depth > 500) fail('嵌套层数太多');
+    if (depth > 500) fail(t('tool_json.errDepth'));
     skip();
     const c = s[i];
     if (c === '{') {
@@ -44,13 +46,13 @@ function validate(text) {
       if (s[i] === '}') { i += 1; return; }
       for (;;) {
         skip();
-        if (s[i] !== '"') fail('对象的属性名必须用双引号括起来，' + describeChar(s[i]));
+        if (s[i] !== '"') fail(t('tool_json.errKeyQuote', { d: describeChar(s[i]) }));
         parseString(); skip();
-        if (s[i] !== ':') fail('属性名后面需要冒号「:」，' + describeChar(s[i]));
+        if (s[i] !== ':') fail(t('tool_json.errColon', { d: describeChar(s[i]) }));
         i += 1; parseValue(depth + 1); skip();
         if (s[i] === ',') { i += 1; continue; }
         if (s[i] === '}') { i += 1; return; }
-        fail('这里需要逗号「,」或右花括号「}」，' + describeChar(s[i]));
+        fail(t('tool_json.errCommaObj', { d: describeChar(s[i]) }));
       }
     } else if (c === '[') {
       i += 1; skip();
@@ -59,7 +61,7 @@ function validate(text) {
         parseValue(depth + 1); skip();
         if (s[i] === ',') { i += 1; continue; }
         if (s[i] === ']') { i += 1; return; }
-        fail('这里需要逗号「,」或右方括号「]」，' + describeChar(s[i]));
+        fail(t('tool_json.errCommaArr', { d: describeChar(s[i]) }));
       }
     } else if (c === '"') parseString();
     else if (c === '-' || (c >= '0' && c <= '9')) parseNumber();
@@ -71,11 +73,11 @@ function validate(text) {
 
   try {
     parseValue(0); skip();
-    if (i < s.length) fail('内容在这里应该已经结束，' + describeChar(s[i]));
+    if (i < s.length) fail(t('tool_json.errTrailing', { d: describeChar(s[i]) }));
     return { ok: true };
   } catch (e) {
     if (e && typeof e.pos === 'number') return { ok: false, pos: e.pos, reason: e.reason };
-    return { ok: false, pos: i, reason: '无法解析' };
+    return { ok: false, pos: i, reason: t('tool_json.errParse') };
   }
 }
 
@@ -89,28 +91,28 @@ function lineCol(text, pos) {
 // 统一入口：mode 为 'format' | 'minify' | 'check'；indent 为 2 或 4
 function run(text, mode = 'format', indent = 2) {
   const s = String(text == null ? '' : text);
-  if (!s.trim()) return { ok: false, message: '请先输入或粘贴 JSON' };
+  if (!s.trim()) return { ok: false, message: t('tool_json.empty') };
   const v = validate(s);
   if (!v.ok) {
     const { line, column } = lineCol(s, v.pos);
-    return { ok: false, line, column, message: `第 ${line} 行第 ${column} 列：${v.reason}` };
+    return { ok: false, line, column, message: t('tool_json.position', { line, col: column, reason: v.reason }) };
   }
   let value;
   try {
     value = JSON.parse(s);
   } catch (e) {
-    return { ok: false, message: '这段文本不是合法的 JSON' };
+    return { ok: false, message: t('tool_json.invalid') };
   }
-  if (mode === 'check') return { ok: true, text: '', message: 'JSON 合法' + summary(value) };
+  if (mode === 'check') return { ok: true, text: '', message: t('tool_json.valid') + summary(value) };
   const out = mode === 'minify' ? JSON.stringify(value) : JSON.stringify(value, null, indent === 4 ? 4 : 2);
-  return { ok: true, text: out, message: (mode === 'minify' ? '已压缩' : '已格式化') + summary(value) };
+  return { ok: true, text: out, message: (mode === 'minify' ? t('tool_json.minified') : t('tool_json.formatted')) + summary(value) };
 }
 
 // 顶层类型与规模
 function summary(value) {
-  if (Array.isArray(value)) return `（数组，${value.length} 项）`;
-  if (value && typeof value === 'object') return `（对象，${Object.keys(value).length} 个属性）`;
-  return '（单个值）';
+  if (Array.isArray(value)) return t('tool_json.sumArray', { n: value.length });
+  if (value && typeof value === 'object') return t('tool_json.sumObject', { n: Object.keys(value).length });
+  return t('tool_json.sumValue');
 }
 
 module.exports = { validate, lineCol, run };

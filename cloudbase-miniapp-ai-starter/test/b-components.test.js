@@ -37,8 +37,8 @@ function instance(def, props = {}) {
 const SPEC = {
   'dl-icon': { name: '', size: 40, color: 'text', theme: 'light' },
   'dl-loading': { show: false, text: '', mode: 'inline', theme: 'light' },
-  'dl-empty': { icon: 'inbox', title: '这里还是空的', desc: '', actionText: '', theme: 'light' },
-  'dl-error': { icon: 'alert', title: '出错了', code: '', desc: '', retryText: '重试', showRetry: true, theme: 'light' },
+  'dl-empty': { icon: 'inbox', title: '', desc: '', actionText: '', theme: 'light' },
+  'dl-error': { icon: 'alert', title: '', code: '', desc: '', retryText: '', showRetry: true, theme: 'light' },
   'dl-menu': { title: '', items: [], theme: 'light' },
   'dl-markdown': { content: '', streaming: false, theme: 'light' },
   'dl-skeleton': { rows: 3, image: false, ratio: '1:1', theme: 'light' }

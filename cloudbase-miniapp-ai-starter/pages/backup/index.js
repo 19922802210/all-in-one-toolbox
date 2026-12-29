@@ -2,9 +2,11 @@
 const { createPage } = require('../../utils/page');
 const { storage } = require('../../utils/storage');
 const backupLib = require('../../utils/backup');
+const { t } = require('../../utils/i18n');
 const L = require('./logic');
 
 createPage({
+  i18n: ['backup'],
   data: {
     state: 'loading', // loading | ready | error
     errorInfo: { code: '', message: '' },
@@ -12,6 +14,10 @@ createPage({
     importText: '',
     canImport: false,
     result: null // {ok, text} 最近一次导入结果
+  },
+
+  onLangChange() {
+    this.refresh();
   },
 
   onShow() {
@@ -22,7 +28,7 @@ createPage({
     try {
       this.setData({ state: 'ready', current: L.summaryLines(L.currentSummary(storage)) });
     } catch (e) {
-      this.setData({ state: 'error', errorInfo: { code: 'E_READ', message: '读取本地数据失败，请重试' } });
+      this.setData({ state: 'error', errorInfo: { code: 'E_READ', message: t('backup.readFailed') } });
     }
   },
 
@@ -42,9 +48,9 @@ createPage({
       try {
         const out = this.exportData();
         const done = await this.$copy(out.text);
-        if (done) this.$toast(`已复制备份（${out.sizeText}），请粘贴到安全的地方保存`, 'success', 3000);
+        if (done) this.$toast(t('backup.copiedBackup', { size: out.sizeText }), 'success', 3000);
       } catch (e) {
-        this.$toast('生成备份失败', 'error');
+        this.$toast(t('backup.makeFailed'), 'error');
       }
     });
   },
@@ -56,12 +62,12 @@ createPage({
       try {
         out = this.exportData();
       } catch (e) {
-        return this.$toast('生成备份失败', 'error');
+        return this.$toast(t('backup.makeFailed'), 'error');
       }
       const res = await backupLib.exportToFile(out.backup);
-      if (res.ok) this.$toast('已分享，请在聊天里保存文件', 'success');
-      else if (/cancel/.test(res.error || '')) this.$toast('已取消', 'info');
-      else this.$toast(`${res.error || '分享失败'}，可改用「复制 JSON」`, 'warn', 3500);
+      if (res.ok) this.$toast(t('backup.shared'), 'success');
+      else if (/cancel/.test(res.error || '')) this.$toast(t('backup.cancelled'), 'info');
+      else this.$toast(`${res.error || t('backup.shareFailed')}${t('backup.useCopyJson')}`, 'warn', 3500);
     });
   },
 
@@ -81,11 +87,11 @@ createPage({
     return this.$lock('import', async () => {
       const res = await backupLib.readFromChosenFile();
       if (!res.ok) {
-        if (!res.cancelled) this.$toast(res.error || '读取文件失败', 'error');
+        if (!res.cancelled) this.$toast(res.error || t('backup.readFileFailed'), 'error');
         return;
       }
       this.setData({ importText: res.text, canImport: !!res.text.trim(), result: null });
-      this.$toast('已读入文件，请点「校验并导入」', 'success');
+      this.$toast(t('backup.fileLoaded'), 'success');
     });
   },
 
@@ -95,19 +101,20 @@ createPage({
       const parsed = L.parseImport(this.data.importText);
       if (!parsed.ok) {
         this.setData({ result: { ok: false, text: parsed.error } });
-        return this.$toast('校验失败，现有数据没有改动', 'error');
+        return this.$toast(t('backup.verifyFailed'), 'error');
       }
-      const yes = await this.$confirm({ title: '确认导入', content: L.confirmContent(parsed.summary), confirmText: '导入', danger: true });
+      const yes = await this.$confirm({ title: t('backup.confirmTitle'), content: L.confirmContent(parsed.summary), confirmText: t('backup.confirmBtn'), danger: true });
       if (!yes) return;
       const res = L.runImport(storage, parsed.backup);
       if (!res.ok) {
-        this.setData({ result: { ok: false, text: `导入失败，已恢复原数据：${res.error}` } });
-        return this.$toast('导入失败，已恢复原数据', 'error');
+        this.setData({ result: { ok: false, text: t('backup.importFailedResult', { err: res.error }) } });
+        return this.$toast(t('backup.importFailedToast'), 'error');
       }
       getApp().refreshTheme(); // 设置可能变了，主题立即生效
-      this.setData({ importText: '', canImport: false, result: { ok: true, text: '导入成功，数据已恢复。生图记录的图片文件不在备份中，需要重新生成。' } });
+      getApp().refreshLang(); // 备份里的语言偏好也立即生效（旧备份没有该字段时回到默认 auto）
+      this.setData({ importText: '', canImport: false, result: { ok: true, text: t('backup.importDone') } });
       this.refresh();
-      this.$toast('导入成功', 'success');
+      this.$toast(t('backup.importOk'), 'success');
     });
   }
 });

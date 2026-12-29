@@ -1,5 +1,8 @@
 // 会话抽屉：只负责展示和抛事件，重命名/删除的确认由页面处理
+const { i18nBehavior } = require('../../../utils/i18n-behavior');
+
 Component({
+  behaviors: [i18nBehavior(['chat'])],
   options: { styleIsolation: 'apply-shared' },
   properties: {
     visible: { type: Boolean, value: false },

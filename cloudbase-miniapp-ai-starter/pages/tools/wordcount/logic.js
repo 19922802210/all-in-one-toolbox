@@ -17,21 +17,23 @@ function count(text) {
   return { chars, charsNoSpace, cjk, words, lines, paragraphs };
 }
 
+const { t } = require('../../../utils/i18n');
+
 // 页面展示用的行
 function rows(c) {
   return [
-    { label: '字符数', value: c.chars },
-    { label: '不含空格', value: c.charsNoSpace },
-    { label: '中文字', value: c.cjk },
-    { label: '英文词', value: c.words },
-    { label: '行数', value: c.lines },
-    { label: '段落数', value: c.paragraphs }
+    { label: t('tool_wordcount.chars'), value: c.chars },
+    { label: t('tool_wordcount.charsNoSpace'), value: c.charsNoSpace },
+    { label: t('tool_wordcount.cjk'), value: c.cjk },
+    { label: t('tool_wordcount.words'), value: c.words },
+    { label: t('tool_wordcount.lines'), value: c.lines },
+    { label: t('tool_wordcount.paragraphs'), value: c.paragraphs }
   ];
 }
 
 // 复制用的文字摘要
 function toText(c) {
-  return rows(c).map((r) => `${r.label}：${r.value}`).join('\n');
+  return rows(c).map((r) => t('common.kv', { k: r.label, v: r.value })).join('\n');
 }
 
 module.exports = { count, rows, toText };

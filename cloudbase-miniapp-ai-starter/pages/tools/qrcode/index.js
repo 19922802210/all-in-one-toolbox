@@ -3,6 +3,7 @@ const { createPage } = require('../../../utils/page');
 const { storage } = require('../../../utils/storage');
 const tools = require('../logic');
 const L = require('./logic');
+const { t } = require('../../../utils/i18n');
 
 const CANVAS_PX = 600; // 画布内部像素，保存的图片也是这个尺寸
 
@@ -11,7 +12,7 @@ function getCanvasNode(page) {
   return new Promise((resolve, reject) => {
     page.createSelectorQuery().select('#qr').fields({ node: true }).exec((res) => {
       if (res && res[0] && res[0].node) resolve(res[0].node);
-      else reject(new Error('没有找到画布'));
+      else reject(new Error(t('tool_qrcode.noCanvas')));
     });
   });
 }
@@ -30,10 +31,12 @@ function saveToAlbum(filePath) {
 }
 
 createPage({
+  i18n: ['tl', 'tool_qrcode'],
+  navTitleKey: 'tools.qrcode.name',
   data: {
     input: '',
     level: 'M',
-    levels: L.LEVELS,
+    levels: [],
     hasQr: false,
     error: '',
     warning: '',
@@ -42,6 +45,11 @@ createPage({
 
   onLoad() {
     storage.pushRecent(tools.recentEntry('qrcode'));
+  },
+
+  // 纠错等级名称随语言变化（onLoad 时 createPage 也会调用一次）
+  onLangChange() {
+    this.setData({ levels: L.levelRows() });
   },
 
   onInput(e) {
@@ -74,9 +82,9 @@ createPage({
         ctx.fillRect(0, 0, CANVAS_PX, CANVAS_PX);
         ctx.fillStyle = '#000000';
         L.darkRects(r.modules, CANVAS_PX).forEach(([x, y, w, h]) => ctx.fillRect(x, y, w, h));
-        this.setData({ error: '', warning: r.warning, hasQr: true, info: `版本 ${r.version}，${r.size} × ${r.size} 格` });
+        this.setData({ error: '', warning: r.warning, hasQr: true, info: t('tool_qrcode.info', { v: r.version, s: r.size }) });
       } catch (e) {
-        this.setData({ error: '画布没有准备好，请稍后再点一次', hasQr: false });
+        this.setData({ error: t('tool_qrcode.canvasNotReady'), hasQr: false });
       }
     });
   },
@@ -94,7 +102,7 @@ createPage({
   // 保存到相册；没有权限时引导去设置
   onSave() {
     if (!this.data.hasQr) {
-      this.$toast('请先生成二维码', 'warn');
+      this.$toast(t('tool_qrcode.makeFirst'), 'warn');
       return undefined;
     }
     return this.$lock('save', async () => {
@@ -102,16 +110,16 @@ createPage({
         const canvas = await getCanvasNode(this);
         const file = await exportImage(canvas);
         await saveToAlbum(file);
-        this.$toast('已保存到相册', 'success');
+        this.$toast(t('tool_qrcode.saved'), 'success');
       } catch (e) {
         const msg = String((e && e.errMsg) || (e && e.message) || '');
         if (/cancel/i.test(msg)) return; // 用户自己取消
         if (/auth/i.test(msg)) {
-          const go = await this.$confirm({ title: '需要相册权限', content: '保存二维码需要「添加到相册」的权限，请在设置里允许后再试。', confirmText: '去设置' });
+          const go = await this.$confirm({ title: t('tool_qrcode.permTitle'), content: t('tool_qrcode.permBody'), confirmText: t('tool_qrcode.goSettings') });
           if (go) wx.openSetting({});
           return;
         }
-        this.$toast('保存失败，请重试', 'error');
+        this.$toast(t('tool_qrcode.saveFailed'), 'error');
       }
     });
   },
@@ -119,10 +127,10 @@ createPage({
   // 复制当前输入的原文
   onCopy() {
     if (!this.data.input.trim()) {
-      this.$toast('还没有内容可复制', 'warn');
+      this.$toast(t('tool_qrcode.copyEmpty'), 'warn');
       return undefined;
     }
-    return this.$lock('copy', () => this.$copy(this.data.input, '已复制内容'));
+    return this.$lock('copy', () => this.$copy(this.data.input, t('tool_qrcode.contentCopied')));
   },
 
   onClear() {

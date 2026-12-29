@@ -25,7 +25,7 @@ function makeGood() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-check-'));
   write(root, 'app.json', JSON.stringify({
     pages: ['pages/home/index'],
-    tabBar: { list: [{ pagePath: 'pages/home/index', text: '首页' }] },
+    tabBar: { list: [{ pagePath: 'pages/home/index', text: 'Home' }] },
     usingComponents: { 'dl-empty': '/components/dl-empty/index' }
   }));
   write(root, 'app.js', "App({ globalData: { envId: '' } });\n");
@@ -33,7 +33,7 @@ function makeGood() {
   write(root, '.gitignore', 'config.js\nnode_modules/\n');
   write(root, 'pages/home/index.js', "Page({ tabIndex: 0, onTap() {}, onAction: function () {} });\n");
   write(root, 'pages/home/index.json', '{}');
-  write(root, 'pages/home/index.wxml', '<view class="{{themeClass}}"><view bindtap="onTap">点我</view><dl-empty bind:action="onAction" /></view>\n');
+  write(root, 'pages/home/index.wxml', '<view class="{{themeClass}}"><view bindtap="onTap">Tap</view><dl-empty bind:action="onAction" /></view>\n');
   write(root, 'pages/home/index.wxss', '.a{color:red}');
   for (const ext of ['json', 'wxml', 'wxss']) write(root, 'components/dl-empty/index.' + ext, ext === 'json' ? '{"component":true}' : '');
   write(root, 'components/dl-empty/index.js', "Component({ methods: { tap() { this.triggerEvent('action'); } } });\n");
@@ -44,11 +44,11 @@ function failedIds(root) {
   return runChecks(root).filter((r) => r.errors.length).map((r) => r.id);
 }
 
-test('当前项目：check.js 退出码 0，10 条规则全部通过', () => {
+test('当前项目：check.js 退出码 0，12 条规则全部通过', () => {
   const r = run(PROJECT);
   assert.strictEqual(r.status, 0, r.stdout);
   assert.deepStrictEqual(failedIds(PROJECT), []);
-  assert.strictEqual(runChecks(PROJECT).length, 10);
+  assert.strictEqual(runChecks(PROJECT).length, 12);
 });
 
 test('最小好样例通过', () => {
@@ -73,8 +73,12 @@ const BAD = [
   ['缺 themeClass（规则8）', 8, (root) => write(root, 'pages/home/index.wxml', '<view bindtap="onTap">x</view>')],
   ['tab 页缺 tabIndex（规则8）', 8, (root) => write(root, 'pages/home/index.js', 'Page({ onTap() {}, onAction() {} });\n')],
   ['空绑定（规则9）', 9, (root) => write(root, 'pages/home/index.wxml', '<view class="{{themeClass}}" bindtap="">x</view>')],
-  ['无绑定 button（规则9）', 9, (root) => write(root, 'pages/home/index.wxml', '<view class="{{themeClass}}"><button>假按钮</button></view>')],
+  ['无绑定 button（规则9）', 9, (root) => write(root, 'pages/home/index.wxml', '<view class="{{themeClass}}"><button>Fake</button></view>')],
   ['手机号（规则10）', 10, (root) => write(root, 'utils/p.js', "module.exports = '13812345678';\n")],
+  ['wxml 硬编码中文（规则12）', 12, (root) => write(root, 'pages/home/index.wxml', '<view class="{{themeClass}}"><view bindtap="onTap">点我</view></view>')],
+  ['json 页面标题写中文（规则12）', 12, (root) => write(root, 'pages/home/index.json', '{"navigationBarTitleText":"首页"}')],
+  ['语言包缺 key（规则11）', 11, (root) => { write(root, 'locales/zh.js', "module.exports = { a: { b: '一' }, c: '二' };\n"); write(root, 'locales/en.js', "module.exports = { a: { b: 'one' } };\n"); }],
+  ['语言包有空值（规则11）', 11, (root) => { write(root, 'locales/zh.js', "module.exports = { a: '一' };\n"); write(root, 'locales/en.js', "module.exports = { a: '' };\n"); }],
   ['邮箱（规则10）', 10, (root) => write(root, 'utils/p.js', "module.exports = 'a@example.com';\n")]
 ];
 

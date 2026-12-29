@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { memory } = require('./helpers');
 const { createAi } = require('../services/ai');
-const { TEMPLATES, CATEGORIES, getTemplate } = require('../config/copy-templates');
+const { TEMPLATES, CATEGORY_KEYS, getTemplate } = require('../config/copy-templates');
 const L = require('../pages/copy/logic');
 
 const REQUIRED_NAMES = ['工作周报', '通知公告', '邮件草稿', '活动策划', '会议纪要', '请假条', '工作总结', '朋友圈文案', '商品标题', '短视频脚本', '中英翻译', '文章润色'];
@@ -11,7 +11,7 @@ const REQUIRED_NAMES = ['工作周报', '通知公告', '邮件草稿', '活动�
 test('恰含指定的 12 个模板，id 不重复，分类都在清单里', () => {
   assert.deepStrictEqual(TEMPLATES.map((t) => t.name).sort(), REQUIRED_NAMES.slice().sort());
   assert.strictEqual(new Set(TEMPLATES.map((t) => t.id)).size, 12);
-  TEMPLATES.forEach((t) => assert.ok(CATEGORIES.includes(t.category), t.name));
+  TEMPLATES.forEach((t) => assert.ok(CATEGORY_KEYS.includes(t.categoryKey) && t.category, t.name));
   assert.strictEqual(getTemplate('weekly').name, '工作周报');
   assert.strictEqual(getTemplate('nope'), null);
 });
@@ -72,11 +72,11 @@ test('必填校验：纯空白算没填，超长拦下', () => {
 
 test('列表筛选：分类、关键词、无结果', () => {
   assert.strictEqual(L.filterTemplates().length, 12);
-  assert.ok(L.filterTemplates({ category: '营销' }).every((t) => t.category === '营销'));
+  assert.ok(L.filterTemplates({ category: 'marketing' }).every((t) => t.category === '营销'));
   assert.deepStrictEqual(L.filterTemplates({ keyword: ' 周报 ' }).map((t) => t.id), ['weekly']);
-  assert.strictEqual(L.filterTemplates({ category: '营销', keyword: '周报' }).length, 0);
+  assert.strictEqual(L.filterTemplates({ category: 'marketing', keyword: '周报' }).length, 0);
   assert.strictEqual(L.filterTemplates({ keyword: '不存在的模板' }).length, 0);
-  assert.strictEqual(L.categoryRows('办公').filter((c) => c.selected).length, 1);
+  assert.strictEqual(L.categoryRows('office').filter((c) => c.selected).length, 1);
   assert.strictEqual(L.categoryRows(L.ALL)[0].name, '全部');
 });
 

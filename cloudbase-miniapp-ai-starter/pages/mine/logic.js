@@ -1,19 +1,25 @@
 // 我的页：入口清单与主题快捷项（路径必须都在 app.json 里，测试会校验）
+const { localized, t } = require('../../utils/i18n');
+
+const entry = (id, icon, path) => localized({ id, icon, path }, 'mine.entries.' + id, ['name', 'desc']);
 const ENTRIES = [
-  { id: 'favorites', name: '我的收藏', desc: '提示词与文案收藏', icon: 'star', path: '/pages/favorites/index' },
-  { id: 'usage', name: '用量统计', desc: '本地估算的调用与 Token', icon: 'doc', path: '/pages/usage/index' },
-  { id: 'backup', name: '数据备份与恢复', desc: '导出或导入你的文字数据', icon: 'backup', path: '/pages/backup/index' },
-  { id: 'settings', name: '设置', desc: '主题、默认模型、清空数据', icon: 'settings', path: '/pages/settings/index' },
-  { id: 'setup', name: '配置说明', desc: '演示模式、config.js 与环境 ID', icon: 'doc', path: '/pages/setup/index' },
-  { id: 'about', name: '关于', desc: '额度说明、第三方库、隐私', icon: 'info', path: '/pages/about/index' }
+  entry('favorites', 'star', '/pages/favorites/index'),
+  entry('usage', 'doc', '/pages/usage/index'),
+  entry('backup', 'backup', '/pages/backup/index'),
+  entry('settings', 'settings', '/pages/settings/index'),
+  entry('setup', 'doc', '/pages/setup/index'),
+  entry('about', 'info', '/pages/about/index')
 ];
 
 const THEME_QUICK = [
-  { key: 'system', name: '跟随系统' },
-  { key: 'light', name: '浅色' },
-  { key: 'dark', name: '深色' }
+  { key: 'system', get name() { return t('common.themeSystem'); } },
+  { key: 'light', get name() { return t('common.themeLight'); } },
+  { key: 'dark', get name() { return t('common.themeDark'); } }
 ];
 
 const themeRows = (current) => THEME_QUICK.map((t) => ({ key: t.key, name: t.name, selected: t.key === current }));
 
-module.exports = { ENTRIES, THEME_QUICK, themeRows };
+// 页面里每次现取，保证切换语言后是新文案
+const entries = () => ENTRIES.map((e) => Object.assign({}, e));
+
+module.exports = { entries, ENTRIES, THEME_QUICK, themeRows };

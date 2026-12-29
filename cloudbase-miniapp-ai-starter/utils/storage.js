@@ -1,7 +1,8 @@
 // 本地存储封装。页面不得直接调用 wx.setStorage*
+const { t } = require('./i18n');
 const KEY_LIMIT = 800 * 1024; // 单 key 软上限
 const LIMITS = { messages: 200, sessions: 50, gallery: 100, favs: 300, recent: 20, draft: 50 * 1024 };
-const DEFAULT_SETTINGS = { v: 1, theme: 'system', model: 'hy4-flash', rounds: 6, temperature: 0.7, promptId: 'general', customPrompts: [] };
+const DEFAULT_SETTINGS = { v: 1, theme: 'system', model: 'hy4-flash', rounds: 6, temperature: 0.7, promptId: 'general', customPrompts: [], lang: 'auto' };
 const P = 'dl:';
 
 const wxAdapter = {
@@ -41,12 +42,12 @@ function createStorage(adapter = wxAdapter) {
     }
   }
   function set(key, val) {
-    if (byteSize(val) > KEY_LIMIT) return err('E_TOO_BIG', '内容太大，存不下');
+    if (byteSize(val) > KEY_LIMIT) return err('E_TOO_BIG', t('storage.tooBig'));
     try {
       adapter.set(P + key, val);
       return { ok: true };
     } catch (e) {
-      return err('E_STORAGE', '存储空间不足，请清理历史');
+      return err('E_STORAGE', t('storage.noSpace'));
     }
   }
   function remove(key) {
@@ -54,7 +55,7 @@ function createStorage(adapter = wxAdapter) {
       adapter.remove(P + key);
       return { ok: true };
     } catch (e) {
-      return err('E_STORAGE', '删除失败');
+      return err('E_STORAGE', t('storage.removeFailed'));
     }
   }
   const allKeys = () => {
@@ -76,9 +77,9 @@ function createStorage(adapter = wxAdapter) {
 
   // ---- 会话 ----
   const listSessions = () => get('sessions', []).slice().sort((a, b) => b.updatedAt - a.updatedAt);
-  function createSession({ model = 'hy4-flash', promptId = 'general', title = '新对话' } = {}) {
+  function createSession({ model = 'hy4-flash', promptId = 'general', title = t('storage.newSession') } = {}) {
     const list = get('sessions', []);
-    if (list.length >= LIMITS.sessions) return err('E_LIMIT', '会话已满 50 个，请先删除旧会话');
+    if (list.length >= LIMITS.sessions) return err('E_LIMIT', t('storage.sessionFull', { n: LIMITS.sessions }));
     const session = { id: newId('s'), title, model, promptId, updatedAt: Date.now(), count: 0, preview: '' };
     const res = set('sessions', list.concat(session));
     return res.ok ? ok(session) : res;
@@ -86,12 +87,12 @@ function createStorage(adapter = wxAdapter) {
   function touchSession(id, patch) {
     const list = get('sessions', []);
     const item = list.find((s) => s.id === id);
-    if (!item) return err('E_NOT_FOUND', '会话不存在');
+    if (!item) return err('E_NOT_FOUND', t('storage.sessionMissing'));
     Object.assign(item, patch, { id });
     const res = set('sessions', list);
     return res.ok ? ok(item) : res;
   }
-  const renameSession = (id, title) => touchSession(id, { title: String(title).trim().slice(0, 30) || '新对话' });
+  const renameSession = (id, title) => touchSession(id, { title: String(title).trim().slice(0, 30) || t('storage.newSession') });
   function deleteSession(id) {
     const res = set('sessions', get('sessions', []).filter((s) => s.id !== id));
     if (!res.ok) return res;
@@ -99,7 +100,7 @@ function createStorage(adapter = wxAdapter) {
   }
   const getMessages = (id) => get('s:' + id, []);
   function saveMessages(id, msgs) {
-    if (!get('sessions', []).some((s) => s.id === id)) return err('E_NOT_FOUND', '会话不存在');
+    if (!get('sessions', []).some((s) => s.id === id)) return err('E_NOT_FOUND', t('storage.sessionMissing'));
     let list = msgs.slice(-LIMITS.messages);
     while (list.length > 1 && byteSize(list) > KEY_LIMIT) list = list.slice(1);
     const res = set('s:' + id, list);
@@ -114,10 +115,10 @@ function createStorage(adapter = wxAdapter) {
   const listFavs = (type) => get('favs', []).filter((f) => !type || f.type === type).sort((a, b) => b.ts - a.ts);
   const isFav = (type, content) => get('favs', []).some((f) => favKey(f.type, f.content) === favKey(type, content));
   function addFav({ type, title, content, meta }) {
-    if (!String(content || '').trim()) return err('E_EMPTY', '没有可收藏的内容');
-    if (isFav(type, content)) return err('E_DUP', '已经收藏过了');
+    if (!String(content || '').trim()) return err('E_EMPTY', t('storage.favEmpty'));
+    if (isFav(type, content)) return err('E_DUP', t('storage.favDup'));
     const list = get('favs', []);
-    if (list.length >= LIMITS.favs) return err('E_LIMIT', '收藏已满 300 条，请先删除一些');
+    if (list.length >= LIMITS.favs) return err('E_LIMIT', t('storage.favFull', { n: LIMITS.favs }));
     const fav = { id: newId('f'), type, title: title || String(content).slice(0, 20), content, ts: Date.now(), meta };
     const res = set('favs', list.concat(fav));
     return res.ok ? ok(fav) : res;
@@ -136,7 +137,7 @@ function createStorage(adapter = wxAdapter) {
   function removeGallery(id) {
     const list = get('gallery', []);
     const item = list.find((g) => g.id === id);
-    if (!item) return err('E_NOT_FOUND', '图片记录不存在');
+    if (!item) return err('E_NOT_FOUND', t('storage.imageMissing'));
     const res = set('gallery', list.filter((g) => g.id !== id));
     return res.ok ? ok(item) : res;
   }
@@ -152,7 +153,7 @@ function createStorage(adapter = wxAdapter) {
   // ---- 草稿 ----
   const getDraft = (name) => get('draft:' + name, null);
   function setDraft(name, val) {
-    if (byteSize(val) > LIMITS.draft) return err('E_TOO_BIG', '草稿太长');
+    if (byteSize(val) > LIMITS.draft) return err('E_TOO_BIG', t('storage.draftTooLong'));
     return set('draft:' + name, val);
   }
 
@@ -168,7 +169,7 @@ function createStorage(adapter = wxAdapter) {
       drafts: (k) => k.startsWith('draft:'),
       'all-data': (k) => k !== 'settings'
     }[scope];
-    if (!match) return err('E_PARAM', '未知的清理范围');
+    if (!match) return err('E_PARAM', t('storage.unknownScope'));
     const failed = allKeys().filter(match).map(remove).find((r) => !r.ok);
     return failed || { ok: true };
   }

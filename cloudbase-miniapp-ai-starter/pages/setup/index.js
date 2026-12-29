@@ -4,17 +4,23 @@ const { storage } = require('../../utils/storage');
 const clipboard = require('../../utils/clipboard');
 const demoService = require('../../services/demo');
 const demo = require('../../config/demo');
+const i18n = require('../../utils/i18n');
 const L = require('./logic');
 
 createPage({
+  i18n: ['setup'],
   data: { vm: L.viewModel({ isDemo: true }) },
+
+  onLangChange() {
+    this.refresh();
+  },
 
   onShow() {
     this.refresh();
   },
 
   refresh() {
-    const vm = L.viewModel({ isDemo: getApp().globalData.demo, lang: demo.detectLang(), counts: demoService.countDemo(storage) });
+    const vm = L.viewModel({ isDemo: getApp().globalData.demo, lang: i18n.getLang(), counts: demoService.countDemo(storage) });
     this.setData({ vm });
   },
 

@@ -1,5 +1,6 @@
 // AI 纯函数：消息构建、结果解析、错误翻译
 const { estimateTokens, estimateMessages } = require('../utils/token');
+const { t } = require('../utils/i18n');
 
 const IMAGE_MODEL = 'hy-image-v3.5-preview';
 
@@ -64,21 +65,28 @@ function extractImage(res) {
   return out;
 }
 
-const ERRORS = {
-  E_SDK_MISSING: ['当前微信基础库太旧，请升级微信，或把开发者工具基础库调到 3.17.4 以上', false],
-  E_MODEL_OFFLINE: ['这个模型已下线或不可用，请换一个模型', false],
-  E_QUOTA: ['额度用完了或资源不足。赠送额度只认三类调用来源：小程序基础库直接调用、小程序调云函数/云托管、云开发控制台。请到云开发控制台查看资源包（不要开通付费）', false],
-  E_RATE: ['请求太频繁，请稍等几秒再试', true],
-  E_MODERATION: ['内容没通过安全审核，请换个说法', false],
-  E_AUTH: ['云开发环境未就绪：请确认填了自己的 AppID（游客模式不行）', false],
-  E_PARAM: ['参数不被接受，请在设置里恢复默认温度', false],
-  E_TIMEOUT: ['等太久了，可能网络慢或模型忙，请重试', true],
-  E_NET: ['网络不通，请检查网络后重试', true],
-  E_SERVER: ['服务暂时出错，请稍后重试', true],
-  E_EMPTY: ['模型没有返回内容，请重试或换个说法', true],
-  E_STORAGE: ['本地存储空间不足，请到设置清理历史', false],
-  E_UNKNOWN: ['出了点问题，请重试', true]
+// 错误码 → 是否可重试。提示文案在 locales 的 errors 分区，按当前界面语言取
+const RETRYABLE = {
+  E_SDK_MISSING: false,
+  E_MODEL_OFFLINE: false,
+  E_QUOTA: false,
+  E_RATE: true,
+  E_MODERATION: false,
+  E_AUTH: false,
+  E_PARAM: false,
+  E_TIMEOUT: true,
+  E_NET: true,
+  E_SERVER: true,
+  E_EMPTY: true,
+  E_STORAGE: false,
+  E_UNKNOWN: true
 };
+
+// ERRORS[code][0] 是当前语言的提示，[1] 是是否可重试（读取时才取词，所以切换语言立即生效）
+const ERRORS = {};
+Object.keys(RETRYABLE).forEach((code) => {
+  ERRORS[code] = Object.defineProperty([null, RETRYABLE[code]], 0, { get: () => t('errors.' + code), enumerable: true });
+});
 
 // 顺序固定；只匹配整词或短语
 const TEXT_RULES = [

@@ -3,8 +3,11 @@ const { createPage } = require('../../../utils/page');
 const { storage } = require('../../../utils/storage');
 const tools = require('../logic');
 const L = require('./logic');
+const { t } = require('../../../utils/i18n');
 
 createPage({
+  i18n: ['tl', 'tool_json'],
+  navTitleKey: 'tools.json.name',
   data: {
     input: '',
     output: '',
@@ -42,7 +45,7 @@ createPage({
   // 把结果放回输入框，方便连续处理
   onUseOutput() {
     if (!this.data.output) {
-      this.$toast('还没有可用的结果', 'warn');
+      this.$toast(t('tool_json.noResult'), 'warn');
       return;
     }
     this.setData({ input: this.data.output });
@@ -50,10 +53,10 @@ createPage({
 
   onCopy() {
     if (!this.data.output) {
-      this.$toast('还没有可复制的结果，请先格式化或压缩', 'warn');
+      this.$toast(t('tool_json.copyEmpty'), 'warn');
       return undefined;
     }
-    return this.$lock('copy', () => this.$copy(this.data.output, '已复制'));
+    return this.$lock('copy', () => this.$copy(this.data.output, t('common.copied')));
   },
 
   onClear() {

@@ -13,6 +13,8 @@ function parseDate(text) {
   return { y, m: mo, d, t };
 }
 
+const { t } = require('../../../utils/i18n');
+
 const daysInMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate(); // m 为 1-12
 
 // 给日期加 n 个月，日期超出当月末时取月末（1 月 31 日 + 1 个月 = 2 月末）
@@ -39,10 +41,10 @@ function countWorkdays(aT, bT) {
 
 // includeEnd：把结束日也算进去（天数 +1，工作日含结束日）
 function diff(startText, endText, opts = {}) {
-  if (!String(startText || '').trim() || !String(endText || '').trim()) return { ok: false, message: '请选择开始日期和结束日期' };
+  if (!String(startText || '').trim() || !String(endText || '').trim()) return { ok: false, message: t('tool_datediff.pickBoth') };
   const s = parseDate(startText);
   const e = parseDate(endText);
-  if (!s || !e) return { ok: false, message: '日期格式不对，请用 2025-01-02 这样的写法（年份 1000 年以后）' };
+  if (!s || !e) return { ok: false, message: t('tool_datediff.badDate') };
   const reversed = s.t > e.t;
   const [a, b] = reversed ? [e, s] : [s, e];
   const end = opts.includeEnd ? b.t + DAY : b.t; // 区间 [a, end)
@@ -68,11 +70,11 @@ function diff(startText, endText, opts = {}) {
 // 展示用文字
 function toText(r, startText, endText) {
   const lines = [
-    `${startText} 到 ${endText}${r.reversed ? '（开始晚于结束，已按相反顺序计算）' : ''}`,
-    `相差 ${r.days} 天`,
-    `约 ${r.weeks} 周 ${r.weekDays} 天`,
-    `${r.years} 年 ${r.months} 个月 ${r.remainDays} 天`,
-    `工作日 ${r.workdays} 天（周一至周五，未排除法定节假日）`
+    t('tool_datediff.textRange', { start: startText, end: endText, rev: r.reversed ? t('tool_datediff.textRev') : '' }),
+    t('tool_datediff.textDays', { n: r.days }),
+    t('tool_datediff.textWeeks', { w: r.weeks, d: r.weekDays }),
+    t('tool_datediff.textYmd', { y: r.years, m: r.months, d: r.remainDays }),
+    t('tool_datediff.textWork', { n: r.workdays })
   ];
   return lines.join('\n');
 }

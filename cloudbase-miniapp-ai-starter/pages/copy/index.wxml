@@ -4,15 +4,15 @@
     <!-- 搜索框 -->
     <view class="search">
       <dl-icon name="search" size="36" color="text-3" theme="{{theme}}" />
-      <input class="search-input" value="{{keyword}}" placeholder="搜索模板，如：周报、请假" placeholder-class="ph" confirm-type="search" bindinput="onSearch" />
+      <input class="search-input" value="{{keyword}}" placeholder="{{t.searchPlaceholder}}" placeholder-class="ph" confirm-type="search" bindinput="onSearch" />
       <view class="clear press" wx:if="{{keyword}}" bindtap="onClearSearch"><dl-icon name="close" size="32" color="text-3" theme="{{theme}}" /></view>
     </view>
 
     <view class="chips">
-      <view class="chip press {{item.selected ? 'active' : ''}}" wx:for="{{categories}}" wx:key="name" data-name="{{item.name}}" bindtap="onPickCategory">{{item.name}}</view>
+      <view class="chip press {{item.selected ? 'active' : ''}}" wx:for="{{categories}}" wx:key="key" data-key="{{item.key}}" bindtap="onPickCategory">{{item.name}}</view>
     </view>
 
-    <dl-empty wx:if="{{state === 'empty'}}" theme="{{theme}}" icon="search" title="没有找到模板" desc="换个关键词，或清除条件再看看" actionText="清除条件" bindaction="onResetFilter" />
+    <dl-empty wx:if="{{state === 'empty'}}" theme="{{theme}}" icon="search" title="{{t.emptyTitle}}" desc="{{t.emptyDesc}}" actionText="{{t.clearFilter}}" bindaction="onResetFilter" />
 
     <view class="card item press" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" bindtap="onOpen">
       <view class="ico"><dl-icon name="{{item.icon}}" size="44" color="primary" theme="{{theme}}" /></view>

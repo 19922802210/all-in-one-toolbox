@@ -1,4 +1,5 @@
 // 文本去重 / 排序（按行处理，纯函数）
+const { t } = require('../../../utils/i18n');
 
 // 比较函数：中文按拼音（localeCompare 'zh'）；环境不支持时退回码点比较
 function compare(a, b) {
@@ -12,7 +13,7 @@ function compare(a, b) {
 // opts: { trim, removeEmpty, dedupe, ignoreCase, sort: 'none' | 'asc' | 'desc' }
 function process(text, opts = {}) {
   const s = String(text == null ? '' : text);
-  if (!s.trim()) return { ok: false, message: '请先输入要处理的文本，每行一条' };
+  if (!s.trim()) return { ok: false, message: t('tool_textlines.empty') };
   let lines = s.split(/\r\n|\r|\n/);
   const before = lines.length;
   if (opts.trim) lines = lines.map((l) => l.trim());

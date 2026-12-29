@@ -5,7 +5,7 @@ const { TOOLS } = require('../../config/tools');
 function filterTools(keyword, list = TOOLS) {
   const k = String(keyword || '').trim().toLowerCase();
   if (!k) return list.slice();
-  return list.filter((t) => [t.name, t.desc, t.keywords, t.id].join(' ').toLowerCase().includes(k));
+  return list.filter((x) => [x.name, x.desc, x.keywords, x.id].join(' ').toLowerCase().includes(k));
 }
 
 // 进入工具页时写入「最近使用」，首页可直接用 path 跳转

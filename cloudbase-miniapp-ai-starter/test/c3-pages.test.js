@@ -68,6 +68,7 @@ function setup(file) {
     globalData: { theme: 'light', envId: 'env-test', version: '1.0.0', pendingPrompt: null },
     themeListeners: [],
     refreshTheme() { return 'light'; },
+    refreshLang() { return 'zh'; },
     setTheme(pref) { log.theme = pref; return { ok: true }; }
   };
   global.getApp = () => app;

@@ -2,11 +2,12 @@
 const { getModel } = require('../../config/models');
 const { formatNumber, formatDate } = require('../../utils/format');
 const { IMAGE_MODEL } = require('../../services/ai-core');
+const { t } = require('../../utils/i18n');
 
 const num = (v) => Number(v) || 0;
 
 function modelName(id) {
-  if (id === IMAGE_MODEL) return '混元生图';
+  if (id === IMAGE_MODEL) return t('usage.imageModel');
   const m = getModel(id);
   return m ? m.name : id;
 }
@@ -15,11 +16,11 @@ function modelName(id) {
 function estimateText(row) {
   const calls = num(row.calls);
   const est = num(row.estimatedCalls);
-  if (num(row.images) > 0 && num(row.tokens) === 0) return '生图按张计，不计 Token';
+  if (num(row.images) > 0 && num(row.tokens) === 0) return t('usage.estImageOnly');
   if (!calls) return '';
-  if (est <= 0) return 'Token 来自接口返回的 usage';
-  if (est >= calls) return 'Token 均为本地估算';
-  return `${est} 次 Token 为本地估算，其余来自接口 usage`;
+  if (est <= 0) return t('usage.estApi');
+  if (est >= calls) return t('usage.estAll');
+  return t('usage.estMixed', { n: est });
 }
 
 function shapeRow(row, name) {
@@ -31,6 +32,8 @@ function shapeRow(row, name) {
     promptTokens: formatNumber(row.promptTokens),
     completionTokens: formatNumber(row.completionTokens),
     images: num(row.images),
+    callsText: t('usage.callsText', { n: num(row.calls) }),
+    detailText: num(row.images) > 0 ? t('usage.imagesText', { n: num(row.images) }) : t('usage.tokensText', { t: formatNumber(row.tokens), p: formatNumber(row.promptTokens), c: formatNumber(row.completionTokens) }),
     estimate: estimateText(row)
   };
 }
@@ -38,7 +41,7 @@ function shapeRow(row, name) {
 // 整形：total + 按模型列表（调用次数多的在前）
 function shapeSummary(summary) {
   const s = summary || {};
-  const total = shapeRow(s.total || {}, '合计');
+  const total = shapeRow(s.total || {}, t('usage.total'));
   const rows = (Array.isArray(s.byModel) ? s.byModel : [])
     .slice().sort((a, b) => num(b.calls) - num(a.calls))
     .map((r) => shapeRow(r, modelName(r.model)));

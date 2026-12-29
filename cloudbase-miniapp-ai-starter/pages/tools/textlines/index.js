@@ -3,25 +3,36 @@ const { createPage } = require('../../../utils/page');
 const { storage } = require('../../../utils/storage');
 const tools = require('../logic');
 const L = require('./logic');
+const { t } = require('../../../utils/i18n');
 
 createPage({
+  i18n: ['tl', 'tool_textlines'],
+  navTitleKey: 'tools.textlines.name',
   data: {
     input: '',
     output: '',
     error: '',
     note: '',
     opts: { trim: true, removeEmpty: true, dedupe: true, ignoreCase: false, sort: 'none' },
-    switches: [
-      { key: 'trim', name: '去首尾空格' },
-      { key: 'removeEmpty', name: '去空行' },
-      { key: 'dedupe', name: '去重（保留首次出现）' },
-      { key: 'ignoreCase', name: '去重忽略大小写' }
-    ],
-    sorts: [
-      { key: 'none', name: '不排序' },
-      { key: 'asc', name: '正序' },
-      { key: 'desc', name: '倒序' }
-    ]
+    switches: [],
+    sorts: []
+  },
+
+  // 选项名称随语言变化（onLoad 时 createPage 也会调用一次）
+  onLangChange() {
+    this.setData({
+      switches: [
+        { key: 'trim', name: t('tool_textlines.optTrim') },
+        { key: 'removeEmpty', name: t('tool_textlines.optRemoveEmpty') },
+        { key: 'dedupe', name: t('tool_textlines.optDedupe') },
+        { key: 'ignoreCase', name: t('tool_textlines.optIgnoreCase') }
+      ],
+      sorts: [
+        { key: 'none', name: t('tool_textlines.sortNone') },
+        { key: 'asc', name: t('tool_textlines.sortAsc') },
+        { key: 'desc', name: t('tool_textlines.sortDesc') }
+      ]
+    });
   },
 
   onLoad() {
@@ -48,15 +59,15 @@ createPage({
       this.setData({ error: r.message, note: '', output: '' });
       return;
     }
-    this.setData({ error: '', output: r.text, note: `处理前 ${r.before} 行，处理后 ${r.after} 行，去掉 ${r.removed} 行` });
+    this.setData({ error: '', output: r.text, note: t('tool_textlines.note', { before: r.before, after: r.after, removed: r.removed }) });
   },
 
   onCopy() {
     if (!this.data.output) {
-      this.$toast('还没有可复制的结果，请先点「开始处理」', 'warn');
+      this.$toast(t('tool_textlines.copyEmpty'), 'warn');
       return undefined;
     }
-    return this.$lock('copy', () => this.$copy(this.data.output, '已复制'));
+    return this.$lock('copy', () => this.$copy(this.data.output, t('common.copied')));
   },
 
   onClear() {

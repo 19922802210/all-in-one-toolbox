@@ -37,11 +37,11 @@
     "color": "#A6978A",
     "selectedColor": "#FF7A1A",
     "list": [
-      { "pagePath": "pages/home/index", "text": "首页" },
-      { "pagePath": "pages/chat/index", "text": "对话" },
-      { "pagePath": "pages/image/index", "text": "生图" },
-      { "pagePath": "pages/tools/index", "text": "工具箱" },
-      { "pagePath": "pages/mine/index", "text": "我的" }
+      { "pagePath": "pages/home/index", "text": "Home" },
+      { "pagePath": "pages/chat/index", "text": "Chat" },
+      { "pagePath": "pages/image/index", "text": "Image" },
+      { "pagePath": "pages/tools/index", "text": "Tools" },
+      { "pagePath": "pages/mine/index", "text": "Me" }
     ]
   },
   "usingComponents": {

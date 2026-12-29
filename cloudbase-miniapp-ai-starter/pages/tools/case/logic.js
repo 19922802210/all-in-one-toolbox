@@ -9,16 +9,23 @@ function splitWords(line) {
     .filter(Boolean);
 }
 
+const { t } = require('../../../utils/i18n');
+
 const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
 
+// 名称按界面语言取词（locales 的 tool_case 分区）
+const mode = (id, sample) => ({ id, sample, get name() { return t('tool_case.' + id); } });
 const MODES = [
-  { id: 'upper', name: '全大写', sample: 'HELLO WORLD' },
-  { id: 'lower', name: '全小写', sample: 'hello world' },
-  { id: 'title', name: '首字母大写', sample: 'Hello World' },
-  { id: 'camel', name: '驼峰', sample: 'helloWorld' },
-  { id: 'snake', name: '下划线', sample: 'hello_world' },
-  { id: 'kebab', name: '短横线', sample: 'hello-world' }
+  mode('upper', 'HELLO WORLD'),
+  mode('lower', 'hello world'),
+  mode('title', 'Hello World'),
+  mode('camel', 'helloWorld'),
+  mode('snake', 'hello_world'),
+  mode('kebab', 'hello-world')
 ];
+
+// 给页面用的转换方式列表（每次现取，保证是当前语言）
+const modeRows = () => MODES.map((m) => ({ id: m.id, name: m.name, sample: m.sample }));
 
 // 单行转换
 function convertLine(line, mode) {
@@ -36,9 +43,9 @@ function convertLine(line, mode) {
 // 多行文本逐行转换，保留换行
 function convert(text, mode) {
   const s = String(text == null ? '' : text);
-  if (!s.trim()) return { ok: false, message: '请先输入要转换的文字' };
-  if (!MODES.some((m) => m.id === mode)) return { ok: false, message: '请选择一种转换方式' };
+  if (!s.trim()) return { ok: false, message: t('tool_case.empty') };
+  if (!MODES.some((m) => m.id === mode)) return { ok: false, message: t('tool_case.noMode') };
   return { ok: true, text: s.split(/(\r\n|\r|\n)/).map((part, i) => (i % 2 ? part : convertLine(part, mode))).join('') };
 }
 
-module.exports = { MODES, splitWords, convertLine, convert };
+module.exports = { modeRows, MODES, splitWords, convertLine, convert };

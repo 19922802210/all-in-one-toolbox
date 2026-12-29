@@ -1,15 +1,21 @@
 // 用量页：总览 + 按模型列表，数据均为本地估算
 const { createPage } = require('../../utils/page');
 const usage = require('../../services/usage');
+const { t } = require('../../utils/i18n');
 const L = require('./logic');
 
 createPage({
+  i18n: ['usage'],
   data: {
     state: 'loading', // loading | ready | empty | error
     errorInfo: { code: '', message: '' },
     total: null,
     rows: [],
     sinceText: ''
+  },
+
+  onLangChange() {
+    this.refresh();
   },
 
   onShow() {
@@ -21,7 +27,7 @@ createPage({
       const view = L.shapeSummary(usage.summary());
       this.setData({ total: view.total, rows: view.rows, sinceText: view.sinceText, state: view.empty ? 'empty' : 'ready' });
     } catch (e) {
-      this.setData({ state: 'error', errorInfo: { code: 'E_READ', message: '读取用量失败，请重试' } });
+      this.setData({ state: 'error', errorInfo: { code: 'E_READ', message: t('usage.readFailed') } });
     }
   },
 
@@ -38,11 +44,11 @@ createPage({
   // 重置：二次确认后清掉本地用量记录
   onReset() {
     return this.$lock('clear', async () => {
-      const ok = await this.$confirm({ title: '重置用量', content: '本地的用量统计会被清零，不影响云端额度。确定重置吗？', confirmText: '重置', danger: true });
+      const ok = await this.$confirm({ title: t('usage.resetTitle'), content: t('usage.resetContent'), confirmText: t('usage.resetConfirm'), danger: true });
       if (!ok) return;
       const res = usage.reset();
-      if (!res.ok) return this.$toast(res.message || '重置失败', 'error');
-      this.$toast('已重置', 'success');
+      if (!res.ok) return this.$toast(res.message || t('usage.resetFailed'), 'error');
+      this.$toast(t('usage.resetDone'), 'success');
       this.refresh();
     });
   }

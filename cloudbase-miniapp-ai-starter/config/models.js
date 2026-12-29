@@ -1,13 +1,17 @@
 // 文本模型清单（只有这 4 个走小程序成长计划赠送额度）
+const { localized } = require('../utils/i18n');
+
 const RETIRE = '2027-01-22T00:00:00+08:00';
 const SOON_MS = 30 * 24 * 3600 * 1000;
 const DEFAULT_MODEL = 'hy4-flash';
 
+// 名称、标签、说明按界面语言取词（locales 的 models 分区）
+const model = (base, fields, key = base.id) => localized(base, 'models.' + key, fields); // key：语言包里的键（id 含点号时另取）;
 const MODELS = [
-  { id: 'hy4-flash', name: '混元 4 Flash', tag: '快', desc: '日常问答、改写、翻译，响应快', default: true },
-  { id: 'hy4', name: '混元 4', tag: '强', desc: '复杂分析、长文写作、需要更强推理时用' },
-  { id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', tag: '', desc: '代码与逻辑推理，中英文都稳', retireAt: RETIRE },
-  { id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1017', tag: '', desc: '固定版本，结果更可复现', retireAt: RETIRE }
+  model({ id: 'hy4-flash', default: true }, ['name', 'tag', 'desc']),
+  model({ id: 'hy4' }, ['name', 'tag', 'desc']),
+  model({ id: 'deepseek-v4.1-flash', tag: '', retireAt: RETIRE }, ['name', 'desc'], 'dsFlash'),
+  model({ id: 'deepseek-v4.1-flash-1017', tag: '', retireAt: RETIRE }, ['name', 'desc'], 'dsFlash1017')
 ];
 
 const getModel = (id) => MODELS.find((m) => m.id === id);

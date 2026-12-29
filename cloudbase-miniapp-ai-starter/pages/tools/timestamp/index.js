@@ -3,8 +3,11 @@ const { createPage } = require('../../../utils/page');
 const { storage } = require('../../../utils/storage');
 const tools = require('../logic');
 const L = require('./logic');
+const { t } = require('../../../utils/i18n');
 
 createPage({
+  i18n: ['tl', 'tool_timestamp'],
+  navTitleKey: 'tools.timestamp.name',
   data: {
     tsInput: '',
     tsError: '',
@@ -38,11 +41,11 @@ createPage({
       tsInput: text,
       tsError: '',
       tsRows: [
-        { label: '识别为', value: r.unit === 's' ? '秒' : '毫秒' },
-        { label: '本地时间', value: d.local },
-        { label: 'UTC 时间', value: d.utc },
-        { label: '秒', value: d.seconds },
-        { label: '毫秒', value: d.milliseconds }
+        { label: t('tool_timestamp.recognized'), value: r.unit === 's' ? t('tool_timestamp.unitSec') : t('tool_timestamp.unitMs'), copyable: false },
+        { label: t('tool_timestamp.local'), value: d.local, copyable: true },
+        { label: t('tool_timestamp.utc'), value: d.utc, copyable: true },
+        { label: t('tool_timestamp.unitSec'), value: d.seconds, copyable: true },
+        { label: t('tool_timestamp.unitMs'), value: d.milliseconds, copyable: true }
       ]
     });
   },
@@ -72,8 +75,8 @@ createPage({
       dtInput: text,
       dtError: '',
       dtRows: [
-        { label: '秒', value: String(Math.floor(r.ms / 1000)) },
-        { label: '毫秒', value: String(r.ms) }
+        { label: t('tool_timestamp.unitSec'), value: String(Math.floor(r.ms / 1000)), copyable: true },
+        { label: t('tool_timestamp.unitMs'), value: String(r.ms), copyable: true }
       ]
     });
   },
@@ -86,6 +89,6 @@ createPage({
   onCopyRow(e) {
     const value = e.currentTarget.dataset.value;
     if (!value) return undefined;
-    return this.$lock('copy', () => this.$copy(value, '已复制'));
+    return this.$lock('copy', () => this.$copy(value, t('common.copied')));
   }
 });

@@ -2,7 +2,7 @@
 const TABLE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 function fail() {
-  const e = new Error('不是有效的 Base64 文本');
+  const e = new Error(require('./i18n').t('fmt.base64Invalid'));
   e.code = 'E_BASE64';
   throw e;
 }

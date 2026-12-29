@@ -4,24 +4,24 @@ const qrcode = require('../../../utils/qrcode');
 // 库默认按单字节处理，中文会乱码；必须改成 UTF-8（spec-review #6）
 qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
 
-const LEVELS = [
-  { id: 'L', name: 'L 约 7%' },
-  { id: 'M', name: 'M 约 15%' },
-  { id: 'Q', name: 'Q 约 25%' },
-  { id: 'H', name: 'H 约 30%' }
-];
+const { t } = require('../../../utils/i18n');
+
+// 名称按界面语言取词（locales 的 tool_qrcode 分区）
+const levelItem = (id) => ({ id, get name() { return t('tool_qrcode.level' + id); } });
+const LEVELS = [levelItem('L'), levelItem('M'), levelItem('Q'), levelItem('H')];
+const levelRows = () => LEVELS.map((l) => ({ id: l.id, name: l.name }));
 const LONG_TEXT = 1000; // 超过这个字符数给出提示
 
 // 文本过长的提示（不阻止生成）
 function lengthWarning(text) {
   const n = Array.from(String(text || '')).length;
-  return n > LONG_TEXT ? `内容有 ${n} 个字符，超过 ${LONG_TEXT}，二维码会非常密，手机可能扫不出来，建议缩短` : '';
+  return n > LONG_TEXT ? t('tool_qrcode.long', { n, max: LONG_TEXT }) : '';
 }
 
 // 生成矩阵：{ ok, size, modules(二维布尔数组), version }
 function makeMatrix(text, level = 'M') {
   const s = String(text == null ? '' : text);
-  if (!s.trim()) return { ok: false, message: '请先输入要生成二维码的内容' };
+  if (!s.trim()) return { ok: false, message: t('tool_qrcode.empty') };
   const lv = LEVELS.some((l) => l.id === level) ? level : 'M';
   try {
     const qr = qrcode(0, lv); // 0 = 自动选择版本
@@ -36,7 +36,7 @@ function makeMatrix(text, level = 'M') {
     }
     return { ok: true, size, modules, version: (size - 17) / 4, warning: lengthWarning(s) };
   } catch (e) {
-    return { ok: false, message: '内容太长，装不下这个纠错等级。请缩短内容，或把纠错等级调低（L 容量最大）' };
+    return { ok: false, message: t('tool_qrcode.tooLong') };
   }
 }
 
@@ -66,4 +66,4 @@ function darkRects(modules, canvasPx, quiet = 4) {
   return rects;
 }
 
-module.exports = { LEVELS, LONG_TEXT, lengthWarning, makeMatrix, layout, darkRects };
+module.exports = { levelRows, LEVELS, LONG_TEXT, lengthWarning, makeMatrix, layout, darkRects };

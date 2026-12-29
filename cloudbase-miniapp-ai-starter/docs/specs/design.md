@@ -27,6 +27,23 @@
 - 示例数据：`services/demo.seed` 在演示模式首次启动预置 3 个会话和 4 张图片，带 `demo: true`。只有「没有 `demoSeeded` 标记且没有任何会话和图片」才预置，不覆盖用户数据；配置说明页可一键清除。
   Seed data: 3 sessions and 4 images flagged `demo: true`, written only when no data exists. The setup page can clear them.
 - 界面：`components/demo-banner` 提示条（首页、对话、生图、文案工坊、工具箱、我的）点击进入 `pages/setup/index` 配置说明页。
-- 文案集中在 `config/demo.js`（`UI.zh` / `UI.en`、演示回复、示例会话），页面不写死，后续 i18n 直接抽取。语言暂按系统语言（`detectLang`）选择。
+- 提示条和配置说明页的界面文案在 `locales` 的 `demoUi` 分区；演示回复、示例会话、文案工坊示例成稿（中英各一套）在 `config/demo.js`。英文提示词得到英文成稿（`matchEn`），中文提示词得到中文成稿。语言判定统一走 `utils/i18n.js`，`config/demo.js` 的 `detectLang` 只是转调。
+  The banner and setup-page strings live in the `demoUi` section of the locales. Demo replies, sample chats and Copy Studio results (one set per language) stay in `config/demo.js`. Language detection is only in `utils/i18n.js`; `detectLang` in `config/demo.js` just calls it.
 
-**中英文界面切换 / Full UI i18n**：未实现，留给下一步（FEAT-003）。Not done yet, planned for the next step.
+**中英文界面 / Bilingual UI**（已实现 / implemented，FEAT-003）
+
+- 取词：`utils/i18n.js` 提供 `t(key, params)`（`{name}` 占位符；当前语言缺 key 回退中文，再缺返回 key）、`setLang(pref)`、`getLang()`、`getPref()`、`detectLang()`、`dict(sections)`、`localized()`。语言偏好 `pref` 为 `auto | zh | en`，`auto` 按 `wx.getAppBaseInfo().language` 判断（`zh` 开头为中文，否则英文，读不到用中文），生效语言 `lang` 只有 `zh | en`。
+  `t()` falls back to Chinese, then to the key itself. `auto` follows the system language (`zh*` is Chinese, anything else English, unreadable defaults to Chinese).
+- 语言包：`locales/zh.js`、`locales/en.js` 各自合并 `locales/<lang>/*.js`（core、cfg、pages、chat、image、tools、copy、demo），key 一一对应，由单测和 `scripts/check.js` 规则 11 检查。
+  Two locale files merge per-area files and must have identical keys (unit test and check rule 11).
+- 偏好存储：`settings.lang`（默认 `auto`），纳入备份导出；导入校验只接受三个取值，旧备份没有该字段时按 `auto`。
+  The preference is `settings.lang` (default `auto`), part of backups. Old backups without it import as `auto`.
+- 页面：`createPage({ i18n: ['分区'] })` 往 `data.t` 放 common 加所列分区的文案，WXML 用 `{{t.xxx}}`；导航栏标题由 `wx.setNavigationBarTitle` 设置（取分区里的 `navTitle`，工具页用 `navTitleKey` 指向工具名称），`.json` 里的标题只是英文占位。JS 里拼出来的文案（模型行、清空项、选项名等）由页面的 `onLangChange` 重新生成。
+  Pages put the chosen sections into `data.t`; WXML uses `{{t.xxx}}`. Titles are set at runtime. Text built in JS is rebuilt in the page's `onLangChange`.
+- 立即生效：`app.langListeners` 与主题监听同一模式，页面、自定义组件（`utils/i18n-behavior.js`）、自定义 tabBar 在创建时注册、卸载时移除。设置页「语言 / Language」调用 `app.setLang(pref)`：写设置、重算语言、通知所有监听。备份导入后调用 `app.refreshLang()`。
+  `app.setLang` saves the setting, recomputes the language and notifies every listener, so open pages, components and the tab bar update at once.
+- 配置类文案：模型、工具、预设、快捷提问、生图风格、12 个模板用 getter（`localized()`）读取，调用方照常写 `item.name`。模板的字段标签、占位、选项和 `buildPrompt` 提示词都在语言包里，英文界面发给模型的系统提示词、写作要求、模板提示词、风格词都是英文，模型被要求用英文回复。
+  Config items read their text through getters. In English mode the system prompts, writing rules, template prompts and style words sent to the model are English.
+- 存下来的数据：会话默认标题（「新对话」）显示时按当前语言换；文案草稿里下拉选项按序号换成当前语言；最近使用里的工具和模板名按当前语言取。用户自己输入的内容和已生成的回复不翻译。
+- 例外 / Exceptions：`config/tools.js` 的搜索关键词中英文都放；`services/ai-core.js` 的错误匹配正则含中文关键字；`services/ai.js` 的 `MOCK_TEXT` 只用于测试；语言选项「中文」「English」用各自文字显示。
+- 未验证 / Not verified：WXML 渲染、`wx.setNavigationBarTitle` 在各页的实际表现、自定义 tabBar 随语言刷新、英文长文案在小程序里的排版、`wx.showModal` 英文按钮文字长度限制（代码里英文按 8 个字符截取，限制值未实测）。没有微信开发者工具。

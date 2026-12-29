@@ -23,9 +23,13 @@ function createReplier() {
     pick(messages) {
       const text = lastUserText(messages);
       const firstLine = text.split('\n')[0];
+      // 文案模板的提示词随界面语言：中文提示词回中文成稿，英文提示词回英文成稿
       const copy = demo.COPY_RESULTS.find((r) => r.match.test(firstLine));
       if (copy) return { text: copy.text, kind: 'copy:' + copy.id };
+      const copyEn = demo.COPY_RESULTS.find((r) => r.matchEn && r.matchEn.test(firstLine));
+      if (copyEn) return { text: copyEn.en, kind: 'copy:' + copyEn.id };
       if (/请帮我写|请写|请起草|请翻译|请润色|请把下面/.test(firstLine)) return { text: demo.COPY_FALLBACK, kind: 'copy:other' };
+      if (/^Please (write|draft|translate|polish|turn)\b/i.test(firstLine)) return { text: demo.COPY_FALLBACK_EN, kind: 'copy:other' };
       const lang = replyLang(text);
       if (demo.CHAT_REPLIES.code.keywords.test(text)) return { text: demo.CHAT_REPLIES.code[lang], kind: 'code' };
       const list = demo.CHAT_REPLIES.general;

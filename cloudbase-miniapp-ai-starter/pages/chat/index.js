@@ -4,6 +4,7 @@ const { storage } = require('../../utils/storage');
 const ai = require('../../services/ai');
 const { getModel, resolveModel } = require('../../config/models');
 const { PROMPT_PRESETS, CHIPS } = require('../../config/chat-presets');
+const { t } = require('../../utils/i18n');
 const L = require('./logic');
 
 const DRAFT_NAME = 'chat';
@@ -11,12 +12,13 @@ const DRAFT_DELAY = 400;
 
 createPage({
   tabIndex: 1,
+  i18n: ['chat'],
   data: {
     state: 'loading', // loading | empty | ready | error
     errorInfo: { code: '', message: '' },
     sessions: [],
     currentId: '',
-    title: '新对话',
+    title: '', // 空串表示还没有会话，界面显示当前语言的「新对话」
     messages: [],
     generating: false,
     input: '',
@@ -27,7 +29,7 @@ createPage({
     drawer: false,
     sheet: '', // '' | model | settings
     model: 'hy4-flash',
-    modelName: '混元 4 Flash',
+    modelName: '',
     models: [],
     promptId: 'general',
     prompts: [],
@@ -39,12 +41,25 @@ createPage({
     rounds: 6,
     tempInt: 7,
     tempText: '0.7',
-    chips: CHIPS
+    chips: []
+  },
+
+  // 切换语言：重算模型名、提示词名称与预览、快捷提问、会话列表和标题
+  onLangChange() {
+    const session = storage.listSessions().find((s) => s.id === this.data.currentId);
+    this.setData({ chips: this.chipRows(), title: session ? L.displayTitle(session.title) : '', sessions: L.sessionRows(storage.listSessions(), this.data.currentId) });
+    this.syncDerived();
+    if (this.data.sheet === 'model') this.setData({ models: L.modelOptions(this.data.model) });
+  },
+
+  chipRows() {
+    return CHIPS.map((c) => ({ id: c.id, label: c.label }));
   },
 
   onLoad() {
     this.list = []; // 当前会话消息（存储格式），界面用的是 decorate 后的副本
     this.scrollSeq = 0;
+    this.setData({ chips: this.chipRows() });
     this.init();
   },
 
@@ -78,7 +93,7 @@ createPage({
       else this.renderMessages();
       this.takePendingPrompt();
     } catch (e) {
-      this.setData({ state: 'error', errorInfo: { code: 'E_LOAD', message: '读取本地对话失败，请重试' } });
+      this.setData({ state: 'error', errorInfo: { code: 'E_LOAD', message: t('chat.loadFailed') } });
     }
   },
 
@@ -139,7 +154,7 @@ createPage({
     const customPrompts = this.data.customPrompts;
     this.setData({
       currentId: id,
-      title: session.title,
+      title: L.displayTitle(session.title),
       model: session.model,
       promptId: L.resolvePromptId(session.promptId, customPrompts)
     });
@@ -190,12 +205,12 @@ createPage({
       return;
     }
     if (!L.canCreateSession(storage.listSessions())) {
-      this.$toast('会话已满 50 个，请先删除旧会话', 'warn');
+      this.$toast(t('chat.sessionFull'), 'warn');
       return;
     }
     const res = storage.createSession({ model: this.data.model, promptId: this.data.promptId });
     if (!res.ok) {
-      this.$toast(res.message || '新建失败', 'error');
+      this.$toast(res.message || t('chat.createFailed'), 'error');
       return;
     }
     this.loadSession(res.data.id);
@@ -224,8 +239,8 @@ createPage({
   async onDrawerItemMenu(e) {
     const id = e.detail.id;
     const key = await this.$menu({
-      title: '会话',
-      items: [{ key: 'rename', text: '重命名', icon: 'edit' }, { key: 'delete', text: '删除', icon: 'trash', danger: true }]
+      title: t('chat.sessionMenu'),
+      items: [{ key: 'rename', text: t('chat.rename'), icon: 'edit' }, { key: 'delete', text: t('common.delete'), icon: 'trash', danger: true }]
     });
     if (key === 'rename') await this.renameSession(id);
     else if (key === 'delete') await this.removeSession(id);
@@ -235,9 +250,9 @@ createPage({
   askName(current) {
     return new Promise((resolve) => {
       wx.showModal({
-        title: '重命名',
+        title: t('chat.rename'),
         editable: true,
-        placeholderText: '输入新名称（30 字以内）',
+        placeholderText: t('chat.renameHint'),
         content: current,
         success: (r) => resolve(r.confirm ? String(r.content || '') : null),
         fail: () => resolve(null)
@@ -249,15 +264,15 @@ createPage({
     return this.$lock('rename', async () => {
       const session = storage.listSessions().find((s) => s.id === id);
       if (!session) return;
-      const name = await this.askName(session.title);
+      const name = await this.askName(L.displayTitle(session.title));
       if (name === null) return;
       if (!name.trim()) {
-        this.$toast('名称不能为空', 'warn');
+        this.$toast(t('chat.nameEmpty'), 'warn');
         return;
       }
       const res = storage.renameSession(id, name);
       if (!res.ok) {
-        this.$toast(res.message || '重命名失败', 'error');
+        this.$toast(res.message || t('chat.renameFailed'), 'error');
         return;
       }
       if (id === this.data.currentId) this.setData({ title: res.data.title });
@@ -267,18 +282,18 @@ createPage({
 
   removeSession(id) {
     return this.$lock('delete', async () => {
-      const ok = await this.$confirm({ title: '删除会话', content: '会话里的所有消息会一起删除，无法恢复。', confirmText: '删除', danger: true });
+      const ok = await this.$confirm({ title: t('chat.deleteSession'), content: t('chat.deleteSessionBody'), confirmText: t('common.delete'), danger: true });
       if (!ok) return;
       if (id === this.data.currentId) await this.stopAndWait();
       const res = storage.deleteSession(id);
       if (!res.ok) {
-        this.$toast(res.message || '删除失败', 'error');
+        this.$toast(res.message || t('common.deleteFailed'), 'error');
         return;
       }
       const next = L.pickAfterDelete(storage.listSessions(), id, this.data.currentId);
       if (id === this.data.currentId) this.loadSession(next);
       else this.refreshSessions();
-      this.$toast('已删除', 'success');
+      this.$toast(t('common.deleted'), 'success');
     });
   },
 
@@ -346,7 +361,7 @@ createPage({
     if (!sid) {
       const res = storage.createSession({ model: this.data.model, promptId: this.data.promptId, title: L.deriveTitle(text) });
       if (!res.ok) {
-        this.$toast(res.message || '新建会话失败', 'error');
+        this.$toast(res.message || t('chat.createSessionFailed'), 'error');
         return '';
       }
       sid = res.data.id;
@@ -432,7 +447,7 @@ createPage({
     this.replacedNoted = from;
     const fromName = (getModel(from) || {}).name || from;
     const toName = (getModel(to) || {}).name || to;
-    this.$toast(`${fromName} 已下线，已改用 ${toName}`, 'warn', 3500);
+    this.$toast(t('chat.modelReplaced', { from: fromName, to: toName }), 'warn', 3500);
     this.applyModel(to, sid);
   },
 
@@ -441,12 +456,12 @@ createPage({
     const { list: kept, trimmed } = L.trimMessages(list);
     const res = storage.saveMessages(sid, kept.map(L.toStored));
     if (!res.ok) {
-      if (!this._dead) this.$toast(res.message || '保存失败', 'error');
+      if (!this._dead) this.$toast(res.message || t('common.saveFailed'), 'error');
       return;
     }
     if (trimmed || res.trimmed) {
       this.list = kept;
-      if (!this._dead) this.$toast('消息超过 200 条，已丢弃最旧的', 'info');
+      if (!this._dead) this.$toast(t('chat.msgTrimmed'), 'info');
     }
   },
 
@@ -462,7 +477,7 @@ createPage({
 
   onCopy(e) {
     const m = this.findMessage(e.currentTarget.dataset.id);
-    if (m) this.$copy(m.content, '已复制');
+    if (m) this.$copy(m.content, t('common.copied'));
   },
 
   onFav(e) {
@@ -476,13 +491,13 @@ createPage({
       if (storage.isFav(type, m.content)) {
         const found = storage.listFavs(type).find((f) => f.content.trim() === m.content.trim());
         if (found) storage.removeFav(found.id);
-        this.$toast('已取消收藏', 'info');
+        this.$toast(t('chat.favRemoved'), 'info');
       } else {
         const res = storage.addFav(L.favPayload(m));
         if (!res.ok) {
-          this.$toast(res.message || '收藏失败', res.code === 'E_DUP' ? 'info' : 'error');
+          this.$toast(res.message || t('chat.favFailed'), res.code === 'E_DUP' ? 'info' : 'error');
         } else {
-          this.$toast(type === 'prompt' ? '已收藏为提示词' : '已收藏', 'success');
+          this.$toast(type === 'prompt' ? t('chat.favPrompt') : t('common.faved'), 'success');
         }
       }
       this.renderMessages(this.data.generating ? this.streamingId() : '');
@@ -499,19 +514,19 @@ createPage({
     const m = this.findMessage(e.currentTarget.dataset.id);
     if (!m) return;
     const faved = storage.isFav(L.favType(m), m.content);
-    const key = await this.$menu({ title: m.role === 'user' ? '我的消息' : '助手回复', items: L.menuItems(m, faved) });
-    if (key === 'copy') this.$copy(m.content, '已复制');
+    const key = await this.$menu({ title: m.role === 'user' ? t('chat.myMsg') : t('chat.assistantReply'), items: L.menuItems(m, faved) });
+    if (key === 'copy') this.$copy(m.content, t('common.copied'));
     else if (key === 'fav' || key === 'unfav') this.toggleFav(m);
     else if (key === 'delete') this.deleteMessage(m);
   },
 
   deleteMessage(m) {
     if (this.data.generating) {
-      this.$toast('正在生成，请先停止', 'warn');
+      this.$toast(t('chat.stopFirst'), 'warn');
       return undefined;
     }
     return this.$lock('delete', async () => {
-      const ok = await this.$confirm({ title: '删除消息', content: '这条消息会从本会话中删除。', confirmText: '删除', danger: true });
+      const ok = await this.$confirm({ title: t('chat.deleteMsg'), content: t('chat.deleteMsgBody'), confirmText: t('common.delete'), danger: true });
       if (!ok) return;
       this.list = L.removeMessage(this.list, m.id);
       this.persist(this.data.currentId, this.list);
@@ -520,11 +535,11 @@ createPage({
   },
 
   onCopyCode() {
-    this.$toast('代码已复制', 'success', 1200);
+    this.$toast(t('chat.codeCopied'), 'success', 1200);
   },
 
   onTapLink() {
-    this.$toast('链接已复制，可到浏览器打开', 'info');
+    this.$toast(t('chat.linkCopied'), 'info');
   },
 
   // ---------- 模型选择 ----------
@@ -536,7 +551,7 @@ createPage({
   onPickModel(e) {
     const { id, disabled } = e.currentTarget.dataset;
     if (disabled) {
-      this.$toast('该模型已下线，不能选择', 'warn');
+      this.$toast(t('chat.modelRetired'), 'warn');
       return;
     }
     this.applyModel(id, this.data.currentId);
@@ -590,24 +605,24 @@ createPage({
       }
       const res = storage.patchSettings({ customPrompts: r.list });
       if (!res.ok) {
-        this.$toast(res.message || '保存失败', 'error');
+        this.$toast(res.message || t('common.saveFailed'), 'error');
         return;
       }
       this.setData({ customPrompts: res.data.customPrompts, customFull: res.data.customPrompts.length >= L.MAX_CUSTOM_PROMPTS, newPromptName: '', newPromptText: '' });
       this.applyPrompt(r.item.id);
-      this.$toast('已保存并选用', 'success');
+      this.$toast(t('chat.promptSaved'), 'success');
     });
   },
 
   onDeletePrompt(e) {
     const id = e.currentTarget.dataset.id;
     return this.$lock('delete', async () => {
-      const ok = await this.$confirm({ title: '删除提示词', content: '删除后使用它的会话会改用通用助手。', confirmText: '删除', danger: true });
+      const ok = await this.$confirm({ title: t('chat.deletePrompt'), content: t('chat.deletePromptBody'), confirmText: t('common.delete'), danger: true });
       if (!ok) return;
       const list = L.removeCustomPrompt(this.data.customPrompts, id);
       const res = storage.patchSettings({ customPrompts: list });
       if (!res.ok) {
-        this.$toast(res.message || '删除失败', 'error');
+        this.$toast(res.message || t('common.deleteFailed'), 'error');
         return;
       }
       this.setData({ customPrompts: list, customFull: false });

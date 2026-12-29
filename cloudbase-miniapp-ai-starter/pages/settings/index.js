@@ -1,18 +1,26 @@
 // 设置页：主题、默认模型、上下文轮数、温度、清空数据
 const { createPage } = require('../../utils/page');
 const { storage } = require('../../utils/storage');
+const { t, getPref } = require('../../utils/i18n');
 const L = require('./logic');
 
 createPage({
+  i18n: ['settings'],
   data: {
     state: 'loading', // loading | ready | error
     errorInfo: { code: '', message: '' },
     themes: L.themeRows('system'),
+    langs: L.langRows('auto'),
     models: [],
     rounds: 6,
     tempInt: 7,
     tempText: '0.7',
-    clearItems: L.CLEAR_ITEMS
+    clearItems: L.CLEAR_ITEMS.map((x) => ({ key: x.key, name: x.name, desc: x.desc }))
+  },
+
+  // 切换语言后重算 JS 里生成的文案（模型说明、清空项等）
+  onLangChange() {
+    this.refresh();
   },
 
   onShow() {
@@ -26,13 +34,15 @@ createPage({
       this.setData({
         state: 'ready',
         themes: L.themeRows(s.theme),
+        langs: L.langRows(s.lang),
+        clearItems: L.CLEAR_ITEMS.map((x) => ({ key: x.key, name: x.name, desc: x.desc })),
         models: L.modelRows(s.model),
         rounds: L.clampRounds(s.rounds),
         tempInt: Math.round(temp * 10),
         tempText: temp.toFixed(1)
       });
     } catch (e) {
-      this.setData({ state: 'error', errorInfo: { code: 'E_READ', message: '读取设置失败，请重试' } });
+      this.setData({ state: 'error', errorInfo: { code: 'E_READ', message: t('settings.readFailed') } });
     }
   },
 
@@ -44,15 +54,22 @@ createPage({
   // 主题三选一：app.setTheme 负责保存、通知所有页面和导航栏
   onPickTheme(e) {
     const res = getApp().setTheme(e.currentTarget.dataset.key);
-    if (res && res.ok === false) this.$toast(res.message || '保存失败', 'error');
+    if (res && res.ok === false) this.$toast(res.message || t('common.saveFailed'), 'error');
     this.setData({ themes: L.themeRows(e.currentTarget.dataset.key) });
+  },
+
+  // 语言三选一：app.setLang 负责保存并通知所有页面、组件和 tabBar，立即生效
+  onPickLang(e) {
+    const res = getApp().setLang(e.currentTarget.dataset.key);
+    if (res && res.ok === false) this.$toast(res.message || t('common.saveFailed'), 'error');
+    this.setData({ langs: L.langRows(getPref()) });
   },
 
   onPickModel(e) {
     const { id, disabled } = e.currentTarget.dataset;
-    if (disabled) return this.$toast('该模型已下线，不能选择', 'warn');
+    if (disabled) return this.$toast(t('settings.modelRetired'), 'warn');
     const res = storage.patchSettings({ model: id });
-    if (!res.ok) return this.$toast(res.message || '保存失败', 'error');
+    if (!res.ok) return this.$toast(res.message || t('common.saveFailed'), 'error');
     this.setData({ models: L.modelRows(id) });
   },
 
@@ -63,7 +80,7 @@ createPage({
   onRoundsChange(e) {
     const rounds = L.clampRounds(e.detail.value);
     const res = storage.patchSettings({ rounds });
-    if (!res.ok) this.$toast(res.message || '保存失败', 'error');
+    if (!res.ok) this.$toast(res.message || t('common.saveFailed'), 'error');
     this.setData({ rounds });
   },
 
@@ -74,7 +91,7 @@ createPage({
   onTempChange(e) {
     const temperature = L.clampTemperature(e.detail.value / 10);
     const res = storage.patchSettings({ temperature });
-    if (!res.ok) this.$toast(res.message || '保存失败', 'error');
+    if (!res.ok) this.$toast(res.message || t('common.saveFailed'), 'error');
     this.setData({ tempInt: Math.round(temperature * 10), tempText: temperature.toFixed(1) });
   },
 
@@ -83,11 +100,11 @@ createPage({
     const item = L.findClearItem(e.currentTarget.dataset.key);
     if (!item) return;
     return this.$lock('clear', async () => {
-      const ok = await this.$confirm({ title: `清空${item.name}`, content: `${item.desc}会被永久删除，不能恢复。确定清空吗？`, confirmText: '清空', danger: true });
+      const ok = await this.$confirm({ title: t('settings.clearConfirmTitle', { name: item.name }), content: t('settings.clearConfirm', { desc: item.desc }), confirmText: t('common.clear'), danger: true });
       if (!ok) return;
       const res = L.runClear(storage, item.key, (filePath) => this.removeFile(filePath));
-      if (!res.ok) return this.$toast(res.message || '清空失败', 'error');
-      this.$toast(`已清空${item.name}`, 'success');
+      if (!res.ok) return this.$toast(res.message || t('settings.clearFailed'), 'error');
+      this.$toast(t('settings.clearDone', { name: item.name }), 'success');
     });
   },
 

@@ -3,17 +3,21 @@ const { createPage } = require('../../../utils/page');
 const { storage } = require('../../../utils/storage');
 const tools = require('../logic');
 const L = require('./logic');
+const { t } = require('../../../utils/i18n');
 
 createPage({
+  i18n: ['tl', 'tool_url'],
+  navTitleKey: 'tools.url.name',
   data: {
     input: '',
     output: '',
     error: '',
     mode: 'component', // 仅 URL 页使用：component 分量模式 / full 整串模式
-    modes: [
-      { id: 'component', name: '参数值（全部转义）' },
-      { id: 'full', name: '整条网址（保留 : / ? & =）' }
-    ]
+    modes: []
+  },
+
+  onLangChange() {
+    this.setData({ modes: [{ id: 'component', name: t('tool_url.modeComponent') }, { id: 'full', name: t('tool_url.modeFull') }] });
   },
 
   onLoad() {
@@ -44,7 +48,7 @@ createPage({
   // 把结果放回输入框，方便反向验证
   onUseOutput() {
     if (!this.data.output) {
-      this.$toast('还没有可用的结果', 'warn');
+      this.$toast(t('tool_url.noResult'), 'warn');
       return;
     }
     this.setData({ input: this.data.output, output: '' });
@@ -52,10 +56,10 @@ createPage({
 
   onCopy() {
     if (!this.data.output) {
-      this.$toast('还没有可复制的结果，请先编码或解码', 'warn');
+      this.$toast(t('tool_url.copyEmpty'), 'warn');
       return undefined;
     }
-    return this.$lock('copy', () => this.$copy(this.data.output, '已复制'));
+    return this.$lock('copy', () => this.$copy(this.data.output, t('common.copied')));
   },
 
   onClear() {

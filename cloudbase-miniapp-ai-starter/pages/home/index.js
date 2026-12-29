@@ -2,20 +2,26 @@
 const { createPage } = require('../../utils/page');
 const { storage } = require('../../utils/storage');
 const usage = require('../../services/usage');
+const { t } = require('../../utils/i18n');
 const L = require('./logic');
 
 createPage({
   tabIndex: 0,
+  i18n: ['home'],
   data: {
     state: 'loading', // loading | ready | error
     errorInfo: { code: '', message: '' },
     greeting: '',
     dateText: '',
     overview: { tokens: '0', images: 0, calls: 0, note: '', estimateHint: '' },
-    mainEntries: L.MAIN_ENTRIES,
+    mainEntries: L.mainEntries(),
     tools: L.toolEntries(),
     recent: [],
     prompts: []
+  },
+
+  onLangChange() {
+    this.refresh();
   },
 
   onShow() {
@@ -28,6 +34,8 @@ createPage({
       const info = L.greetingInfo(new Date());
       this.setData({
         state: 'ready',
+        mainEntries: L.mainEntries(),
+        tools: L.toolEntries(),
         greeting: info.greeting,
         dateText: info.dateText,
         overview: L.overviewFrom(usage.summary()),
@@ -35,7 +43,7 @@ createPage({
         prompts: L.promptRows(storage.listFavs())
       });
     } catch (e) {
-      this.setData({ state: 'error', errorInfo: { code: 'E_READ', message: '读取本地数据失败，请重试' } });
+      this.setData({ state: 'error', errorInfo: { code: 'E_READ', message: t('common.readLocalFailed') } });
     }
   },
 
@@ -60,11 +68,11 @@ createPage({
   // 最近使用长按：从列表移除
   async onRecentLong(e) {
     const key = e.currentTarget.dataset.key;
-    const pick = await this.$menu({ title: '最近使用', items: [{ key: 'delete', text: '从最近使用移除', icon: 'trash', danger: true }] });
+    const pick = await this.$menu({ title: t('home.recentTitle'), items: [{ key: 'delete', text: t('home.recentRemove'), icon: 'trash', danger: true }] });
     if (pick !== 'delete') return;
     await this.$lock('delete', async () => {
       const res = storage.removeRecent(key);
-      if (!res.ok) return this.$toast(res.message || '移除失败', 'error');
+      if (!res.ok) return this.$toast(res.message || t('home.removeFailed'), 'error');
       this.setData({ recent: this.data.recent.filter((x) => x.key !== key) });
     });
   },

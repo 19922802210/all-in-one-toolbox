@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "AI 对话",
+  "navigationBarTitleText": "AI Chat",
   "usingComponents": {
     "dl-icon": "/components/dl-icon/index",
     "dl-toast": "/components/dl-toast/index",

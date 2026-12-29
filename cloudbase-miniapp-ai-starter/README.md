@@ -13,7 +13,7 @@
 | AI 生图 | hy-image-v3.5-preview、8 种风格词、5 种尺寸、骨架屏、超时重试、画廊（最多 100 张）、预览、保存相册、复用提示词 |
 | 文案工坊 | 12 个模板（工作周报、通知公告、邮件草稿、活动策划、会议纪要、请假条、工作总结、朋友圈文案、商品标题、短视频脚本、中英翻译、文章润色），填空表单、流式生成、可编辑结果、复制、收藏、记住上次填写 |
 | 工具箱 | 11 个纯本地工具：时间戳、JSON、字数统计、文本去重/排序、大小写、URL 编解码、Base64、随机密码、日期间隔、单位换算、二维码 |
-| 我的 | 主题（浅色/深色/跟随系统）、默认模型/轮数/温度、清空历史（逐项二次确认）、用量统计、收藏、数据备份/恢复、关于 |
+| 我的 | 主题（浅色/深色/跟随系统）、界面语言（跟随系统/中文/English，切换立即生效）、默认模型/轮数/温度、清空历史（逐项二次确认）、用量统计、收藏、数据备份/恢复、关于 |
 
 模型：`hy4-flash`（默认，快）、`hy4`（强）、`deepseek-v4.1-flash`、`deepseek-v4.1-flash-1017`。生图：`hy-image-v3.5-preview`。
 
@@ -113,7 +113,7 @@
 ```bash
 cd cloudbase-miniapp-ai-starter
 node --test            # 单元与流程测试
-node scripts/check.js  # 静态自检（页面文件、事件绑定、密钥、环境 ID、模型名白名单等 10 条规则）
+node scripts/check.js  # 静态自检（页面文件、事件绑定、密钥、环境 ID、模型名白名单等 12 条规则）
 node scripts/pack.js   # 可选：在上一级目录生成 zip（不提交到仓库）
 ```
 
@@ -123,6 +123,6 @@ node scripts/pack.js   # 可选：在上一级目录生成 zip（不提交到仓
 
 | 类别 | 内容 |
 |---|---|
-| **已验证**（Node 里真实执行） | `node --test` 全部通过：Markdown 解析、存储上限与去重、备份导出/校验/导入/回滚往返、token 估算、Base64、主题解析、模型下线判断、AI 错误归一化、11 个工具与 12 个模板的纯函数、二维码库生成矩阵与中文 UTF-8；`node scripts/check.js` 10 条静态规则通过（对坏样例会报错并退出码 1）；全仓库只有 `app.js` 含环境 ID，无密钥字样，`wx.cloud.extend` 只在 `services/ai.js` |
+| **已验证**（Node 里真实执行） | `node --test` 全部通过：Markdown 解析、存储上限与去重、备份导出/校验/导入/回滚往返、token 估算、Base64、主题解析、模型下线判断、AI 错误归一化、11 个工具与 12 个模板的纯函数、二维码库生成矩阵与中文 UTF-8；`node scripts/check.js` 12 条静态规则通过（含中英文语言包 key 一致、WXML 无硬编码中文）（对坏样例会报错并退出码 1）；全仓库只有 `app.js` 含环境 ID，无密钥字样，`wx.cloud.extend` 只在 `services/ai.js` |
 | **模拟验证**（假 `wx`、注入假 AI、真实页面对象，不是真机） | 对话流式落块、停止、降级、错误重试、重新生成、多会话；生图成功/超时/保存/画廊；文案生成与收藏；首页、收藏、设置、用量、备份、关于、我的页的数据与点击逻辑；工具页的复制与最近使用；`$lock` 防重复点击；页面卸载与进后台时停止生成 |
-| **未验证** | 导入开发者工具；全部 WXML/WXSS 渲染与深浅主题外观；基础库 3.17.4 实机；`wx.cloud.extend.AI` 真实返回形状、真实流式与温度参数；真实生图与保存相册；剪贴板、`chooseMessageFile`、`shareFileMessage` 真机表现；canvas 2d 二维码绘制；长按手势、`textarea` 自适应高度、`showModal editable`；真实额度/审核错误对象；`darkmode` 无 `theme.json` 的实际表现；downloadFile 域名 |
+| **未验证** | 导入开发者工具；全部 WXML/WXSS 渲染与深浅主题外观；基础库 3.17.4 实机；`wx.cloud.extend.AI` 真实返回形状、真实流式与温度参数；真实生图与保存相册；剪贴板、`chooseMessageFile`、`shareFileMessage` 真机表现；canvas 2d 二维码绘制；英文界面下的 WXML 排版、导航栏标题与自定义 tabBar 随语言刷新；长按手势、`textarea` 自适应高度、`showModal editable`；真实额度/审核错误对象；`darkmode` 无 `theme.json` 的实际表现；downloadFile 域名 |

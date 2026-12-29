@@ -53,7 +53,7 @@ test('每个子页都有复制入口，且进入时写最近使用（onLoad 里 
   IDS.forEach((id) => {
     assert.match(read(dir(id) + '/index.js'), new RegExp(`pushRecent\\(tools\\.recentEntry\\('${id}'\\)\\)`), id);
     assert.match(read(dir(id) + '/index.js'), /\$copy\(/, id + ' 没有复制');
-    assert.match(read(dir(id) + '/index.wxml'), /复制/, id + ' 页面没有复制按钮');
+    assert.match(read(dir(id) + '/index.wxml'), /复制|\{\{t\.copy/, id + ' 页面没有复制按钮');
   });
 });
 

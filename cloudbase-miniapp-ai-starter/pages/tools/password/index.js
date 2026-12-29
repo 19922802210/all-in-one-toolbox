@@ -3,6 +3,7 @@ const { createPage } = require('../../../utils/page');
 const { storage } = require('../../../utils/storage');
 const tools = require('../logic');
 const L = require('./logic');
+const { t } = require('../../../utils/i18n');
 
 // 取 n 个随机字节：优先 wx.getRandomValues（系统安全随机数），不可用时降级 Math.random 并标注
 function getRandomBytes(n) {
@@ -21,16 +22,12 @@ function getRandomBytes(n) {
 }
 
 createPage({
+  i18n: ['tl', 'tool_password'],
+  navTitleKey: 'tools.password.name',
   data: {
     length: 16,
     opts: { lower: true, upper: true, digit: true, symbol: false, noAmbiguous: false },
-    switches: [
-      { key: 'lower', name: '小写字母' },
-      { key: 'upper', name: '大写字母' },
-      { key: 'digit', name: '数字' },
-      { key: 'symbol', name: '符号' },
-      { key: 'noAmbiguous', name: '排除易混淆字符' }
-    ],
+    switches: [],
     password: '',
     strength: '',
     sourceNote: '',
@@ -39,6 +36,19 @@ createPage({
 
   onLoad() {
     storage.pushRecent(tools.recentEntry('password'));
+  },
+
+  // 选项名称随语言变化（onLoad 时 createPage 也会调用一次）
+  onLangChange() {
+    this.setData({
+      switches: [
+        { key: 'lower', name: t('tool_password.optLower') },
+        { key: 'upper', name: t('tool_password.optUpper') },
+        { key: 'digit', name: t('tool_password.optDigit') },
+        { key: 'symbol', name: t('tool_password.optSymbol') },
+        { key: 'noAmbiguous', name: t('tool_password.optNoAmbiguous') }
+      ]
+    });
   },
 
   // 拖动滑块时只更新显示，松手后记录
@@ -73,17 +83,17 @@ createPage({
       this.setData({
         error: '',
         password: r.text,
-        strength: `${L.strengthLabel(r.bits)}（约 ${r.bits} 位）`,
-        sourceNote: secure ? '' : '当前环境无法使用系统随机数，已降级为 Math.random 生成，不建议用于重要账号'
+        strength: t('tool_password.strengthText', { label: L.strengthLabel(r.bits), bits: r.bits }),
+        sourceNote: secure ? '' : t('tool_password.fallbackNote')
       });
     });
   },
 
   onCopy() {
     if (!this.data.password) {
-      this.$toast('请先点「生成密码」', 'warn');
+      this.$toast(t('tool_password.copyFirst'), 'warn');
       return undefined;
     }
-    return this.$lock('copy', () => this.$copy(this.data.password, '已复制'));
+    return this.$lock('copy', () => this.$copy(this.data.password, t('common.copied')));
   }
 });
