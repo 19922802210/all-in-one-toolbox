@@ -123,11 +123,11 @@
 
 ## C2 生图 + 文案工坊（独占 `pages/image/**`、`pages/copy/**`、`config/copy-templates.js`）
 
-- [ ] **C2-1 生图页逻辑**（R4.2/4.3）：`pages/image/logic.js`（风格词拼接/取消、500 字限制、尺寸预设→size 字符串、画廊项构造）+ 测试。验证：`test/c2-image-logic.test.js`。
-- [ ] **C2-2 生图页**（R4.4–4.8, R9）：输入区、风格 chips、尺寸选择、生成（`ai.image`+`onSlow`）、骨架屏、`ai.saveImage` 入库、画廊网格、预览、保存相册（拒绝授权引导 `openSetting`）、复用提示词、删除、长按菜单（含收藏提示词为 `image-prompt`）、`missingFile`/过期项只留复用和删除、远程图先下载再存相册并提示域名、三态、基础库不足的错误状态。验证：mock 下 logic 流程测试；超时与失败可重试。
-- [ ] **C2-3 文案模板与表单逻辑**（R5.1–5.3, R1.8）：`config/copy-templates.js`（12 个指定模板，字段含 label/key/type/required/placeholder 假数据示例、`buildPrompt(values)`）；`pages/copy/logic.js`（必填校验、拼提示词）。验证：`test/c2-copy.test.js`：恰含指定 12 个名称；每模板必填校验；示例无真实个人信息。
-- [ ] **C2-4 文案页面**（R5.4–5.6, R9）：列表页（分类/搜索）、`editor` 页（表单、生成流式、可编辑结果、复制、收藏、重新生成、草稿记忆、`pushRecent`）。验证：绑定自检；mock 生成走通。
-- [ ] **C2-5 C2 收尾**：`dinglaoban-toolbox-work/c2-selftest.md`。
+- [x] **C2-1 生图页逻辑**（R4.2/4.3）：`pages/image/logic.js`（风格词拼接/取消、500 字限制、尺寸预设→size 字符串、画廊项构造）+ 测试。验证：`test/c2-image-logic.test.js`。
+- [x] **C2-2 生图页**（R4.4–4.8, R9）：输入区、风格 chips、尺寸选择、生成（`ai.image`+`onSlow`）、骨架屏、`ai.saveImage` 入库、画廊网格、预览、保存相册（拒绝授权引导 `openSetting`）、复用提示词、删除、长按菜单（含收藏提示词为 `image-prompt`）、`missingFile`/过期项只留复用和删除、远程图先下载再存相册并提示域名、三态、基础库不足的错误状态。验证：mock 下 logic 流程测试；超时与失败可重试。
+- [x] **C2-3 文案模板与表单逻辑**（R5.1–5.3, R1.8）：`config/copy-templates.js`（12 个指定模板，字段含 label/key/type/required/placeholder 假数据示例、`buildPrompt(values)`）；`pages/copy/logic.js`（必填校验、拼提示词）。验证：`test/c2-copy.test.js`：恰含指定 12 个名称；每模板必填校验；示例无真实个人信息。
+- [x] **C2-4 文案页面**（R5.4–5.6, R9）：列表页（分类/搜索）、`editor` 页（表单、生成流式、可编辑结果、复制、收藏、重新生成、草稿记忆、`pushRecent`）。验证：绑定自检；mock 生成走通。
+- [x] **C2-5 C2 收尾**：`dinglaoban-toolbox-work/c2-selftest.md`。
 
 ## C3 首页 + 我的 + 关于（独占 home/mine/favorites/usage/about/settings/backup）
 
