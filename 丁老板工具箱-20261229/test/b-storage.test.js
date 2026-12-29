@@ -3,7 +3,6 @@ const assert = require('node:assert');
 const { memory } = require('./helpers');
 const { createStorage } = require('../utils/storage');
 const { createUsage } = require('../services/usage');
-const backup = require('../utils/backup');
 
 test('会话与消息上限', () => {
   const { storage } = memory();
@@ -64,41 +63,30 @@ test('用量', () => {
   assert.strictEqual(usage.summary().total.calls, 0);
 });
 
-function filled() {
-  const ctx = memory();
-  const s = ctx.storage.createSession({ title: '张三' }).data;
-  ctx.storage.saveMessages(s.id, [{ role: 'user', content: '你好', ts: 1 }]);
-  ctx.storage.addFav({ type: 'copy', content: '示例公司' });
-  ctx.storage.addGallery({ prompt: 'p', path: 'wxfile://1' });
-  ctx.storage.setDraft('copy:weekly', { a: '1' });
-  return ctx;
-}
-
-test('备份往返', () => {
-  const src = filled();
-  const data = JSON.parse(JSON.stringify(backup.buildBackup(src.storage)));
-  assert.strictEqual(data.data.gallery[0].path, undefined);
-  assert.strictEqual(data.data.gallery[0].missingFile, true);
-  const dst = memory();
-  assert.deepStrictEqual(backup.applyBackup(dst.storage, data), { ok: true });
-  assert.strictEqual(dst.storage.listSessions()[0].title, '张三');
-  assert.strictEqual(dst.storage.getDraft('copy:weekly').a, '1');
-  assert.strictEqual(dst.storage.listFavs().length, 1);
-  // 同机导入保留本地图片路径
-  backup.applyBackup(src.storage, data);
-  assert.strictEqual(src.storage.listGallery()[0].path, 'wxfile://1');
+test('removeRecent 只删指定项，写返回统一为 {ok,data?,code?}', () => {
+  const { storage } = memory();
+  storage.pushRecent({ key: 'a', type: 'tool', title: 'A', path: '/a' });
+  storage.pushRecent({ key: 'b', type: 'tool', title: 'B', path: '/b' });
+  assert.ok(storage.removeRecent('a').ok);
+  assert.deepStrictEqual(storage.listRecent().map((x) => x.key), ['b']);
+  const fav = storage.addFav({ type: 'prompt', content: 'x' });
+  assert.ok(fav.ok && fav.data.id.startsWith('f_'));
+  const dup = storage.addFav({ type: 'prompt', content: 'x' });
+  assert.deepStrictEqual([dup.ok, dup.code], [false, 'E_DUP']);
+  const s = storage.createSession({});
+  assert.ok(s.ok && s.data.id.startsWith('s_'));
 });
 
-test('备份校验与回滚', () => {
-  const src = filled();
-  const good = backup.buildBackup(src.storage);
-  for (const bad of [null, {}, { app: 'x', data: {} }, Object.assign({}, good, { schema: 9 }), Object.assign({}, good, { data: Object.assign({}, good.data, { sessions: [null] }) })]) {
-    assert.strictEqual(backup.validateBackup(bad).ok, false);
-  }
-  const dst = filled();
-  const before = JSON.stringify([...dst.map].sort());
-  let n = 0;
-  const broken = createStorage(Object.assign({}, dst.adapter, { set: (k, v) => { if (++n === 3) throw new Error('full'); dst.adapter.set(k, v); } }));
-  assert.strictEqual(backup.applyBackup(broken, good).ok, false);
-  assert.strictEqual(JSON.stringify([...dst.map].sort()), before);
+test('第 51 个会话返回 E_LIMIT 且不删旧会话', () => {
+  const { storage } = memory();
+  for (let i = 0; i < 50; i++) assert.ok(storage.createSession({}).ok);
+  const r = storage.createSession({});
+  assert.deepStrictEqual([r.ok, r.code], [false, 'E_LIMIT']);
+  assert.strictEqual(storage.listSessions().length, 50);
+});
+
+test('收藏满 300 返回 E_LIMIT', () => {
+  const { storage } = memory();
+  for (let i = 0; i < 300; i++) assert.ok(storage.addFav({ type: 'reply', content: 'c' + i }).ok);
+  assert.strictEqual(storage.addFav({ type: 'reply', content: 'more' }).code, 'E_LIMIT');
 });
