@@ -538,7 +538,7 @@ test('英文界面下的页面逻辑文案：对话、生图、设置、收藏�
   const about = require('../pages/about/logic');
   assert.match(about.quotaParagraphs()[0], /Hunyuan 4 Flash, Hunyuan 4, DeepSeek V4\.1 Flash/);
   assert.match(about.quotaParagraphs()[3], /"Hunyuan 4 Flash"/);
-  assert.strictEqual(about.infoRows({ envId: '', version: '1.0.0', sdkVersion: '3.17.4' })[0].value, 'Not configured');
+  assert.strictEqual(about.infoRows({ envId: '', version: '0.1.0', sdkVersion: '3.17.4' })[0].value, 'Not configured');
 
   const home = require('../pages/home/logic');
   assert.strictEqual(home.mainEntries()[2].name, 'Copy Studio');

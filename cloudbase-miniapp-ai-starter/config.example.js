@@ -3,6 +3,7 @@
 // 用法 / Usage:  cp config.example.js config.js ，然后把下面的占位符改成你自己的值。
 //   Copy this file to config.js and replace the placeholders with your own values.
 //   config.js 已被 .gitignore 忽略，不会提交到仓库。 / config.js is git-ignored.
+//   警告：不要直接在本文件里填真实 envId，本文件会被提交。 / WARNING: do not put a real envId in THIS file, it is committed.
 //
 // 不创建 config.js 时，项目自动进入「演示模式」（不调用云端，使用预置演示数据）。
 //   Without config.js the app runs in demo mode (no cloud calls, built-in sample data).

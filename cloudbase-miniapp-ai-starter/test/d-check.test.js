@@ -30,7 +30,8 @@ function makeGood() {
   }));
   write(root, 'app.js', "App({ globalData: { envId: '' } });\n");
   write(root, 'config.example.js', "module.exports = { appid: 'your-appid-here', envId: 'your-env-id-here' };\n");
-  write(root, '.gitignore', 'config.js\nnode_modules/\n');
+  write(root, '.gitignore', '/config.js\nnode_modules/\n');
+  write(root, 'utils/config.js', "module.exports = {};\n");
   write(root, 'pages/home/index.js', "Page({ tabIndex: 0, onTap() {}, onAction: function () {} });\n");
   write(root, 'pages/home/index.json', '{}');
   write(root, 'pages/home/index.wxml', '<view class="{{themeClass}}"><view bindtap="onTap">Tap</view><dl-empty bind:action="onAction" /></view>\n');
@@ -68,6 +69,8 @@ const BAD = [
   ['真实环境 ID 写进源码（规则6）', 6, (root) => write(root, 'utils/e.js', "const envId = 'env-test-123';\n")],
   ['示例配置被改成真实值（规则6）', 6, (root) => write(root, 'config.example.js', "module.exports = { appid: 'your-appid-here', envId: 'env-test-123' };\n")],
   ['config.js 未被忽略（规则6）', 6, (root) => write(root, '.gitignore', 'node_modules/\n')],
+  ['.gitignore 的 config.js 误伤 utils/config.js（规则6）', 6, (root) => write(root, '.gitignore', 'config.js\nnode_modules/\n')],
+  ['缺少 utils/config.js（规则6）', 6, (root) => fs.unlinkSync(path.join(root, 'utils/config.js'))],
   ['下线模型名（规则7）', 7, (root) => write(root, 'utils/m.js', "module.exports = 'hy3-preview';\n")],
   ['未知 deepseek 模型（规则7）', 7, (root) => write(root, 'utils/m.js', "module.exports = 'deepseek-v4.1-flash-1214';\n")],
   ['缺 themeClass（规则8）', 8, (root) => write(root, 'pages/home/index.wxml', '<view bindtap="onTap">x</view>')],
@@ -92,6 +95,23 @@ for (const [name, id, mutate] of BAD) {
     assert.match(r.stdout, /失败/);
   });
 }
+
+test('规则 6：在真实 git 仓库里用 git check-ignore 校验 utils/config.js 未被忽略', () => {
+  const git = (root, ...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  const root = makeGood();
+  if (git(root, 'init', '-q').status !== 0) return; // 没有 git 时跳过
+  assert.deepStrictEqual(failedIds(root), []);
+  assert.strictEqual(git(root, 'check-ignore', '-q', 'utils/config.js').status, 1);
+  assert.strictEqual(git(root, 'check-ignore', '-q', 'config.js').status, 0);
+  write(root, '.gitignore', 'config.js\nnode_modules/\n');
+  assert.strictEqual(git(root, 'check-ignore', '-q', 'utils/config.js').status, 0);
+  assert.ok(failedIds(root).includes(6));
+  // 不依赖 .gitignore 文本写法：通配规则同样会被识别
+  write(root, '.gitignore', '/config.js\n**/config.js\n');
+  assert.ok(failedIds(root).includes(6));
+  write(root, '.gitignore', '/config.js\n');
+  assert.deepStrictEqual(failedIds(root), []);
+});
 
 test('排除范围：README、test、.kiro、utils/qrcode.js 里的敏感字样不报错', () => {
   const root = makeGood();

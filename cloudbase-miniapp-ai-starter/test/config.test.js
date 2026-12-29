@@ -49,5 +49,6 @@ test('config.example.js 全为占位符，config.js 被 .gitignore 忽略', () =
   assert.ok(isPlaceholder(ex.appid));
   assert.ok(isPlaceholder(ex.envId));
   const lines = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8').split(/\r?\n/).map((l) => l.trim());
-  ['config.js', 'node_modules/', '.DS_Store', 'project.private.config.json'].forEach((n) => assert.ok(lines.includes(n), n));
+  ['/config.js', 'node_modules/', '.DS_Store', 'project.private.config.json'].forEach((n) => assert.ok(lines.includes(n), n));
+  assert.ok(!lines.includes('config.js'), '不带斜杠的 config.js 会连带忽略 utils/config.js');
 });

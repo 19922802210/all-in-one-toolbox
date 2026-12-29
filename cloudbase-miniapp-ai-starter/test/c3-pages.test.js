@@ -54,7 +54,7 @@ test('关于页：不硬编码环境 ID，额度说明含四模型、下线日�
   const text = A.quotaParagraphs().join('\n') + A.LIMIT_NOTE;
   ['混元 4 Flash', '混元 4', 'DeepSeek V4.1 Flash', 'DeepSeek V4.1 Flash 1017', '2027-01-22', '1214', '自动转', '计费', '个人主体', '2026-12-24'].forEach((s) => assert.ok(text.includes(s), '缺少：' + s));
   assert.ok(!/deepseek-[a-z0-9.-]*1214/i.test(text), '不能出现带模型 id 形式的 1214');
-  assert.deepStrictEqual(A.infoRows({ envId: 'env-x', version: '1.0.0', sdkVersion: '3.17.4' }).map((r) => r.value), ['env-x', '1.0.0', '3.17.4']);
+  assert.deepStrictEqual(A.infoRows({ envId: 'env-x', version: '0.1.0', sdkVersion: '3.17.4' }).map((r) => r.value), ['env-x', '0.1.0', '3.17.4']);
   assert.ok(A.LIBS.every((l) => l.name && l.use && l.license));
   assert.ok(A.PRIVACY.length >= 3);
 });
@@ -65,7 +65,7 @@ function setup(file) {
   const store = new Map();
   const log = { toasts: [], confirm: true, clip: null, nav: [], tab: [], menu: null, menuPick: null, theme: '' };
   const app = {
-    globalData: { theme: 'light', envId: 'env-test', version: '1.0.0', pendingPrompt: null },
+    globalData: { theme: 'light', envId: 'env-test', version: '0.1.0', pendingPrompt: null },
     themeListeners: [],
     refreshTheme() { return 'light'; },
     refreshLang() { return 'zh'; },
@@ -214,7 +214,7 @@ test('关于页与我的页：环境 ID 来自 globalData；入口跳转；主�
     assert.deepStrictEqual(env.log.nav, ['/pages/backup/index']);
     env.inst.onPickTheme(ev({ key: 'light' }));
     assert.strictEqual(env.log.theme, 'light');
-    assert.strictEqual(env.inst.data.version, '1.0.0');
+    assert.strictEqual(env.inst.data.version, '0.1.0');
   } finally { cleanup(); }
 });
 

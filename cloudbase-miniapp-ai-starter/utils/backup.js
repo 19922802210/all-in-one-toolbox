@@ -6,7 +6,7 @@ const APP = 'cloudbase-miniapp-ai-starter';
 const SCHEMA = 1;
 const MAX_BYTES = 5 * 1024 * 1024;
 
-function buildBackup(storage, { appVersion = '1.0.0', now = Date.now() } = {}) {
+function buildBackup(storage, { appVersion = '0.1.0', now = Date.now() } = {}) {
   const sessions = storage.listSessions();
   const messages = {};
   sessions.forEach((s) => { messages[s.id] = storage.getMessages(s.id); });

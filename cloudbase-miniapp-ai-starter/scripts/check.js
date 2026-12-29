@@ -2,6 +2,7 @@
 // 不依赖任何第三方包；任一规则失败退出码为 1。
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 const SKIP_DIRS = new Set(['node_modules', '.git', '.kiro', 'test', 'scripts']);
 // 规则 5/6/7/10 只扫源码：排除 README、.kiro、test、第三方库 utils/qrcode.js
@@ -117,6 +118,20 @@ function isSourceFile(root, file) {
 
 function sourceFiles(root) {
   return walk(root).filter((f) => isSourceFile(root, f));
+}
+
+// 路径是否被 git 忽略：优先用 git check-ignore；不在 git 仓库里（如解压的 zip）时退回解析 .gitignore。
+function isGitIgnored(root, file) {
+  const r = spawnSync('git', ['check-ignore', '-q', '--no-index', '--', file], { cwd: root });
+  if (!r.error && (r.status === 0 || r.status === 1)) return r.status === 0;
+  const ignore = path.join(root, '.gitignore');
+  const lines = exists(ignore) ? read(ignore).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')) : [];
+  const base = path.posix.basename(file);
+  return lines.some((l) => {
+    const t = l.replace(/^\//, '');
+    if (l.startsWith('/') || t.includes('/')) return t === file;
+    return t === base || t === '*.js' || t === '**/' + base;
+  });
 }
 
 // 每条规则返回 {id, name, errors: string[], count}
@@ -255,16 +270,16 @@ function runChecks(root) {
     add(5, '源码无密钥字样', sources.length, errors);
   }
 
-  // 规则 6：环境 ID 不得写进源码；config.example.js 全是占位符；config.js 被 .gitignore 忽略
+  // 规则 6：环境 ID 不得写进源码；config.example.js 全是占位符；根 config.js 被忽略，utils/config.js 不被忽略
   {
     const errors = [];
     const { isPlaceholder } = require('../utils/config');
     const KEY_RE = /\b(envId|appid)\s*[:=]\s*['"]([^'"]*)['"]/g;
     const example = path.join(root, 'config.example.js');
     if (!exists(example)) errors.push('缺少 config.example.js');
-    const ignore = path.join(root, '.gitignore');
-    const ignoreLines = exists(ignore) ? read(ignore).split(/\r?\n/).map((l) => l.trim()) : [];
-    if (!ignoreLines.includes('config.js')) errors.push('.gitignore 没有忽略 config.js');
+    if (!exists(path.join(root, 'utils/config.js'))) errors.push('缺少 utils/config.js');
+    if (!isGitIgnored(root, 'config.js')) errors.push('.gitignore 没有忽略根目录 config.js');
+    if (isGitIgnored(root, 'utils/config.js')) errors.push('utils/config.js 被 .gitignore 忽略（会导致 clone 后缺文件）；请把规则写成 /config.js');
     let count = 0;
     for (const f of sources) {
       const name = rel(root, f);
@@ -277,7 +292,7 @@ function runChecks(root) {
         if (!isPlaceholder(m[2])) errors.push(`${name} 含非占位符的 ${m[1]}`);
       }
     }
-    add(6, '配置全为占位符，config.js 被忽略', count, errors);
+    add(6, '配置全为占位符，根 config.js 被忽略且 utils/config.js 未被忽略', count, errors);
   }
 
   // 规则 7：模型名白名单

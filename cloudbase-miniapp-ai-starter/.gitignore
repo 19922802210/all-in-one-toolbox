@@ -1,5 +1,5 @@
 project.private.config.json
-config.js
+/config.js
 node_modules/
 *.zip
 *.log

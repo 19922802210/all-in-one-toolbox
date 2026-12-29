@@ -19,7 +19,7 @@ function seed(storage) {
 test('备份往返：导出 → 清空 → 导入，数据一致，图片路径不进备份', () => {
   const a = memory();
   seed(a.storage);
-  const out = B.buildExport(a.storage, { appVersion: '1.0.0', now: 1700000000000 });
+  const out = B.buildExport(a.storage, { appVersion: '0.1.0', now: 1700000000000 });
   assert.ok(!out.text.includes('/tmp/a.png'), '备份不含图片文件路径');
   assert.match(out.sizeText, /B$/);
 
@@ -37,7 +37,7 @@ test('备份往返：导出 → 清空 → 导入，数据一致，图片路径�
   assert.strictEqual(b.storage.getDraft('chat'), '没发出去的话');
   assert.strictEqual(b.storage.get('usage', null).total.calls, 1);
   // 再导出一次，内容与第一次一致（除导出时间）
-  const again = JSON.parse(B.buildExport(b.storage, { appVersion: '1.0.0', now: 1700000000000 }).text);
+  const again = JSON.parse(B.buildExport(b.storage, { appVersion: '0.1.0', now: 1700000000000 }).text);
   const first = JSON.parse(out.text);
   assert.deepStrictEqual(again.data.sessions, first.data.sessions);
   assert.deepStrictEqual(again.data.favs, first.data.favs);

@@ -13,7 +13,7 @@
 - 文案工坊：12 个模板，填空表单与流式生成。
 - 工具箱：11 个纯本地工具。
 - 演示模式：没有配置环境 ID 时使用预置回复、占位图与示例数据，不调用云端。
-- 配置：`config.example.js` 与 `utils/config.js` 统一读取，`config.js` 被 git 忽略。
+- 配置：`config.example.js` 与 `utils/config.js` 统一读取，根目录 `config.js` 被 git 忽略（`.gitignore` 写作 `/config.js`），`utils/config.js` 入库。
 - 中英双语界面，设置页可切换并立即生效，英文界面下发给模型的提示词也是英文。
 - 浅色、深色、跟随系统主题；自定义 tabBar；数据备份与恢复。
 - 开源标配：MIT 许可证、中英文 README、CONTRIBUTING、Issue/PR 模板、GitHub Actions CI、ESLint。
