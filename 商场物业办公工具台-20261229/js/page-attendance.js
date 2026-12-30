@@ -51,15 +51,21 @@
           PMUI.downloadXlsx([PMExport.attendanceSheet(PMApp.store.get(), ym)], '考勤统计-' + ym + '.xlsx'); PMUI.toast('已导出考勤统计', 'success');
         }),
         PMUI.button('打印', {}, function () { window.print(); })));
-      if (!d.staff.length) { view.appendChild(PMUI.emptyBlock('还没有人员,请先到排班表添加', h('a', { href: '#/schedule', class: 'btn btn-primary' }, '去添加'))); return; }
+      if (!d.staff.length) { view.appendChild(PMUI.emptyOrProblem('还没有人员,请先到排班表添加', h('a', { href: '#/schedule', class: 'btn btn-primary' }, '去添加'))); return; }
       if (!Core.monthHasData(d.schedule[ym], d.shiftTypes)) view.appendChild(h('p', { class: 'muted' }, ym + ' 还没有排班,下表自动值全为 0;可先去排班表填写。'));
 
+      view.appendChild(PMUI.section(function () { return buildTable(d); }));
+      view.appendChild(h('p', { class: 'muted' }, '出勤 = 白班类 + 夜班类;夜班次数 = 夜班类天数。底色标出的行含手动微调,括号内为排班自动值。'));
+    }
+  };
+
+  function buildTable(d) {
       var rows = Core.attendance(d, ym);
       var tbody = h('tbody');
       rows.forEach(function (r) {
         var cell = function (key, bold) {
           var a = r.auto[key], f = r.final[key], diff = f !== a;
-          return h('td', { title: '自动 ' + a + (diff ? ',最终 ' + f : '') }, bold ? h('b', null, String(f)) : String(f), diff ? h('span', { class: 'muted' }, ' (自动' + a + ')') : null);
+          return h('td', { class: 'num', title: '自动 ' + a + (diff ? ',最终 ' + f : '') }, bold ? h('b', null, String(f)) : String(f), diff ? h('span', { class: 'muted' }, ' (自动' + a + ')') : null);
         };
         tbody.appendChild(h('tr', { class: r.adjusted ? 'adjusted' : '' },
           h('td', { class: 'left' }, r.name), cell('attend', true), cell('night'), cell('rest'), cell('leave'),
@@ -73,10 +79,8 @@
               });
             }) : null)));
       });
-      view.appendChild(h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' },
+      return h('div', { class: 'table-wrap' }, h('table', { class: 'tbl' },
         h('thead', null, h('tr', null, h('th', { class: 'left' }, '姓名'), h('th', null, '出勤天数'), h('th', null, '夜班次数'), h('th', null, '休息天数'), h('th', null, '请假天数'), h('th', { class: 'left' }, '微调标注与提示'), h('th', { class: 'print-hide' }, '操作'))),
-        tbody)));
-      view.appendChild(h('p', { class: 'muted' }, '出勤 = 白班类 + 夜班类;夜班次数 = 夜班类天数。底色标出的行含手动微调,括号内为排班自动值。'));
-    }
-  };
+        tbody));
+  }
 })(window);

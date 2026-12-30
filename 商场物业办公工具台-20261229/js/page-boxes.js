@@ -20,6 +20,7 @@
     f.remark.value = b.remark;
     Core.BOX_STATUS.forEach(function (s) { f.status.appendChild(h('option', { value: s, selected: s === b.status }, s)); });
     var borrowHint = h('p', { class: 'muted' });
+    var formErr = h('p', { class: 'form-error', role: 'alert' });
     // 借出人/日期只在"借出"状态下有意义:其他状态禁用并提示保存时会清空,避免"在库但有借出人"
     var syncBorrow = function () {
       var lend = f.status.value === '借出';
@@ -29,7 +30,7 @@
     };
     f.status.addEventListener('change', syncBorrow);
     var body = h('div', null, PMUI.field('编号 *', f.code), PMUI.field('名称 *', f.name), PMUI.field('存放位置', f.location), PMUI.field('状态', f.status),
-      PMUI.field('借出人(借出时必填)', f.borrower), PMUI.field('借出日期(借出时必填)', f.borrowDate), borrowHint, PMUI.field('备注', f.remark));
+      PMUI.field('借出人(借出时必填)', f.borrower), PMUI.field('借出日期(借出时必填)', f.borrowDate), borrowHint, PMUI.field('备注', f.remark), formErr);
     syncBorrow();
     PMUI.modal({
       title: isNew ? '新增档案盒' : '编辑档案盒', body: body,
@@ -40,6 +41,11 @@
         var boxes = PMApp.store.get().boxes;
         if (boxes.some(function (x) { return x.code === nb.code && (isNew || x.id !== box.id); })) errs.push('编号「' + nb.code + '」已存在');
         if (!isNew && !boxes.some(function (x) { return x.id === box.id; })) errs.push('这条记录已不存在(可能已被删除或数据已重新导入),请关闭后刷新');
+        // 出错的输入框标红,错误文字显示在表单里(同时保留 toast)
+        var bad = { code: !nb.code || errs.some(function (e) { return /编号/.test(e); }), name: !nb.name,
+          borrower: nb.status === '借出' && !nb.borrower, borrowDate: nb.status === '借出' && errs.some(function (e) { return /日期/.test(e); }) };
+        Object.keys(bad).forEach(function (k) { if (bad[k]) f[k].setAttribute('aria-invalid', 'true'); else f[k].removeAttribute('aria-invalid'); });
+        formErr.textContent = errs.join(';');
         if (errs.length) { PMUI.toast(errs.join(';'), 'error'); return false; }
         PMApp.store.update(function (d) {
           if (isNew) d.boxes.push(Object.assign({ id: Core.genId('b') }, nb));
@@ -119,8 +125,12 @@
       var listHost = h('div');
       var drawList = function () {
         PMUI.clear(listHost);
+        listHost.appendChild(PMUI.section(function () { var box = h('div'); drawInto(box); return box; }));
+      };
+      var drawInto = function (listHost) {
         var all = PMApp.store.get().boxes, list = Core.filterBoxes(all, keyword, status);
-        if (!all.length) { listHost.appendChild(PMUI.emptyBlock('还没有档案盒,点击"新增"或"批量导入"。')); return; }
+        if (!all.length) { listHost.appendChild(PMUI.emptyOrProblem('还没有档案盒。可以逐个新增,也可以从 Excel 批量导入。',
+          [PMUI.button('新增第一个档案盒', { cls: 'btn-primary' }, function () { openEdit(null); }), PMUI.button('批量导入', {}, openImport)])); return; }
         if (!list.length) { listHost.appendChild(PMUI.emptyBlock('没有符合条件的档案盒', PMUI.button('清除搜索条件', {}, function () { keyword = ''; status = ''; PMApp.refresh(); }))); return; }
         var tb = h('tbody');
         list.forEach(function (b) {

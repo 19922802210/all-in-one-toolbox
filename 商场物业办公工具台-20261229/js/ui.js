@@ -31,7 +31,7 @@
     var box = document.getElementById('toast-root');
     var t = h('div', { class: 'toast toast-' + (type || 'info'), role: type === 'error' ? 'alert' : 'status' }, msg);
     box.appendChild(t);
-    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, type === 'error' ? 6000 : 2800);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, type === 'error' ? 6000 : 3000); // 规范 3 秒;错误信息通常较长,保留 6 秒
   }
 
   /* ---------- 防重复点击的按钮 ---------- */
@@ -60,24 +60,77 @@
   }
 
   /* ---------- 状态块 ---------- */
-  function loadingBlock(text) { return h('div', { class: 'state state-loading', role: 'status' }, h('span', { class: 'spinner' }), text || '加载中…'); }
-  function emptyBlock(text, action) { return h('div', { class: 'state state-empty' }, h('div', { class: 'state-icon', 'aria-hidden': 'true' }, '∅'), h('div', null, text), action || null); }
-  function errorBlock(text, retry) {
-    return h('div', { class: 'state state-error', role: 'alert' }, h('div', null, '出错了:' + text), retry ? button('重试', { cls: 'btn-primary' }, retry) : null);
+  function loadingBlock(text) { return h('div', { class: 'state state-loading', role: 'status', 'aria-busy': 'true' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), text || '加载中…'); }
+  function actionsOf(action) {
+    var list = (Array.isArray(action) ? action : [action]).filter(Boolean);
+    return list.length ? h('div', { class: 'state-actions' }, list) : null;
   }
+  // action 可以是一个元素或元素数组(按钮或 a.btn 链接),必须是真实可用的操作
+  function emptyBlock(text, action) { return h('div', { class: 'state state-empty' }, h('div', { class: 'state-icon', 'aria-hidden': 'true' }, '∅'), h('div', null, text), actionsOf(action)); }
+  function errorBlock(text, retry, extra) {
+    return h('div', { class: 'state state-error', role: 'alert' }, h('div', { class: 'state-icon', 'aria-hidden': 'true' }, '⚠'), h('div', null, '出错了:' + text),
+      actionsOf([retry ? button('重试', { cls: 'btn-primary' }, retry) : null].concat(extra || [])));
+  }
+  // 存储损坏或不可用时,列表"空"其实是"读不到",不能显示"还没有…"误导用户
+  function storageProblem() {
+    var st = root.PMApp && root.PMApp.store ? root.PMApp.store.state() : null;
+    return st && st.mode !== 'local' ? st : null;
+  }
+  // 空状态,存储有问题时改为错误状态 + 去导入备份(仍保留原操作,内存模式下也能继续用)
+  function emptyOrProblem(text, action) {
+    var st = storageProblem();
+    if (!st) return emptyBlock(text, action);
+    return h('div', { class: 'state state-error', role: 'alert' }, h('div', { class: 'state-icon', 'aria-hidden': 'true' }, '⚠'),
+      h('div', null, /无法识别|无法读取/.test(st.error) ? '本地数据读取失败,这里暂时没有内容。可导入备份恢复。' : '本地存储不可用,这里新增的内容刷新后会丢失。'),
+      actionsOf([h('a', { href: '#/data', class: 'btn btn-primary' }, '去导入备份')].concat(action || [])));
+  }
+  // 区域渲染:单个列表/统计区域出错时只在该区域显示错误和重试,不拖垮整页
+  function section(fn) {
+    try { return fn(); }
+    catch (err) {
+      if (root.console) console.error(err);
+      return errorBlock(err && err.message || String(err), function () { root.PMApp.refresh(); });
+    }
+  }
+
+  /* ---------- 班次颜色上的文字 ---------- */
+  // 用户自定义的底色保持不变,文字按底色亮度在深/浅两色里选对比度更高的一个
+  var DARK_TEXT = '#1A1410', LIGHT_TEXT = '#FFFFFF';
+  function luminance(hex) {
+    var m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return null;
+    var x = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1];
+    var c = [0, 2, 4].map(function (i) { var v = parseInt(x.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function readableText(bg) {
+    var L = luminance(bg); if (L === null) return DARK_TEXT;
+    var onDark = (L + 0.05) / (luminance(DARK_TEXT) + 0.05), onLight = (luminance(LIGHT_TEXT) + 0.05) / (L + 0.05);
+    return onDark >= onLight ? DARK_TEXT : LIGHT_TEXT;
+  }
+  function colorStyle(bg) { return 'background:' + bg + ';color:' + readableText(bg); }
 
   /* ---------- 弹窗 ---------- */
   // actions: [{text, cls, onClick}] onClick 返回 false 表示不关闭
+  // 遮罩点击和 Esc 都会关闭;弹窗里有输入过、还没保存的内容时先确认(确认框本身 opts.noDirtyCheck 不再追问)
   function modal(opts) {
     var rootEl = document.getElementById('modal-root');
     var mask = h('div', { class: 'modal-mask no-print' });
+    var dirty = false, asking = false;
     var close = function () {
       document.removeEventListener('keydown', onKey, true);
       if (mask.parentNode) mask.parentNode.removeChild(mask);
       if (opts.onClose) opts.onClose();
     };
-    var onKey = function (e) { if (e.key === 'Escape' && rootEl.lastChild === mask) { e.stopPropagation(); close(); } };
+    var tryClose = function () {
+      if (!dirty || opts.noDirtyCheck) { close(); return; }
+      if (asking) return; asking = true;
+      confirmBox({ title: '放弃未保存的内容?', message: '弹窗里有还没保存的输入,关闭后会丢失。', okText: '放弃并关闭', danger: true })
+        .then(function (ok) { asking = false; if (ok) close(); });
+    };
+    var onKey = function (e) { if (e.key === 'Escape' && rootEl.lastChild === mask) { e.stopPropagation(); tryClose(); } };
     var body = h('div', { class: 'modal-body' }, opts.body);
+    body.addEventListener('input', function () { dirty = true; });
     var foot = h('div', { class: 'modal-foot' });
     (opts.actions || []).forEach(function (a) {
       foot.appendChild(button(a.text, { cls: a.cls }, function () {
@@ -88,12 +141,16 @@
     });
     if (!(opts.actions || []).length) foot.appendChild(button('关闭', { cls: '' }, close));
     var box = h('div', { class: 'modal ' + (opts.wide ? 'modal-wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title },
-      h('div', { class: 'modal-head' }, h('div', { class: 'modal-title' }, opts.title), h('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': '关闭', onclick: close }, '×')),
+      h('div', { class: 'modal-head' }, h('div', { class: 'modal-title' }, opts.title), h('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': '关闭', onclick: tryClose }, '×')),
       body, foot);
+    // 只在按下和抬起都落在遮罩上时关闭,避免在输入框里拖选文字到遮罩上松手误关
+    var downOnMask = false;
+    mask.addEventListener('mousedown', function (e) { downOnMask = e.target === mask; });
+    mask.addEventListener('click', function (e) { if (e.target === mask && downOnMask) tryClose(); downOnMask = false; });
     mask.appendChild(box); rootEl.appendChild(mask);
     document.addEventListener('keydown', onKey, true);
     var f = box.querySelector('input,select,textarea'); if (f) f.focus();
-    return { close: close, body: body, el: box };
+    return { close: close, body: body, el: box, markClean: function () { dirty = false; } };
   }
 
   // 确认框:返回 Promise<boolean>;requireText 要求输入指定文字才可确认
@@ -104,7 +161,7 @@
       var body = h('div', null, h('p', { class: 'confirm-msg' }, opts.message));
       if (opts.requireText) { inp = h('input', { type: 'text', class: 'input', placeholder: '请输入"' + opts.requireText + '"', 'aria-label': '确认文字' }); body.appendChild(inp); }
       modal({
-        title: opts.title || '请确认', body: body,
+        title: opts.title || '请确认', body: body, noDirtyCheck: true,
         onClose: function () { done(false); },
         actions: [
           { text: '取消', onClick: function () { done(false); } },
@@ -150,13 +207,14 @@
       button('本月', { cls: 'btn-sm' }, function () { onChange(root.PMCore.fmtDate(new Date()).slice(0, 7)); }));
   }
   function field(label, control) { return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), control); }
-  function shiftChip(t) { return h('span', { class: 'chip', style: 'background:' + t.color }, t.name); }
+  function shiftChip(t) { return h('span', { class: 'chip', style: colorStyle(t.color) }, t.name); }
   // 上移/下移 数组元素
   function moveItem(arr, i, delta) {
     var j = i + delta; if (j < 0 || j >= arr.length) return false;
     var x = arr[i]; arr[i] = arr[j]; arr[j] = x; return true;
   }
 
-  root.PMUI = { h: h, clear: clear, toast: toast, button: button, guard: guard, loadingBlock: loadingBlock, emptyBlock: emptyBlock, errorBlock: errorBlock,
+  root.PMUI = { h: h, clear: clear, toast: toast, button: button, guard: guard, loadingBlock: loadingBlock, emptyBlock: emptyBlock, errorBlock: errorBlock, emptyOrProblem: emptyOrProblem, section: section,
+    readableText: readableText, colorStyle: colorStyle, luminance: luminance,
     COOLDOWN_MS: COOLDOWN_MS, modal: modal, confirm: confirmBox, download: download, downloadXlsx: downloadXlsx, readFile: readFile, monthBar: monthBar, field: field, shiftChip: shiftChip, moveItem: moveItem };
 })(window);

@@ -1,12 +1,17 @@
 /* 打印样式:A4 横向。排班表、抽查表、考勤、档案盒共用 */
 @page { size: A4 landscape; margin: 10mm; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-/* 深色主题下打印:把主题变量全部换回浅色,否则姓名列、周末格、卡片等用 var(--card)/var(--weekend) 的地方
+/* 深色主题下打印:把主题变量全部换回白底黑字,否则姓名列、周末格、卡片等用 var(--card)/var(--weekend) 的地方
    会因 print-color-adjust: exact 印成深色底。变量加 !important 可压过 [data-theme="dark"] 与系统深色规则。 */
 :root, :root[data-theme], :root:not([data-theme="light"]) {
-  --bg: #fff !important; --card: #fff !important; --text: #000 !important; --muted: #444 !important; --border: #000 !important;
-  --head: #eee !important; --weekend: #f2f2f2 !important; --shadow: none !important;
-  --primary: #000 !important; --primary-text: #fff !important; --danger: #000 !important; --warn: #888 !important;
+  --bg: #fff !important; --bg-2: #eee !important; --card: #fff !important;
+  --text: #000 !important; --text-2: #333 !important; --text-3: #666 !important;
+  --border: #000 !important; --border-strong: #000 !important;
+  --primary: #000 !important; --primary-hover: #000 !important; --on-primary: #fff !important; --primary-soft: #fff !important;
+  --accent-text: #000 !important;
+  --danger: #000 !important; --danger-soft: #fff !important; --success: #000 !important; --success-soft: #fff !important;
+  --warn: #000 !important; --warn-soft: #fff !important; --info: #000 !important; --info-soft: #fff !important;
+  --weekend: #f2f2f2 !important; --shadow: none !important; --focus: none !important;
   color-scheme: light !important;
 }
 html, body { background: #fff !important; color: #000 !important; font-size: 10pt; }
@@ -16,7 +21,9 @@ html, body { background: #fff !important; color: #000 !important; font-size: 10p
 h2.page-title { display: none; }
 .table-wrap { overflow: visible !important; max-height: none !important; border: 0 !important; }
 table.tbl { width: 100% !important; table-layout: fixed; font-size: 8pt; }
-.tbl th, .tbl td { padding: 1mm 0.5mm !important; border: 0.3pt solid #000 !important; color: #000 !important; white-space: normal; word-break: break-all; }
+.tbl th, .tbl td { padding: 1mm 0.5mm !important; border: 0.3pt solid #000 !important; white-space: normal; word-break: break-all; }
+/* 排班格子不强制黑字:保留用户班次颜色和按底色亮度自动选的文字色(行内样式),否则深色班次上的黑字看不清 */
+.tbl th, .tbl td:not(.cell) { color: #000 !important; }
 .tbl th { position: static !important; background: #eee !important; }
 .tbl .stick { position: static !important; }
 .tbl thead { display: table-header-group; }
@@ -27,7 +34,7 @@ table.tbl { width: 100% !important; table-layout: fixed; font-size: 8pt; }
 .sched th.name, .sched td.name { width: 16mm; }
 .sched th.day, .sched td.cell { width: 6.5mm; min-width: 0 !important; font-size: 7pt; }
 .sched th.stat, .sched td.stat { min-width: 0 !important; font-size: 7pt; }
-.sched td.cell { outline: none !important; }
+.sched td.cell { outline: none !important; height: auto !important; }
 .legend { display: flex !important; }
 .chip { border: 0.3pt solid #000; }
 /* 抽查表 */
@@ -39,3 +46,4 @@ table.tbl { width: 100% !important; table-layout: fixed; font-size: 8pt; }
 .card { box-shadow: none; border: 0; padding: 0; background: #fff !important; }
 .tbl tr.adjusted td { background: #f2f2f2 !important; }
 .warn-text { color: #000 !important; }
+.tag { border: 0.3pt solid #000; }

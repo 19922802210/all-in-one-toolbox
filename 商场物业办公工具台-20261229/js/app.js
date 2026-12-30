@@ -23,15 +23,28 @@
   };
 
   /* ---------- 主题 ---------- */
-  var THEME_TEXT = { auto: '主题:自动', light: '主题:浅色', dark: '主题:深色' };
+  // 三态:跟随系统 / 浅色 / 深色。偏好仍存在原来的 meta.theme(auto|light|dark),数据格式不变。
+  // <html data-theme> 始终写解析后的 light / dark(防闪烁脚本在 <head> 里先写一次),跟随系统时监听系统切换。
+  var THEME_TEXT = { auto: '主题:跟随系统', light: '主题:浅色', dark: '主题:深色' };
+  var darkMq = null;
+  try { darkMq = root.matchMedia ? root.matchMedia('(prefers-color-scheme: dark)') : null; } catch (e) { darkMq = null; }
+  function themePref() { var t = store.get().meta.theme; return THEME_TEXT[t] ? t : 'auto'; }
   function applyTheme() {
-    var t = store.get().meta.theme || 'auto';
-    if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
-    document.getElementById('theme-btn').textContent = THEME_TEXT[t] || THEME_TEXT.auto;
+    var t = themePref();
+    var resolved = t === 'auto' ? (darkMq && darkMq.matches ? 'dark' : 'light') : t;
+    document.documentElement.setAttribute('data-theme', resolved);
+    var b = document.getElementById('theme-btn');
+    b.textContent = THEME_TEXT[t];
+    b.setAttribute('aria-label', '切换主题,当前:' + THEME_TEXT[t].slice(3) + (t === 'auto' ? '(' + (resolved === 'dark' ? '深色' : '浅色') + ')' : ''));
+    b.title = '点击切换:跟随系统 → 浅色 → 深色';
+  }
+  if (darkMq) {
+    var onSys = function () { if (themePref() === 'auto') applyTheme(); };
+    if (darkMq.addEventListener) darkMq.addEventListener('change', onSys); else if (darkMq.addListener) darkMq.addListener(onSys);
   }
   App.setTheme = function (t) { store.update(function (d) { d.meta.theme = t; }); };
   PMUI.guard(document.getElementById('theme-btn'), function () {
-    var order = ['auto', 'light', 'dark']; var t = store.get().meta.theme || 'auto';
+    var order = ['auto', 'light', 'dark']; var t = themePref();
     App.setTheme(order[(order.indexOf(t) + 1) % 3]);
     if (current === 'data') App.refresh(); // 让设置页的主题下拉框同步
   });

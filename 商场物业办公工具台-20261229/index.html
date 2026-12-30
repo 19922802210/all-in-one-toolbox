@@ -4,6 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>商场物业办公工具台</title>
+  <meta name="color-scheme" content="light dark">
+  <script>
+    /* 防闪烁:样式表加载前按已保存的主题(pm_toolbox_v1 里的 meta.theme)设置 data-theme;读不到按系统 */
+    (function () {
+      var t = 'auto';
+      try { var o = JSON.parse(localStorage.getItem('pm_toolbox_v1') || 'null'); if (o && o.meta && (o.meta.theme === 'light' || o.meta.theme === 'dark')) t = o.meta.theme; } catch (e) {}
+      if (t === 'auto') { try { t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (e) { t = 'light'; } }
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/print.css" media="print">
 </head>
@@ -18,7 +28,7 @@
       <a href="#/inspection" data-route="inspection">夜间抽查</a>
       <a href="#/data" data-route="data">数据与设置</a>
     </nav>
-    <button id="theme-btn" class="btn btn-ghost" type="button" title="切换主题">主题</button>
+    <button id="theme-btn" class="btn" type="button" aria-label="切换主题,当前:跟随系统">主题:跟随系统</button>
   </header>
   <div id="notice" class="notice-area no-print"></div>
   <main id="view" class="view" tabindex="-1"></main>

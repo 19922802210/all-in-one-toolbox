@@ -32,7 +32,7 @@
     var pick = function (id) { return function () { if (suppressClick) { suppressClick = false; return; } closeMenu(); setCell(staffId, day, id); redrawTable(); }; };
     d.shiftTypes.forEach(function (t) {
       menu.appendChild(h('button', { type: 'button', role: 'menuitem', onclick: pick(t.id) },
-        h('span', { class: 'swatch', style: 'background:' + t.color }), t.name));
+        h('span', { class: 'swatch', style: 'background:' + t.color, 'aria-hidden': 'true' }), t.name));
     });
     menu.appendChild(h('button', { type: 'button', role: 'menuitem', onclick: pick('') }, h('span', { class: 'swatch' }), '清空'));
     document.body.appendChild(menu); menuEl = menu;
@@ -96,7 +96,8 @@
       for (var i = 1; i <= n; i++) {
         var t = Core.shiftById(types, (m[s.id] || {})[i]);
         var wd = Core.weekday(ym, i), wk = wd === 0 || wd === 6;
-        tr.appendChild(h('td', { class: 'cell' + (t ? '' : (wk ? ' wk-empty' : '')), style: t ? 'background:' + t.color : null, dataset: { sid: s.id, day: i }, title: t ? t.name : '未排班' }, t ? t.name.slice(0, 1) : ''));
+        // 班次底色保持用户自定义值,文字颜色按底色亮度自动选深/浅
+        tr.appendChild(h('td', { class: 'cell' + (t ? '' : (wk ? ' wk-empty' : '')), style: t ? PMUI.colorStyle(t.color) : null, dataset: { sid: s.id, day: i }, title: t ? t.name : '未排班' }, t ? t.name.slice(0, 1) : ''));
       }
       var c = Core.countShifts(m, s.id, types, ym);
       types.forEach(function (t) { tr.appendChild(h('td', { class: 'stat' }, String(c.byShift[t.id]))); });
@@ -115,8 +116,11 @@
     var w2 = tableHost.querySelector('.table-wrap'); if (w2) { w2.scrollLeft = sl; w2.scrollTop = st; }
   }
   function buildContent() {
+    return PMUI.section(buildContentInner);
+  }
+  function buildContentInner() {
     var d = PMApp.store.get(), frag = h('div');
-    if (!d.staff.length) return PMUI.emptyBlock('还没有人员。先添加人员,再点击格子排班。', PMUI.button('添加人员', { cls: 'btn-primary' }, openStaffModal));
+    if (!d.staff.length) return PMUI.emptyOrProblem('还没有人员。先添加人员,再点击格子排班。', PMUI.button('添加人员', { cls: 'btn-primary' }, openStaffModal));
     var legend = h('div', { class: 'legend' }, h('span', { class: 'muted' }, '图例:'));
     d.shiftTypes.forEach(function (t) { legend.appendChild(PMUI.shiftChip(t)); });
     legend.appendChild(h('span', { class: 'muted no-print' }, '点击格子切换;右键或长按选择班次。'));
@@ -162,7 +166,7 @@
       body.appendChild(h('div', { class: 'edit-row' }, nameInp, PMUI.button('添加', { cls: 'btn-primary' }, add)));
     }
     draw();
-    m = PMUI.modal({ title: '人员管理', body: body, onClose: function () { PMApp.refresh(); } });
+    m = PMUI.modal({ title: '人员管理', body: body, noDirtyCheck: true, onClose: function () { PMApp.refresh(); } });
   }
 
   /* ---------- 班次管理 ---------- */
@@ -179,7 +183,7 @@
           if (PMApp.store.get().shiftTypes.some(function (o) { return o.id !== t.id && o.name === v; })) { PMUI.toast('已有同名班次', 'error'); name.value = t.name; return; }
           PMApp.store.update(function (x) { x.shiftTypes.forEach(function (o) { if (o.id === t.id) o.name = v; }); }); redrawTable();
         });
-        var color = h('input', { type: 'color', value: t.color, 'aria-label': '班次颜色', style: 'width:44px;height:36px;padding:0;border:1px solid var(--border);border-radius:6px;background:none' });
+        var color = h('input', { type: 'color', value: t.color, 'aria-label': '班次颜色' });
         color.addEventListener('change', function () { PMApp.store.update(function (x) { x.shiftTypes[i].color = color.value; }); redrawTable(); });
         var kind = h('select', { class: 'input', 'aria-label': '统计类别', style: 'flex:0 0 auto' });
         Core.KINDS.forEach(function (k) { kind.appendChild(h('option', { value: k, selected: k === t.kind }, Core.KIND_NAME[k])); });
@@ -212,7 +216,7 @@
       })));
     }
     draw();
-    PMUI.modal({ title: '班次类型', body: body, wide: true, onClose: function () { PMApp.refresh(); } });
+    PMUI.modal({ title: '班次类型', body: body, wide: true, noDirtyCheck: true, onClose: function () { PMApp.refresh(); } });
   }
 
   /* ---------- 复制上月、导出 ---------- */
