@@ -100,12 +100,14 @@ main { max-width: 1200px; margin: 0 auto; padding: var(--sp-4) var(--gutter) var
 .cd.expired, .cd.none { background: var(--bg-2); color: var(--text-2); }
 .card.expired .cd.expired { background: var(--card); }
 .meta { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
-.card .row { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: flex-start; margin-top: var(--sp-2); }
+.card .row { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: flex-start; margin-top: auto; padding-top: var(--sp-2); }
 .card .row button { min-height: 32px; padding: 0 var(--sp-3); font-size: 13px; }
 
 /* 三种状态：空 / 加载 / 错误 */
 .state { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; color: var(--text-2); padding: var(--sp-6) var(--sp-4); background: var(--card); border: 1px dashed var(--border-strong); border-radius: var(--radius); overflow-wrap: anywhere; }
-.state-icon { font-size: 32px; line-height: 1; }
+.state-icon { line-height: 0; color: var(--text-3); }
+.state-icon svg { width: 40px; height: 40px; }
+.state.state-error .state-icon { color: var(--danger); }
 .state-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: center; }
 .state.state-error { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger); }
 .state.state-sm { padding: var(--sp-3) var(--sp-4); font-size: 13px; }
@@ -113,18 +115,22 @@ main { max-width: 1200px; margin: 0 auto; padding: var(--sp-4) var(--gutter) var
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* 汇总 */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-3); }
 .stat { min-width: 0; overflow-wrap: anywhere; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-3) var(--sp-4); box-shadow: var(--shadow); color: var(--text-2); font-size: 13px; }
+.stat.wide { grid-column: span 2; }
 .stat b { display: block; font-size: 22px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 .stat .meta { display: block; }
 .tbl { overflow-x: auto; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--card); }
-table { width: 100%; min-width: 420px; border-collapse: collapse; }
+table { width: 100%; min-width: 560px; border-collapse: collapse; }
 td, th { padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
 tr:last-child td { border-bottom: 0; }
 th { background: var(--bg-2); color: var(--text-2); font-size: 13px; font-weight: 600; white-space: nowrap; }
 td { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 tr:hover td { background: var(--primary-soft); }
 td .cd { white-space: nowrap; }
+/* 类型、到期日、倒计时、自动续费列不断行，名称列可断行；窄屏时表格在容器内横向滚动 */
+td:not(:first-child) { white-space: nowrap; overflow-wrap: normal; }
+td:first-child { min-width: 160px; }
 
 /* 弹窗 */
 dialog { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); width: min(560px, 94vw); max-height: 92vh; overflow: auto; padding: var(--sp-4); box-shadow: var(--shadow); }

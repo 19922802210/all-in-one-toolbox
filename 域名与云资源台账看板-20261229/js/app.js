@@ -69,7 +69,7 @@
     var s = C.summary(items), noRenew = Object.keys(s.annualNoRenew).length ? money(s.annualNoRenew) : '无';
     $('summary').innerHTML = '<div class="stats"><div class="stat">30 天内到期<b>' + s.within30.length + '</b></div><div class="stat">90 天内到期<b>' + s.within90.length + '</b></div>' +
       '<div class="stat">已过期<b>' + s.expired + '</b></div><div class="stat">未设到期日<b>' + s.noDate + '</b></div>' +
-      '<div class="stat">年度费用估算（年化）<b id="annual">' + esc(money(s.annual)) + '</b><span class="meta">其中未开自动续费：<span id="annualNoRenew">' + esc(noRenew) + '</span></span></div></div>' +
+      '<div class="stat wide">年度费用估算（年化）<b id="annual">' + esc(money(s.annual)) + '</b><span class="meta">其中未开自动续费：<span id="annualNoRenew">' + esc(noRenew) + '</span></span></div></div>' +
       '<p class="meta" id="sumRule">估算口径：按当前在用条目折算一年的费用，不是某个日历年的账单。计入未过期（含今天到期）且费用大于 0 的条目，月付×12、年付×1，域名按年费，不同币种分开计；未设到期日的条目也计入。' +
       '已计入 ' + s.counted + ' 条；未计入：已过期 ' + s.expired + ' 条（如已续费请更新到期日），费用为 0 或未填 ' + s.zeroPrice + ' 条（其中免费额度 ' + s.free + ' 条）。</p>' +
       '<p class="meta">到期清单按剩余天数统计，含今天到期和正好第 30/90 天的条目，不含已过期和未设到期日的条目。</p>' +
@@ -79,9 +79,16 @@
   // 三种状态：空状态带可用的操作按钮，错误状态说明原因并给出补救操作
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
   function stateBtn(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; }
+  // 状态图标用内联 SVG（不依赖系统 emoji 字体）
+  var ICONS = {
+    empty: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
+    error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg>'
+  };
+  function icon(name) { var d = el('div', 'state-icon'); d.setAttribute('aria-hidden', 'true'); d.innerHTML = ICONS[name]; return d; }
   function renderEmpty(box, kind, filtered) {
     box.textContent = ''; box.className = 'state state-empty';
-    box.appendChild(el('div', 'state-icon', filtered ? '🔍' : '🗂')).setAttribute('aria-hidden', 'true');
+    box.appendChild(icon(filtered ? 'search' : 'empty'));
     var acts = el('div', 'state-actions');
     if (filtered) {
       box.appendChild(el('p', '', '没有匹配的记录。'));
@@ -97,7 +104,7 @@
   function renderError(e) {
     $('loading').hidden = true; $('list').hidden = true; $('summary').hidden = true;
     var box = $('empty'); box.hidden = false; box.textContent = ''; box.className = 'state state-error'; box.setAttribute('role', 'alert');
-    box.appendChild(el('div', 'state-icon', '⚠')).setAttribute('aria-hidden', 'true');
+    box.appendChild(icon('error'));
     box.appendChild(el('p', '', '页面显示出错：' + (e && e.message) + '。数据仍在本地，请先导出 JSON 备份。'));
     var acts = el('div', 'state-actions');
     acts.appendChild(stateBtn('导出 JSON 备份', 'primary', function () { $('btnExport').click(); }));
