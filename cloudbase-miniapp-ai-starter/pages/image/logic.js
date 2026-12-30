@@ -1,6 +1,7 @@
 // AI 生图：纯函数与生成流程（不访问 wx，Node 里可直接测试）
 const { STYLES, SIZES } = require('../../config/image-options');
 const { t } = require('../../utils/i18n');
+const orphans = require('../../utils/orphans');
 
 const MAX_PROMPT_CHARS = 500; // 提示词上限（字）
 const REMOTE_TTL = 12 * 3600 * 1000; // 远程图片地址有效期 12 小时（design §8.5）
@@ -168,13 +169,16 @@ function savedFilePath(item) {
 
 // ---------- 生成流程 ----------
 
-// 保存文件并入库。入库失败不抛错：图片已经生成（也已扣额度），返回 item:null 和 recordError，页面照常显示这张图
+// 保存文件并入库。入库失败不抛错：图片已经生成（也已扣额度），返回 item:null 和 recordError，页面照常显示这张图。
+// 入库失败时本机文件记进孤儿清单（R17），返回 orphan 路径：页面不再显示它时删除，来不及删的下次启动清理
 async function persist({ ai, storage, removeFile, prompt, size, image, now }) {
   const saved = await ai.saveImage(image.url);
   const item = buildGalleryItem({ prompt, size, image, saved, now: now() });
   const res = storage.addGallery(item);
   if (!res.ok) {
-    return { item: null, image, saved, recordError: { code: res.code || 'E_STORAGE', message: res.message || t('image.recordFailed') } };
+    const orphan = savedFilePath(item);
+    if (orphan) orphans.mark(storage, orphan);
+    return { item: null, image, saved, orphan, recordError: { code: res.code || 'E_STORAGE', message: res.message || t('image.recordFailed') } };
   }
   // 超出 100 张被挤掉的旧图，把文件一并删除
   const dropped = (res.dropped || []).map(savedFilePath).filter(Boolean);

@@ -5,6 +5,7 @@ const config = require('./utils/config');
 const demoService = require('./services/demo');
 const i18n = require('./utils/i18n');
 const backup = require('./utils/backup');
+const orphans = require('./utils/orphans');
 
 App({
   globalData: {
@@ -24,6 +25,8 @@ App({
     // 先确定界面语言（设置里的偏好，默认跟随系统），后面的文案都依赖它
     i18n.setLang(storage.getSettings().lang);
     this.reportRecover(recovered);
+    // 上次写入画廊失败、没来得及删的本机图片文件（R17）。导入补完失败时画廊可能不完整，先不清理
+    if (!recovered || recovered.action !== 'resume-failed') this.sweepOrphans();
     // 演示模式不调用 wx.cloud.init
     if (!this.globalData.demo && wx.cloud) wx.cloud.init({ env: this.globalData.envId, traceUser: true });
     // 演示模式首次启动：预置示例会话和示例图片（已有数据时不会覆盖）
@@ -40,6 +43,17 @@ App({
       return backup.recoverImport(storage);
     } catch (e) {
       return { action: 'error' };
+    }
+  },
+
+  // 只删孤儿清单里、且不在画廊里的文件；出错不影响启动
+  sweepOrphans() {
+    try {
+      return orphans.sweep(storage, (filePath) => {
+        wx.getFileSystemManager().removeSavedFile({ filePath, fail() {} });
+      });
+    } catch (e) {
+      return { removed: 0, kept: 0, error: true };
     }
   },
 

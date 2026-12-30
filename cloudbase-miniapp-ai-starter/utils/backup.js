@@ -236,6 +236,8 @@ const JOURNAL = 'imp!journal';
 const isImportKey = (k) => k.indexOf(STAGE) === 0 || k === JOURNAL;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const dropStage = (storage) => storage.allKeys().filter(isImportKey).forEach((k) => storage.remove(k));
+// 只属于本机、不随备份走的键：导入时保留（孤儿文件清单对应的是本机真实存在的文件，见 utils/orphans.js）
+const LOCAL_ONLY = new Set([require('./orphans').KEY]);
 
 // 按提交日志把导入做完。幂等，可重复执行。返回 { ok, failed: [键] }
 function finishCommit(storage, keys) {
@@ -246,7 +248,7 @@ function finishCommit(storage, keys) {
     return { ok: true, failed: [] };
   }
   const keep = new Set(keys);
-  storage.allKeys().filter((k) => !isImportKey(k) && !keep.has(k)).forEach((k) => storage.remove(k));
+  storage.allKeys().filter((k) => !isImportKey(k) && !keep.has(k) && !LOCAL_ONLY.has(k)).forEach((k) => storage.remove(k));
   const failed = [];
   keys.forEach((k) => {
     const staged = storage.get(STAGE + k, undefined);

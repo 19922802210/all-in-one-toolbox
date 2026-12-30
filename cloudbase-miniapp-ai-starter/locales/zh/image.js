@@ -13,7 +13,7 @@ module.exports = {
     timeoutHint: '等了 150 秒还没有结果，已停止等待。服务端可能仍在生成并扣额度：如果稍后返回，图片会自动加入画廊。现在重试会再生成一次',
     lateTitle: '上一张可能还在生成', lateBody: '上一次请求超时后服务端可能仍在生成，再生成一次会重复扣额度。确定现在就重试吗？', lateGo: '仍要重试',
     lateArrived: '超时的那张图已返回，已加入画廊',
-    recordFailedShown: '图片已生成，但没能写入画廊：{msg}。可点图片预览并长按保存', notInGallery: '这张图没能写入画廊，离开页面后就看不到了，需要的话请先预览并保存',
+    recordFailedShown: '图片已生成，但没能写入画廊：{msg}。可点图片预览并长按保存', notInGallery: '这张图没能写入画廊。生成下一张或重新打开小程序后它的本机文件会被删掉，需要的话请先点图预览并长按保存',
     unsavedDomain: '图片已生成但没存到本机：请在小程序后台 downloadFile 合法域名添加 {host}。地址 12 小时内有效', unsavedHostFallback: '图片域名', unsavedQuota: '本机存储空间不足，图片只保留了临时地址（12 小时内有效），请删除一些旧图', unsavedOther: '图片已生成，但没能存到本机，地址 12 小时内有效',
     unusable: '{notice}，可以复用提示词或删除', previewFailed: '预览失败', menuTitle: '图片操作', promptCopied: '提示词已复制', putInInput: '已放入输入框', favDone: '已收藏提示词', favRemoved: '已取消收藏',
     deleteTitle: '删除图片', deleteBody: '图片和提示词记录会一起删除，无法恢复。', noFile: '这张图没有可保存的文件', saveFailed: '保存失败，请重试', savedAlbum: '已保存到相册',
