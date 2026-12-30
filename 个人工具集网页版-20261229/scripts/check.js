@@ -1,0 +1,37 @@
+// 离线合规检查:index.html 不得引用外部 http(s) 资源,必须含全部工具与二维码库来源声明
+const fs = require('node:fs');
+const path = require('node:path');
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const errors = [];
+
+// 去掉 JS 注释与 HTML 注释后再查外链(库头部注释里的来源 URL 允许)
+const noComments = html
+  .replace(/<!--[\s\S]*?-->/g, '')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/^\s*\/\/.*$/gm, '');
+const patterns = [
+  [/\b(?:src|href|action|poster)\s*=\s*["']?\s*(?:https?:)?\/\//i, 'src/href 外链'],
+  [/url\(\s*["']?\s*(?:https?:)?\/\//i, 'CSS url() 外链'],
+  [/@import\s+(?:url\()?\s*["']?\s*(?:https?:)?\/\//i, '@import 外链'],
+  [/\bimport\s*\(?\s*["']https?:/i, 'JS import 外链'],
+  [/\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\b/, '网络请求 API'],
+  [/<link\b[^>]*\bhref\s*=\s*["']?https?:/i, 'link 外链'],
+];
+for (const [re, name] of patterns) if (re.test(noComments)) errors.push('发现' + name);
+
+// 版权头与来源声明
+if (!/qrcode-generator 1\.4\.4/.test(html) || !/Kazuhiko Arase/.test(html) || !/MIT/.test(html)) errors.push('二维码库头部缺少来源/作者/许可证声明');
+if (!/stringToBytesFuncs\['UTF-8'\]/.test(html)) errors.push('未设置二维码 UTF-8 字节函数');
+// 11 个工具都在
+for (const id of ['timestamp', 'json', 'wordcount', 'textlines', 'textcase', 'url', 'base64', 'password', 'daterange', 'unit', 'qrcode']) {
+  if (!new RegExp("id: '" + id + "'").test(html)) errors.push('缺少工具 ' + id);
+}
+// 脚本块语法
+const vm = require('node:vm');
+for (const m of html.matchAll(/<script id="(\w+)">([\s\S]*?)<\/script>/g)) {
+  try { new vm.Script(m[2]); } catch (e) { errors.push('脚本 ' + m[1] + ' 语法错误:' + e.message); }
+}
+if (/\u2014/.test(html)) errors.push('含 em dash');
+
+if (errors.length) { console.error('检查失败:\n- ' + errors.join('\n- ')); process.exit(1); }
+console.log('check 通过:无外链,11 个工具齐全,二维码库来源完整');
