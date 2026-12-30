@@ -32,6 +32,13 @@ for (const m of html.matchAll(/<script id="(\w+)">([\s\S]*?)<\/script>/g)) {
   try { new vm.Script(m[2]); } catch (e) { errors.push('脚本 ' + m[1] + ' 语法错误:' + e.message); }
 }
 if (/\u2014/.test(html)) errors.push('含 em dash');
+// 界面脚本不得使用 innerHTML/outerHTML/insertAdjacentHTML/document.write(防 XSS,用户数据一律走 textContent)
+const ui = (/<script id="ui">([\s\S]*?)<\/script>/.exec(html) || [])[1] || '';
+if (!ui) errors.push('缺少 ui 脚本块');
+if (/\.(?:innerHTML|outerHTML)\b|insertAdjacentHTML|document\.write/.test(ui)) errors.push('ui 脚本使用了 innerHTML 等 HTML 注入接口');
+// 深色主题下原生控件配色与二维码白底
+if (!/color-scheme:dark/.test(html)) errors.push('深色主题缺少 color-scheme');
+if (!/fillStyle = '#fff'[\s\S]{0,80}fillStyle = '#000'/.test(ui)) errors.push('二维码必须固定黑码白底');
 
 if (errors.length) { console.error('检查失败:\n- ' + errors.join('\n- ')); process.exit(1); }
-console.log('check 通过:无外链,11 个工具齐全,二维码库来源完整');
+console.log('check 通过:无外链,11 个工具齐全,二维码库来源完整,ui 无 innerHTML,深色主题与二维码配色正确');

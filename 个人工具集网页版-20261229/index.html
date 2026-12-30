@@ -6,9 +6,9 @@
 <title>个人工具集</title>
 <style>
 /* 主题变量:浅色默认,深色由 data-theme 或系统偏好触发 */
-:root{--bg:#f4f6f8;--card:#fff;--text:#1d2733;--sub:#667085;--line:#d9dee5;--pri:#2563eb;--pri-t:#fff;--err:#c62828;--errbg:#fdecea;--ok:#2e7d32}
-:root[data-theme="dark"]{--bg:#111418;--card:#1b2027;--text:#e6e9ee;--sub:#9aa4b2;--line:#2f3641;--pri:#5b9bff;--pri-t:#08111f;--err:#ff8a80;--errbg:#3a1f1d;--ok:#81c784}
-@media (prefers-color-scheme: dark){:root[data-theme="auto"]{--bg:#111418;--card:#1b2027;--text:#e6e9ee;--sub:#9aa4b2;--line:#2f3641;--pri:#5b9bff;--pri-t:#08111f;--err:#ff8a80;--errbg:#3a1f1d;--ok:#81c784}}
+:root{color-scheme:light;--bg:#f4f6f8;--card:#fff;--text:#1d2733;--sub:#667085;--line:#d9dee5;--pri:#2563eb;--pri-t:#fff;--err:#c62828;--errbg:#fdecea;--ok:#2e7d32}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#111418;--card:#1b2027;--text:#e6e9ee;--sub:#9aa4b2;--line:#2f3641;--pri:#5b9bff;--pri-t:#08111f;--err:#ff8a80;--errbg:#3a1f1d;--ok:#81c784}
+@media (prefers-color-scheme: dark){:root[data-theme="auto"]{color-scheme:dark;--bg:#111418;--card:#1b2027;--text:#e6e9ee;--sub:#9aa4b2;--line:#2f3641;--pri:#5b9bff;--pri-t:#08111f;--err:#ff8a80;--errbg:#3a1f1d;--ok:#81c784}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
 .app{display:flex;min-height:100vh}
@@ -16,7 +16,7 @@ nav{background:var(--card);border-right:1px solid var(--line);width:180px;paddin
 nav h1{font-size:17px;margin:4px 8px 12px}
 nav button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--text);padding:9px 12px;border-radius:8px;cursor:pointer;font:inherit}
 nav button.on{background:var(--pri);color:var(--pri-t)}
-main{flex:1;padding:16px;max-width:860px;width:100%;margin:0 auto;padding-bottom:24px}
+main{flex:1;min-width:0;padding:16px;max-width:860px;width:100%;margin:0 auto;padding-bottom:24px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
 .top h2{margin:0;font-size:19px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
@@ -31,12 +31,16 @@ label.chk input{width:auto}
 button.btn{border:1px solid var(--pri);background:var(--pri);color:var(--pri-t);padding:7px 14px;border-radius:8px;cursor:pointer;font:inherit}
 button.btn.ghost{background:none;color:var(--pri)}
 button.btn:disabled{opacity:.5;cursor:not-allowed}
-pre.out{white-space:pre-wrap;word-break:break-all;margin:0;font-family:ui-monospace,Consolas,monospace;font-size:14px}
+pre.out{white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;tab-size:4;max-height:70vh;overflow:auto;margin:0;font-family:ui-monospace,Consolas,monospace;font-size:14px}
 .empty{color:var(--sub)}
-.err{color:var(--err);background:var(--errbg);padding:8px 10px;border-radius:8px}
+.err{color:var(--err);background:var(--errbg);padding:8px 10px;border-radius:8px;overflow-wrap:anywhere}
+.err pre.out{margin-top:6px;color:var(--text);word-break:normal;white-space:pre;overflow-x:auto}
+.note{font-size:13px;margin-top:6px}
+input[type=checkbox]{accent-color:var(--pri)}
 .loading{color:var(--sub)}
 .bar{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
 .msg{font-size:13px;color:var(--ok)}
+.msg.bad{color:var(--err)}
 canvas{max-width:100%;height:auto;image-rendering:pixelated;background:#fff;border-radius:6px}
 .foot{color:var(--sub);font-size:12px;text-align:center;margin-top:16px}
 @media (max-width:767px){
@@ -45,6 +49,7 @@ canvas{max-width:100%;height:auto;image-rendering:pixelated;background:#fff;bord
  nav h1{display:none}
  nav button{white-space:nowrap;width:auto;padding:8px 10px;flex:none}
  main{padding-bottom:84px}
+ textarea,input[type=text],input[type=number],input[type=date],select{font-size:16px}
 }
 </style>
 </head>
@@ -66,7 +71,7 @@ canvas{max-width:100%;height:auto;image-rendering:pixelated;background:#fff;bord
 // 来源：https://unpkg.com/qrcode-generator@1.4.4/qrcode.js
 // 说明：以下为原文件原样内容（仅在本头部注释之后），未改动库代码。
 //       使用时必须设置 qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']，
-//       否则中文会按单字节截断而乱码（见 pages/tools/qrcode/logic.js）。
+//       否则中文会按单字节截断而乱码（见本文件 core 脚本中的二维码部分）。
 // ======================================================================
 //---------------------------------------------------------------------
 //
@@ -2978,6 +2983,8 @@ var TOOLS = (function () {
   'use strict';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var T = TOOLS;
+  var BIG = 50000;    // 超过该字符数:防抖放宽到 600ms,并先显示"处理中"再计算
+  var HUGE = 300000;  // 超过该字符数:暂停输入即算,改为点击"立即计算"
 
   // 浏览器端安全随机整数:拒绝采样避免取模偏差
   function rand(n) {
@@ -2985,7 +2992,8 @@ var TOOLS = (function () {
     do { crypto.getRandomValues(a); } while (a[0] >= lim);
     return a[0] % n;
   }
-  function debounce(fn, ms) { var t; return function () { clearTimeout(t); t = setTimeout(fn, ms); }; }
+  // 防抖:延迟由 delay() 动态给出,大文本放宽
+  function debounce(fn, delay) { var t; return function () { clearTimeout(t); t = setTimeout(fn, delay()); }; }
   // 防重复点击:执行期间禁用按钮,fn 可返回 Promise
   function guard(btn, fn) {
     btn.addEventListener('click', function () {
@@ -2995,44 +3003,54 @@ var TOOLS = (function () {
       try { var r = fn(); if (r && r.then) r.then(done, done); else done(); } catch (e) { done(); }
     });
   }
+  // 复制:优先 Clipboard API,失败或不可用时降级 execCommand,都失败返回 false 由调用方提示手动复制
   function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext !== false) {
       return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
     }
     return Promise.resolve(legacyCopy(text));
   }
   function legacyCopy(text) {
+    var active = document.activeElement, ta;
     try {
-      var ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
-      var ok = document.execCommand('copy');
-      document.body.removeChild(ta);
-      return ok;
+      ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); // readonly 避免手机弹出键盘
+      ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '0'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select(); ta.setSelectionRange(0, text.length); // iOS 需要 setSelectionRange
+      return document.execCommand('copy') === true;
     } catch (e) { return false; }
+    finally {
+      if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+      if (active && active.focus) try { active.focus(); } catch (e) { /* 忽略 */ }
+    }
   }
-  function el(tag, attrs, html) {
+  // 创建元素;第三个参数为纯文本(textContent),不使用 innerHTML,避免误把用户数据当 HTML
+  function el(tag, attrs, text) {
     var e = document.createElement(tag);
     for (var k in attrs || {}) e.setAttribute(k, attrs[k]);
-    if (html !== undefined) e.innerHTML = html;
+    if (text !== undefined) e.textContent = text;
     return e;
   }
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
 
   // 字段构造:返回 {node,get,set}
   function field(f) {
-    var wrap = el('div'), input, get;
+    var wrap = el('div'), input;
     if (f.type === 'check') {
       var l = el('label', { 'class': 'chk' });
       input = el('input', { type: 'checkbox' }); input.checked = !!f.def;
       l.appendChild(input); l.appendChild(document.createTextNode(f.label));
       return { node: l, input: input, get: function () { return input.checked; }, set: function (v) { input.checked = v; } };
     }
-    wrap.appendChild(el('label', {}, f.label));
-    if (f.type === 'textarea') input = el('textarea', { placeholder: f.ph || '' });
+    var id = 'f-' + f.key;
+    wrap.appendChild(el('label', { 'for': id }, f.label));
+    if (f.type === 'textarea') input = el('textarea', { placeholder: f.ph || '', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off' });
     else if (f.type === 'select') {
       input = el('select');
-      (f.options || []).forEach(function (o) { var op = el('option', { value: o[0] }); op.textContent = o[1]; input.appendChild(op); });
-    } else input = el('input', { type: f.type || 'text', placeholder: f.ph || '' });
+      (f.options || []).forEach(function (o) { input.appendChild(el('option', { value: o[0] }, o[1])); });
+    } else input = el('input', { type: f.type || 'text', placeholder: f.ph || '', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off' });
+    input.id = id;
     if (f.attrs) for (var k in f.attrs) input.setAttribute(k, f.attrs[k]);
     if (f.def !== undefined) input.value = f.def;
     wrap.appendChild(input);
@@ -3040,58 +3058,69 @@ var TOOLS = (function () {
   }
 
   function setOptions(sel, opts) {
-    sel.innerHTML = '';
-    opts.forEach(function (o) { var op = el('option', { value: o[0] }); op.textContent = o[1]; sel.appendChild(op); });
+    clear(sel);
+    opts.forEach(function (o) { sel.appendChild(el('option', { value: o[0] }, o[1])); });
   }
   var unitOpts = function (cat) { return Object.keys(T.unit.UNITS[cat].units).map(function (k) { return [k, T.unit.UNITS[cat].units[k][0]]; }); };
-  var today = function () { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+  var p2 = function (n) { return ('0' + n).slice(-2); };
+  var today = function () { var d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
+  var stamp = function () { var d = new Date(); return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()); };
 
-  // 工具声明:fields 为输入,run 返回 core 结果;extra 为额外按钮
+  // 工具声明:fields 为输入,run 返回 core 结果;extra 为额外按钮;auto 表示无需输入即可计算
   var modeOpts = function (a) { return { key: 'mode', type: 'select', label: '模式', options: a }; };
   var DEFS = [
-    { id: 'timestamp', name: '时间戳转换', ph: '输入时间戳(秒/毫秒)或日期时间', fields: [
-      { key: 'input', type: 'text', label: '时间戳或日期时间', ph: '例如 1767000000 或 2026-12-29 08:30:00' }],
+    { id: 'timestamp', name: '时间戳转换', fields: [
+      { key: 'input', type: 'text', label: '时间戳或日期时间', ph: '例如 1767000000、1767000000000 或 2026-12-29 08:30:00' },
+      { key: 'unit', type: 'select', label: '时间戳单位', options: [['auto', '自动识别(按位数)'], ['s', '秒'], ['ms', '毫秒'], ['us', '微秒'], ['ns', '纳秒']] }],
       run: function (v) { return T.timestamp.run(v); },
-      extra: [{ label: '填入现在', fn: function (api) { api.set('input', String(Math.floor(Date.now() / 1000))); } }] },
+      extra: [{ label: '填入现在', fn: function (api) {
+        var ms = Date.now(), u = api.get('unit');
+        api.set('input', u === 'ms' ? String(ms) : u === 'us' ? ms + '000' : u === 'ns' ? ms + '000000' : String(Math.floor(ms / 1000)));
+      } }] },
     { id: 'json', name: 'JSON 工具', fields: [
       modeOpts([['format', '格式化'], ['minify', '压缩'], ['check', '仅校验']]),
+      { key: 'indent', type: 'select', label: '缩进(格式化时)', options: [['2', '2 个空格'], ['4', '4 个空格'], ['tab', 'Tab']] },
       { key: 'input', type: 'textarea', label: 'JSON 文本', ph: '{"姓名":"张三","公司":"示例公司"}' }],
       run: function (v) { return T.json.run(v); } },
-    { id: 'wordcount', name: '字数统计', fields: [{ key: 'input', type: 'textarea', label: '文本', ph: '粘贴或输入文本' }],
+    { id: 'wordcount', name: '字数统计', allowBlank: true, fields: [{ key: 'input', type: 'textarea', label: '文本', ph: '粘贴或输入文本' }],
       run: function (v) { return T.wordcount.run(v); } },
     { id: 'textlines', name: '去重排序', fields: [
       { key: 'input', type: 'textarea', label: '文本(每行一条)', ph: '张三\n李四\n张三' },
-      { key: 'sort', type: 'select', label: '排序', options: [['none', '不排序'], ['asc', '升序'], ['desc', '降序']] },
+      { key: 'sort', type: 'select', label: '排序(中文按拼音,数字按大小)', options: [['none', '不排序'], ['asc', '升序'], ['desc', '降序']] },
       { key: 'dedupe', type: 'check', label: '去重', def: true },
+      { key: 'ignoreCase', type: 'check', label: '去重时忽略大小写', def: false },
       { key: 'dropEmpty', type: 'check', label: '去空行', def: true },
       { key: 'trim', type: 'check', label: '去首尾空白', def: true }],
-      run: function (v) { var r = T.textlines.run(v); if (r.ok) r.note = r.summary; return r; } },
+      run: function (v) { return T.textlines.run(v); } },
     { id: 'textcase', name: '大小写转换', fields: [
-      modeOpts([['upper', '大写'], ['lower', '小写'], ['title', '首字母大写'], ['camel', '驼峰'], ['snake', '下划线'], ['kebab', '短横线']]),
+      modeOpts([['upper', '大写'], ['lower', '小写'], ['title', '首字母大写'], ['camel', '小驼峰 camelCase'], ['pascal', '大驼峰 PascalCase'], ['snake', '下划线 snake_case'], ['kebab', '短横线 kebab-case']]),
       { key: 'input', type: 'textarea', label: '文本', ph: 'hello example company' }],
       run: function (v) { return T.textcase.run(v); } },
     { id: 'url', name: 'URL 编解码', fields: [
-      modeOpts([['encode', '编码'], ['decode', '解码']]),
+      modeOpts([['encode', '编码参数值(encodeURIComponent)'], ['encodeURI', '编码整条链接(encodeURI,保留 :/?&=#)'], ['decode', '解码']]),
+      { key: 'plusSpace', type: 'check', label: '解码时把 + 当作空格(表单与查询串格式)', def: true },
       { key: 'input', type: 'textarea', label: '文本', ph: '示例公司 张三' }],
       run: function (v) { return T.url.run(v); } },
     { id: 'base64', name: 'Base64', fields: [
-      modeOpts([['encode', '编码'], ['decode', '解码']]),
+      modeOpts([['encode', '编码'], ['encodeUrl', '编码(URL 安全,无填充)'], ['decode', '解码(自动识别 URL 安全与缺省填充)']]),
       { key: 'input', type: 'textarea', label: '文本(UTF-8)', ph: '你好,示例公司' }],
       run: function (v) { return T.base64.run(v); } },
     { id: 'password', name: '随机密码', auto: true, fields: [
-      { key: 'length', type: 'number', label: '长度(4-64)', def: 16, attrs: { min: 4, max: 64 } },
+      { key: 'length', type: 'number', label: '长度(4-64)', def: 16, attrs: { min: 4, max: 64, step: 1, inputmode: 'numeric' } },
       { key: 'lower', type: 'check', label: '小写', def: true }, { key: 'upper', type: 'check', label: '大写', def: true },
-      { key: 'digit', type: 'check', label: '数字', def: true }, { key: 'symbol', type: 'check', label: '符号', def: true }],
+      { key: 'digit', type: 'check', label: '数字', def: true }, { key: 'symbol', type: 'check', label: '符号', def: true },
+      { key: 'excludeSimilar', type: 'check', label: '排除易混字符 Il1O0o', def: false }],
       run: function (v) { return T.password.run(v, rand); },
       extra: [{ label: '重新生成', fn: function (api) { api.run(); } }] },
     { id: 'daterange', name: '日期间隔', auto: true, fields: [
       { key: 'start', type: 'date', label: '开始日期', def: today() }, { key: 'end', type: 'date', label: '结束日期', def: today() },
-      { key: 'add', type: 'number', label: '开始日期加减天数(可选,可为负)', ph: '例如 30' }],
+      { key: 'inclusive', type: 'check', label: '含结束日(首尾两天都算)', def: false },
+      { key: 'add', type: 'number', label: '开始日期加减天数(可选,可为负)', ph: '例如 30', attrs: { step: 1 } }],
       run: function (v) { return T.daterange.run(v); } },
     { id: 'unit', name: '单位换算', auto: true, fields: [
       { key: 'category', type: 'select', label: '类别', options: Object.keys(T.unit.UNITS).map(function (k) { return [k, T.unit.UNITS[k].name]; }) },
-      { key: 'value', type: 'number', label: '数值', def: 1, attrs: { step: 'any' } },
-      { key: 'from', type: 'select', label: '从', options: unitOpts('length') },
+      { key: 'value', type: 'number', label: '数值', def: 1, attrs: { step: 'any', inputmode: 'decimal' } },
+      { key: 'from', type: 'select', label: '从', options: unitOpts('length'), def: 'm' },
       { key: 'to', type: 'select', label: '到', options: unitOpts('length'), def: 'cm' }],
       run: function (v) { return T.unit.run(v); },
       onChange: function (api, key) {
@@ -3100,21 +3129,23 @@ var TOOLS = (function () {
         setOptions(api.input('from'), o); setOptions(api.input('to'), o);
         api.set('to', o[1][0]);
       } },
-    { id: 'qrcode', name: '二维码生成', fields: [
+    { id: 'qrcode', name: '二维码生成', qr: true, fields: [
       { key: 'input', type: 'textarea', label: '文本或链接', ph: '示例公司 张三 13800000000', attrs: { style: 'min-height:80px' } },
-      { key: 'level', type: 'select', label: '容错级别', options: [['L', 'L 低'], ['M', 'M 中'], ['Q', 'Q 较高'], ['H', 'H 高']], def: 'M' }],
-      run: function (v) { return T.qrcode.run(v); }, qr: true }
+      { key: 'level', type: 'select', label: '容错级别(越高越耐污损,容量越小)', options: [['L', 'L 低(约 7%)'], ['M', 'M 中(约 15%)'], ['Q', 'Q 较高(约 25%)'], ['H', 'H 高(约 30%)']], def: 'M' }],
+      run: function (v) { return T.qrcode.run(v); } }
   ];
 
   // 渲染某个工具面板
-  var current = null;
   function show(id) {
     var def = DEFS.filter(function (d) { return d.id === id; })[0] || DEFS[0];
-    current = def.id;
     try { localStorage.setItem('webtoolset.last', def.id); } catch (e) { /* 忽略 */ }
-    Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) { b.className = b.dataset.id === def.id ? 'on' : ''; });
+    Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) {
+      var on = b.getAttribute('data-id') === def.id;
+      b.className = on ? 'on' : '';
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
     $('#title').textContent = def.name;
-    var panel = $('#panel'); panel.innerHTML = '';
+    var panel = $('#panel'); clear(panel);
     var inCard = el('div', { 'class': 'card' }), fields = {}, row = null;
     def.fields.forEach(function (f) {
       var fo = field(f); fields[f.key] = fo;
@@ -3124,10 +3155,10 @@ var TOOLS = (function () {
     var bar = el('div', { 'class': 'bar' });
     inCard.appendChild(bar);
     var outCard = el('div', { 'class': 'card' });
-    var out = el('div', { 'aria-live': 'polite' });
+    var out = el('div', { 'aria-live': 'polite', 'class': 'result' });
     var canvasBox = el('div');
     var tools = el('div', { 'class': 'bar' });
-    var copyBtn = el('button', { 'class': 'btn', type: 'button' }, '复制结果'), msg = el('span', { 'class': 'msg' });
+    var copyBtn = el('button', { 'class': 'btn', type: 'button' }, def.qr ? '复制文本' : '复制结果'), msg = el('span', { 'class': 'msg', role: 'status' });
     tools.appendChild(copyBtn);
     var dlBtn = null;
     if (def.qr) { dlBtn = el('button', { 'class': 'btn ghost', type: 'button' }, '下载 PNG'); tools.appendChild(dlBtn); }
@@ -3135,67 +3166,99 @@ var TOOLS = (function () {
     outCard.appendChild(out); outCard.appendChild(canvasBox); outCard.appendChild(tools);
     panel.appendChild(inCard); panel.appendChild(outCard);
 
-    var lastText = '', lastQr = null;
+    var lastText = '', lastQr = null, seq = 0;
     function values() { var v = {}; for (var k in fields) v[k] = fields[k].get(); return v; }
-    function showEmpty() { out.innerHTML = '<span class="empty">结果会显示在这里,请先输入内容。</span>'; canvasBox.innerHTML = ''; lastText = ''; lastQr = null; copyBtn.disabled = true; if (dlBtn) dlBtn.disabled = true; }
-    // 计算:空输入显示空状态,错误显示红色提示
+    function size() { var v = fields.input ? fields.input.get() : ''; return v.length; }
+    function setButtons(ok) { copyBtn.disabled = !ok; if (dlBtn) dlBtn.disabled = !(ok && lastQr); }
+    function showText(cls, text) { clear(out); out.appendChild(el('span', { 'class': cls }, text)); }
+    function reset() { clear(canvasBox); lastText = ''; lastQr = null; setButtons(false); }
+    function showEmpty() { seq++; reset(); showText('empty', '结果会显示在这里,请先输入内容。'); }
+    function render(r) {
+      reset(); clear(out);
+      if (!r.ok) {
+        var box = el('div', { 'class': 'err', role: 'alert' }, r.error);
+        if (r.detail) box.appendChild(el('pre', { 'class': 'out' }, r.detail));
+        out.appendChild(box); return;
+      }
+      out.appendChild(el('pre', { 'class': 'out' }, r.text));
+      if (r.note) out.appendChild(el('div', { 'class': 'empty note' }, r.note));
+      lastText = r.text;
+      if (def.qr) { lastQr = r.matrix; drawQr(canvasBox, r.matrix); lastText = r.input; }
+      setButtons(true);
+    }
+    // 计算:空输入显示空状态;大文本先显示"处理中"让浏览器有机会绘制,再计算
     function run() {
-      var v = values();
-      if (!def.auto && String(v.input === undefined ? '' : v.input).trim() === '') return showEmpty();
-      out.innerHTML = '<span class="loading">处理中…</span>';
-      var r;
-      try { r = def.run(v); } catch (e) { r = { ok: false, error: '处理出错:' + e.message }; }
-      canvasBox.innerHTML = ''; lastQr = null;
-      if (!r.ok) { out.innerHTML = ''; out.appendChild(el('div', { 'class': 'err' })).textContent = r.error; lastText = ''; copyBtn.disabled = true; if (dlBtn) dlBtn.disabled = true; return; }
-      out.innerHTML = ''; var pre = el('pre', { 'class': 'out' }); pre.textContent = def.qr ? r.text : r.text;
-      out.appendChild(pre);
-      if (r.note) { var n = el('div', { 'class': 'empty' }); n.textContent = r.note; out.appendChild(n); }
-      lastText = r.text; copyBtn.disabled = false;
-      if (def.qr) { lastQr = r.matrix; drawQr(canvasBox, r.matrix); lastText = $('#panel textarea').value; if (dlBtn) dlBtn.disabled = false; }
+      var v = values(), t = v.input === undefined ? '' : String(v.input);
+      if (!def.auto && (def.allowBlank ? t === '' : t.trim() === '')) return showEmpty();
+      var my = ++seq;
+      var exec = function () {
+        if (my !== seq) return; // 已有更新的计算
+        var r;
+        try { r = def.run(v); } catch (e) { r = { ok: false, error: '处理出错:' + e.message }; }
+        if (r.ok && def.qr) r.input = t;
+        render(r);
+      };
+      if (t.length > BIG) { reset(); showText('loading', '处理中…(' + t.length + ' 个字符)'); setTimeout(exec, 30); }
+      else exec();
+    }
+    // 输入即算;超大文本暂停自动计算,避免每次按键都卡顿
+    function onInput() {
+      if (size() > HUGE) { seq++; reset(); showText('empty', '文本较大(' + size() + ' 个字符),已暂停输入即算,请点「立即计算」。'); return; }
+      run();
     }
     var api = { run: run, get: function (k) { return fields[k].get(); }, set: function (k, v) { fields[k].set(v); run(); }, input: function (k) { return fields[k].input; } };
-    var deb = debounce(run, 200);
+    var deb = debounce(onInput, function () { return size() > BIG ? 600 : 200; });
     def.fields.forEach(function (f) {
       var i = fields[f.key].input;
-      i.addEventListener('input', deb); i.addEventListener('change', function () { if (def.onChange) def.onChange(api, f.key); deb(); });
+      i.addEventListener('input', deb);
+      i.addEventListener('change', function () { if (def.onChange) def.onChange(api, f.key); deb(); });
     });
+    if (!def.auto) { var go = el('button', { 'class': 'btn', type: 'button' }, '立即计算'); guard(go, run); bar.appendChild(go); }
     (def.extra || []).forEach(function (x) { var b = el('button', { 'class': 'btn ghost', type: 'button' }, x.label); guard(b, function () { x.fn(api); }); bar.appendChild(b); });
-    var flash = function (t) { msg.textContent = t; setTimeout(function () { msg.textContent = ''; }, 2000); };
+    var flashT;
+    var flash = function (t, bad) { msg.textContent = t; msg.className = 'msg' + (bad ? ' bad' : ''); clearTimeout(flashT); flashT = setTimeout(function () { msg.textContent = ''; }, 2500); };
     guard(copyBtn, function () {
-      return copyText(def.qr ? lastText : lastText).then(function (ok) { flash(ok ? '已复制' : '复制失败,请手动选中复制'); });
+      if (!lastText) return;
+      return copyText(lastText).then(function (ok) { flash(ok ? '已复制' : '复制失败,请手动选中结果复制', !ok); });
     });
     if (dlBtn) guard(dlBtn, function () {
       if (!lastQr) return;
       var c = el('canvas'); drawQr(c, lastQr, true);
-      var a = el('a'); a.href = c.toDataURL('image/png'); a.download = 'qrcode.png'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      var a = el('a'); a.href = c.toDataURL('image/png'); a.download = '二维码-' + stamp() + '.png';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      flash('已开始下载 ' + a.download);
     });
-    if (def.id === 'password' || def.id === 'daterange' || def.id === 'unit') run(); else showEmpty();
+    if (def.auto) run(); else showEmpty();
   }
 
-  // 绘制二维码(含 4 模块静区);box 可为容器或 canvas
+  // 绘制二维码:固定黑码白底(不随深色主题变化,否则扫不出)、含 4 模块静区;box 可为容器或 canvas
   function drawQr(box, matrix, isCanvas) {
     var n = matrix.length, q = 4, s = isCanvas ? 8 : Math.max(2, Math.floor(280 / (n + q * 2)));
-    var c = isCanvas ? box : el('canvas');
+    var c = isCanvas ? box : el('canvas', { role: 'img', 'aria-label': '二维码' });
     c.width = c.height = (n + q * 2) * s;
-    var g = c.getContext('2d');
+    var g = c.getContext && c.getContext('2d');
+    if (!g) return; // 无 canvas 支持的环境(如测试)
     g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
     for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (matrix[r][k]) g.fillRect((k + q) * s, (r + q) * s, s, s);
     if (!isCanvas) { c.style.width = c.width + 'px'; box.appendChild(c); }
   }
 
-  // 主题
+  // 主题:只接受三个合法值,localStorage 里的脏值回落到跟随系统
+  var THEMES = ['auto', 'light', 'dark'];
   function applyTheme(t) { document.documentElement.setAttribute('data-theme', t); }
   var saved = 'auto';
   try { saved = localStorage.getItem('webtoolset.theme') || 'auto'; } catch (e) { /* 忽略 */ }
+  if (THEMES.indexOf(saved) < 0) saved = 'auto';
   applyTheme(saved); $('#theme').value = saved;
   $('#theme').addEventListener('change', function () {
-    applyTheme(this.value);
-    try { localStorage.setItem('webtoolset.theme', this.value); } catch (e) { /* 忽略 */ }
+    var t = THEMES.indexOf(this.value) >= 0 ? this.value : 'auto';
+    applyTheme(t);
+    try { localStorage.setItem('webtoolset.theme', t); } catch (e) { /* 忽略 */ }
   });
 
   // 导航
   DEFS.forEach(function (d) {
-    var b = el('button', { type: 'button', 'data-id': d.id }); b.textContent = d.name;
+    var b = el('button', { type: 'button', 'data-id': d.id }, d.name);
     b.addEventListener('click', function () { show(d.id); window.scrollTo(0, 0); });
     $('#nav').appendChild(b);
   });
