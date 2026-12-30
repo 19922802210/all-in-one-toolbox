@@ -1,4 +1,4 @@
-// jsdom 界面冒烟:11 个工具的输入->输出、复制降级、防重复点击、主题、XSS、大文本、二维码绘制与下载文件名。
+// jsdom 界面冒烟:11 个工具的输入->输出、复制降级、防重复点击、主题、XSS、大文本、二维码绘制与下载文件名、中英双语。
 // jsdom 不随仓库提交,运行方式:
 //   NODE_PATH=/opt/kiro-agent/node_modules node --test            (连同单元测试一起跑)
 //   NODE_PATH=/opt/kiro-agent/node_modules node test/smoke/smoke-jsdom.js
@@ -13,7 +13,7 @@ try { ({ JSDOM, VirtualConsole } = require('jsdom')); } catch (e) { /* 未安装
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// 打开页面;opts.clipboard: 'ok' | 'fail' | 'none';opts.exec: execCommand 返回值;opts.theme: 预置主题;opts.sysDark: 模拟系统深色(提供 matchMedia 桩)
+// 打开页面;opts.lang / opts.navLang / opts.storage 见 beforeParse;opts.clipboard: 'ok' | 'fail' | 'none';opts.exec: execCommand 返回值;opts.theme: 预置主题;opts.sysDark: 模拟系统深色(提供 matchMedia 桩)
 function open(opts = {}) {
   const errors = [], fills = [], downloads = [], copied = [];
   const vc = new VirtualConsole();
@@ -22,6 +22,10 @@ function open(opts = {}) {
   const dom = new JSDOM(html, {
     url: 'http://localhost/index.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
+      // 语言:默认预置中文,下面的中文断言不变;opts.lang 为 'en'/'zh' 时预置该值,为 null 时不预置(按 navigator.language)
+      if (opts.lang !== null) w.localStorage.setItem('webtoolset.lang', opts.lang || 'zh');
+      if (opts.navLang) Object.defineProperty(w.navigator, 'language', { configurable: true, value: opts.navLang });
+      if (opts.storage) for (const k of Object.keys(opts.storage)) w.localStorage.setItem(k, opts.storage[k]);
       if (opts.theme !== undefined) w.localStorage.setItem('webtoolset.theme', opts.theme);
       if (opts.last) w.localStorage.setItem('webtoolset.last', opts.last);
       // canvas 桩:记录填充颜色
@@ -250,4 +254,98 @@ test('冒烟:上次打开的工具与非法记录', { skip }, () => {
   assert.strictEqual(p.$('#title').textContent, '二维码生成'); p.close();
   const q = open({ last: '<img>' });
   assert.strictEqual(q.$('#title').textContent, '时间戳转换'); q.close();
+});
+
+// ---- 2026-12 中英双语 ----
+const CJK = /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/;
+// 页面可见文字:文本节点 + placeholder / aria-label / title + 页面标题;语言按钮在英文界面显示目标语言「中文」,不算
+function visibleCjk(p) {
+  const bad = [];
+  const walk = (n) => {
+    if (n.nodeType === 3) { if (CJK.test(n.nodeValue)) bad.push(n.nodeValue.trim()); return; }
+    if (n.nodeType !== 1 || n.id === 'lang' || /^(SCRIPT|STYLE)$/.test(n.tagName)) return;
+    for (const a of ['placeholder', 'aria-label', 'title']) if (CJK.test(n.getAttribute(a) || '')) bad.push(n.tagName + '[' + a + ']=' + n.getAttribute(a));
+    n.childNodes.forEach(walk);
+  };
+  walk(p.d.body);
+  if (CJK.test(p.d.title)) bad.push('title=' + p.d.title);
+  return bad;
+}
+
+test('冒烟:英文界面 11 个工具(示例、结果、错误、提示)无中文', { skip }, async () => {
+  const p = open({ lang: 'en' });
+  assert.strictEqual(p.d.documentElement.getAttribute('lang'), 'en');
+  assert.strictEqual(p.d.title, 'Personal Toolkit');
+  assert.strictEqual(p.$('#lang').textContent, '中文');
+  assert.strictEqual(p.$('#lang').getAttribute('aria-label'), 'Switch to Chinese');
+  assert.strictEqual(p.$('#lang').getAttribute('lang'), 'zh-CN');
+  assert.match(p.$('#theme').textContent, /^Theme: System$/);
+  for (const id of ['timestamp', 'json', 'wordcount', 'textlines', 'textcase', 'url', 'base64', 'password', 'daterange', 'unit', 'qrcode']) {
+    p.go(id);
+    assert.deepStrictEqual(visibleCjk(p), [], id + ' 空状态');
+    const sample = p.btn('Use example');
+    if (sample) { sample.click(); await sleep(260); assert.ok(p.out(), id + ' 示例有结果'); }
+    assert.deepStrictEqual(visibleCjk(p), [], id + ' 结果');
+  }
+  p.go('unit'); p.select('#f-category', 'temp'); await sleep(260);
+  assert.strictEqual(p.out(), '1 °C = 33.8 °F');
+  assert.strictEqual(p.$('#f-from option[value="C"]').textContent, 'Celsius (°C)');
+  p.input('#f-value', '-500'); await sleep(260);
+  assert.match(p.err(), /Below absolute zero/); assert.ok(p.btn('Reset to defaults'));
+  p.go('daterange'); assert.match(p.$('#panel .note').textContent, /Public holidays/);
+  p.go('json'); p.input('#f-input', '{"a":1,}'); await sleep(260);
+  assert.match(p.err(), /Invalid JSON \(line 1, column 7\): Trailing comma/); assert.ok(p.btn('Clear and retry'));
+  assert.deepStrictEqual(visibleCjk(p), [], 'JSON 错误');
+  p.go('qrcode'); p.input('#f-input', 'a'.repeat(1300)); p.select('#f-level', 'H'); await sleep(260);
+  assert.match(p.err(), /over the 1273-byte limit for level H/);
+  p.input('#f-input', 'hello'); await sleep(260);
+  assert.strictEqual(p.$('#panel canvas').getAttribute('aria-label'), 'QR code');
+  assert.strictEqual(p.fills[0], '#fff', '英文界面二维码同样黑码白底');
+  p.btn('Download PNG').click();
+  assert.match(p.downloads[0], /^qrcode-\d{8}-\d{6}\.png$/);
+  assert.match(p.$('#toast').textContent, /^Downloading qrcode-/);
+  p.btn('Copy text').click(); await sleep(60);
+  assert.strictEqual(p.$('#toast').textContent, 'Copied');
+  p.go('json'); p.input('#f-input', 'x'.repeat(300001)); await sleep(700);
+  assert.match(p.$('#panel .state-empty').textContent, /Live updates are paused/);
+  assert.deepStrictEqual(visibleCjk(p), [], '暂停状态');
+  assert.deepStrictEqual(p.errors, []);
+  p.close();
+});
+
+test('冒烟:切换语言立即重绘、输入保留、刷新后保持', { skip }, async () => {
+  const p = open({ lang: 'en' });
+  p.go('json'); p.input('#f-input', '{"a":1,}'); await sleep(260);
+  p.$('#lang').click();
+  assert.strictEqual(p.d.documentElement.getAttribute('lang'), 'zh-CN');
+  assert.strictEqual(p.w.localStorage.getItem('webtoolset.lang'), 'zh');
+  assert.strictEqual(p.d.title, '个人工具集');
+  assert.strictEqual(p.$('#lang').textContent, 'EN');
+  assert.strictEqual(p.$('#title').textContent, 'JSON 工具');
+  assert.strictEqual(p.$('#nav button[data-id="unit"]').textContent, '单位换算');
+  assert.strictEqual(p.$('#f-input').value, '{"a":1,}', '输入保留');
+  assert.match(p.err(), /第 1 行,第 7 列/, '错误按新语言重算');
+  assert.strictEqual(p.$('#theme').textContent, '主题:跟随系统');
+  assert.ok(visibleCjk(p).length > 5, '检查函数在中文界面能发现中文');
+  // 单位换算:类别与单位选择保留,单位名称换成当前语言
+  p.go('unit'); p.select('#f-category', 'temp'); p.select('#f-from', 'F'); p.select('#f-to', 'K'); p.input('#f-value', '32'); await sleep(260);
+  assert.strictEqual(p.out(), '32 华氏度 = 273.15 开尔文');
+  p.$('#lang').click();
+  assert.strictEqual(p.$('#f-category').value, 'temp'); assert.strictEqual(p.$('#f-from').value, 'F'); assert.strictEqual(p.$('#f-to').value, 'K');
+  assert.strictEqual(p.$('#f-value').value, '32');
+  assert.strictEqual(p.out(), '32 °F = 273.15 K');
+  assert.strictEqual(p.$('#f-to option[value="K"]').textContent, 'Kelvin (K)');
+  assert.deepStrictEqual(visibleCjk(p), []);
+  assert.deepStrictEqual(p.errors, []);
+  const saved = p.w.localStorage.getItem('webtoolset.lang');
+  p.close();
+  assert.strictEqual(saved, 'en');
+  // 刷新:保存的设置优先于浏览器语言
+  const q = open({ lang: null, storage: { 'webtoolset.lang': 'en' }, navLang: 'zh-CN' });
+  assert.strictEqual(q.d.documentElement.getAttribute('lang'), 'en'); assert.strictEqual(q.$('#title').textContent, 'Timestamp Converter'); q.close();
+  // 没有保存设置:按 navigator.language,zh* 为中文,其他为英文
+  const r = open({ lang: null, navLang: 'zh-TW' });
+  assert.strictEqual(r.d.documentElement.getAttribute('lang'), 'zh-CN'); assert.strictEqual(r.$('#lang').textContent, 'EN'); r.close();
+  const s = open({ lang: null, navLang: 'fr-FR' });
+  assert.strictEqual(s.d.documentElement.getAttribute('lang'), 'en'); assert.strictEqual(s.$('#nav h1').textContent, 'Personal Toolkit'); s.close();
 });
