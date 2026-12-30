@@ -5,14 +5,14 @@
 ## 功能清单
 
 - 首页:品牌主张、服务、作品区、流程、价格档位、FAQ、联系
-- 关于页 `about.html`
+- 关于页 `about.html`;`404.html`(noindex,Cloudflare Pages 用它返回真正的 404)
 - 作品:6 个虚构品牌的 CSS/SVG 概念作品卡片,全部标注「概念作品 / Concept Work」,点击用 `<dialog>` 弹窗看详情
-- 中英双语(`js/i18n.js` 字典),语言记忆(localStorage,不可用时降级为不记忆),同步更新 `<html lang>`
-- 深浅主题:跟随 `prefers-color-scheme`,可手动切换并记忆
-- 滚动 reveal(IntersectionObserver),尊重 `prefers-reduced-motion`
+- 中英双语(`js/i18n.js` 字典),语言记忆(localStorage,不可用时降级为不记忆),同步更新 `<html lang>`;`js/boot.js` 在首屏前确定语言,英文访客不会先看到中文
+- 深浅主题:跟随 `prefers-color-scheme`(无 JS 时也生效),可手动切换并记忆
+- 滚动 reveal(IntersectionObserver),尊重 `prefers-reduced-motion`;脚本失败或不支持时内容照常显示
 - 联系表单:用 `mailto:` 打开邮件客户端,不假提交;提交后按钮短暂禁用防重复点击
 - SEO:title、description、canonical、Open Graph、Twitter Card、JSON-LD(Organization、WebSite,无评价/评分/获奖)、`robots.txt`、`sitemap.xml`
-- `_headers`:Cloudflare Pages 安全响应头(含 CSP)
+- `_headers`:Cloudflare Pages 安全响应头(CSP 不含 `'unsafe-inline'`,页面没有内联脚本和内联样式)
 - favicon 使用内联 SVG
 
 ## 运行方法
@@ -28,17 +28,22 @@ python3 -m http.server 8000
 测试与语法检查(需要 Node.js 18+,无需安装依赖):
 
 ```bash
-node --test test/*.test.js
+node --test test/*.test.js          # 静态检查;jsdom 行为测试自动跳过
+NODE_PATH=/path/to/node_modules node --test test/*.test.js   # 有 jsdom 时连行为测试一起跑
 node --check js/*.js
 ```
+
+改了 `js/i18n.js` 的中文后,运行 `node tools/sync-fallback.js` 把 HTML 里的无 JS 兜底文本同步过去(测试会检查二者一致)。
 
 ## 部署到 Cloudflare Pages
 
 1. 先按下表替换占位符。
 2. 把本文件夹推到 Git 仓库,在 Cloudflare Pages 新建项目并连接该仓库。
 3. 构建命令留空,输出目录设为本文件夹(或仓库根,取决于仓库结构)。
-4. 绑定自定义域名(计划为 dingshuyi.com / wanwenjiao.com,两站可部署同一份文件;`{{SITE_URL}}` 只能填一个,另一个站需单独替换)。
-5. `_headers` 会被 Cloudflare Pages 自动识别。CSP 允许内联脚本(首屏主题脚本是内联的),若改为外部脚本可去掉 `'unsafe-inline'`。
+4. 绑定自定义域名(计划为 dingshuyi.com / wanwenjiao.com)。两站部署同一份文件时,`{{SITE_URL}}` 两边都填**同一个主域名**,让 canonical 都指向主域名,避免搜索引擎把两站当成重复内容;更好的做法是把另一个域名 301 跳转到主域名。
+5. `_headers` 会被 Cloudflare Pages 自动识别。CSP 为 `script-src 'self'; style-src 'self'`:以后加代码时不要写内联 `<script>`、`<style>`、`style=""` 或 `onclick=`,否则会被拦截(测试会检查)。
+6. Cloudflare Pages 会把 `/about.html` 308 跳转到 `/about`,所以 canonical、og:url、sitemap 写的是 `/about`;站内链接仍写 `about.html`,方便本地直接打开。
+7. 输出目录如果就是本文件夹,`test/`、`docs/`、`tools/` 也会被公开访问(内容不敏感)。介意的话可以只发布页面与 `css/`、`js/`。
 
 ## 占位符替换位置
 
@@ -46,7 +51,7 @@ node --check js/*.js
 
 | 占位符 | 含义 | 出现位置 |
 |---|---|---|
-| `{{SITE_URL}}` | 站点根地址,如 `https://example.com`(末尾不带 `/`) | `index.html`(canonical、og:url、JSON-LD 的 url,共 4 处)、`about.html`(同,4 处)、`robots.txt`(2 处)、`sitemap.xml`(2 处) |
+| `{{SITE_URL}}` | 站点主域名根地址,如 `https://example.com`(末尾不带 `/`) | `index.html`、`about.html`(canonical、og:url、JSON-LD 的 url 与 @id,各 11 处)、`robots.txt`(1 处)、`sitemap.xml`(2 处) |
 | `{{CONTACT_EMAIL}}` | 联系邮箱 | `index.html`(JSON-LD email、联系区 mailto 与显示文本)、`about.html`(JSON-LD email) |
 | `{{FIVERR_URL}}` | Fiverr 主页链接 | `index.html`(JSON-LD sameAs、联系区链接)、`about.html`(JSON-LD sameAs) |
 
@@ -66,10 +71,13 @@ node --check js/*.js
 
 ## 已知问题
 
-- 未在真实浏览器中验证布局(含 375px 宽无横向溢出的实际渲染),只做了 CSS 层面自查。
-- `<dialog>` 在各浏览器的表现、reveal 动效观感未实测。
+2026-12 评审的完整清单见 `docs/review-2026-12.md`。仍未解决的:
+
+- 未在真实浏览器中验证布局(含 375px 顶栏是否一行、无横向溢出),只做了 CSS 层面自查与估算。
+- `<dialog>`、`:has()` 卡片焦点描边、reveal 观感在各浏览器的表现未实测;CSP 在 Cloudflare Pages 上的实际效果未实测(上线后请看控制台有无 CSP 报错)。
+- 作品 SVG 在呈现属性里用了 `var(--c1)` 等 CSS 变量,主流浏览器支持,但未真机确认。
 - 没有 og:image(不引用外部图,社交预览需位图,待有真实素材)。
-- HTML 里预置的中文兜底文本由一次性脚本生成,脚本未入库;改文案时要同步改 `js/i18n.js` 与 HTML,否则测试会报不一致。
+- 单 URL 双语:搜索引擎基本只会收录中文版;如需英文收录,要拆出独立的英文 URL 再配 hreflang。
 - 价格、作品为示例;邮箱、Fiverr、域名为占位符。
 
 ## 后续方向
@@ -81,7 +89,13 @@ node --check js/*.js
 
 ## 自测结果(如实)
 
-已验证:
+2026-12 评审后:
+- `node --test test/*.test.js`:42 项,28 通过、14 跳过(jsdom 行为测试,未设 NODE_PATH 时跳过)、0 失败。
+- `NODE_PATH=/opt/kiro-agent/node_modules node --test test/*.test.js`:42 项全部通过。新增覆盖:CSP 与内联脚本/样式、脚本加载顺序、reveal 兜底、按钮结构与可访问名、两套主题文字对比度 ≥4.5:1、canonical/og/sitemap/JSON-LD 一致、404 页、中文全角标点、HTML 兜底同步、禁用夸大/误译词、移动端顶栏与锚点偏移;jsdom 下验证英文首屏、localStorage 抛错、主题记忆、reveal 在无 IO/减少动效/脚本失败时可见、弹窗焦点与遮罩点击、降级 Esc、菜单 Esc、占位链接拦截、表单校验与 mailto 编码。
+- `node --check js/*.js` 通过。
+- 仍未验证:真实浏览器、Lighthouse(无 Chrome)。
+
+首版(评审前)记录:
 - `node --test test/*.test.js` 16 项通过:zh/en 键集合一致、英文不含中文、data-i18n 键均存在、HTML 预置中文与字典一致、无外部资源引用、JSON-LD 可解析且无评价字段、meta/OG/Twitter/canonical 齐全、占位符只在预期文件(index.html、about.html、robots.txt、sitemap.xml)、站内链接与锚点目标存在、CSS 无超 375px 固定宽度、button 均有 type。
 - `node --check js/*.js` 通过。
 - jsdom 冒烟(一次性脚本,未入库):语言切换、弹窗开关、主题切换、未配置邮箱时的表单错误。
