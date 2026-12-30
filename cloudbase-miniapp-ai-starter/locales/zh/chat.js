@@ -3,7 +3,7 @@ module.exports = {
   chat: {
     navTitle: 'AI 对话', newTitle: '新对话', noMessages: '还没有消息', loadFailedTitle: '读取对话失败', loadFailed: '读取本地对话失败，请重试',
     emptyTitle: '有什么可以帮你', emptyDesc: '点一个快捷提问，或直接在下面输入', placeholder: '问点什么…', thinking: '思考中…',
-    degraded: '已降级整段', stopped: '已停止（服务端可能仍在生成）', stoppedEmpty: '，没有生成内容', retry: '重试', copy: '复制', regenerate: '重新生成', fav: '收藏', faved: '已收藏',
+    degraded: '已降级整段', stopped: '已停止（服务端可能仍在生成）', stoppedEmpty: '，没有生成内容', interrupted: '已中断：连接断开或长时间没有新内容，上面是已收到的部分', retry: '重试', copy: '复制', regenerate: '重新生成', fav: '收藏', faved: '已收藏',
     sessions: '会话', newSession: '新对话', noSessions: '还没有会话，发一条消息会自动创建',
     pickModel: '选择模型', modelHint: '切换后立即对下一次请求生效，并记住你的选择。',
     settingsTitle: '对话设置', systemPrompt: '系统提示词', customTitle: '自定义提示词', namePlaceholder: '名称（10 字内，可不填）',

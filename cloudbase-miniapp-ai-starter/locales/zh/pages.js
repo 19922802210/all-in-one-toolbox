@@ -66,7 +66,7 @@ module.exports = {
     verifyFailed: '校验失败，现有数据没有改动', confirmTitle: '确认导入', confirmBtn: '导入',
     importFailedResult: '导入失败，已恢复原数据：{err}', importFailedToast: '导入失败，已恢复原数据', importDone: '导入成功，数据已恢复。生图记录的图片文件不在备份中，需要重新生成。', importOk: '导入成功',
     empty: '没有内容，请先粘贴备份 JSON 或选择文件', badJson: '不是有效的 JSON，可能复制不完整', importFailed: '导入失败', sep: '；',
-    sumSessions: '会话 {s} 个，消息 {m} 条', sumFavs: '收藏 {n} 条', sumGallery: '生图记录 {n} 条（图片文件不在备份中）', sumExported: '导出时间 {t}',
+    sumSessions: '会话 {s} 个，消息 {m} 条', sumFavs: '收藏 {n} 条', sumGallery: '生图记录 {n} 条（图片文件不在备份中）', sumExported: '导出时间 {t}', sumSkipped: '有 {n} 条格式异常的数据会被跳过',
     confirmTail: '导入会覆盖现有的全部数据，确定吗？'
   },
   usage: {

@@ -3,7 +3,7 @@ module.exports = {
   chat: {
     navTitle: 'AI Chat', newTitle: 'New chat', noMessages: 'No messages yet', loadFailedTitle: 'Could not load chats', loadFailed: 'Could not read local chats. Please try again',
     emptyTitle: 'How can I help?', emptyDesc: 'Tap a quick prompt, or type below', placeholder: 'Ask something…', thinking: 'Thinking…',
-    degraded: 'Returned in one piece', stopped: 'Stopped (the server may still be generating)', stoppedEmpty: ', nothing generated', retry: 'Retry', copy: 'Copy', regenerate: 'Regenerate', fav: 'Favorite', faved: 'Favorited',
+    degraded: 'Returned in one piece', stopped: 'Stopped (the server may still be generating)', stoppedEmpty: ', nothing generated', interrupted: 'Interrupted: the connection dropped or no new text arrived for a while. Above is what was received', retry: 'Retry', copy: 'Copy', regenerate: 'Regenerate', fav: 'Favorite', faved: 'Favorited',
     sessions: 'Chats', newSession: 'New chat', noSessions: 'No chats yet. Send a message and one is created automatically',
     pickModel: 'Choose a model', modelHint: 'Takes effect on the next request and is remembered.',
     settingsTitle: 'Chat settings', systemPrompt: 'System prompt', customTitle: 'Custom prompts', namePlaceholder: 'Name (up to 10 characters, optional)',

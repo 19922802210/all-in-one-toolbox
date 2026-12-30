@@ -49,18 +49,23 @@ createPage({
       return;
     }
     this.tpl = tpl;
-    wx.setNavigationBarTitle({ title: tpl.name });
+    this.$setNavTitle();
     // 先放下拉默认值，再用草稿覆盖
     this.values = Object.assign(L.defaultValues(tpl), L.restoreDraft(tpl, storage.getDraft(L.draftName(tpl.id))));
     storage.pushRecent(L.recentEntry(tpl));
     this.setData({ state: 'ready', tplName: tpl.name, tplDesc: tpl.desc, fields: L.fieldRows(tpl, this.values) });
   },
 
+  // 导航栏标题用模板名（随语言变化）
+  navTitle() {
+    return this.tpl ? this.tpl.name : '';
+  },
+
   // 切换语言：模板名称、字段标签、选项都换成当前语言；下拉值按序号换成对应选项
   onLangChange() {
     if (!this.tpl) return;
     this.values = L.normalizeSelects(this.tpl, this.values);
-    wx.setNavigationBarTitle({ title: this.tpl.name });
+    // 标题由 utils/page 的 $syncLang 按 navTitle() 刷新（只改前台页面）
     this.setData({ tplName: this.tpl.name, tplDesc: this.tpl.desc, fields: L.fieldRows(this.tpl, this.values) });
   },
 

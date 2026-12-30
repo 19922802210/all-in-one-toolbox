@@ -23,6 +23,7 @@ module.exports = {
     notBackup: 'This is not a backup file from this app', schema: 'Backup version is not supported', tooBig: 'Backup is larger than 5 MB',
     settingsMissing: 'Settings are missing', customPrompts: 'Custom prompts have a wrong format', lang: 'Language setting has a wrong format', sessions: 'Chats have a wrong format', messages: 'Messages have a wrong format',
     favs: 'Favorites have a wrong format', gallery: 'Gallery has a wrong format', recent: 'Recent items have a wrong format', usage: 'Usage has a wrong format', drafts: 'Drafts have a wrong format',
+    allInvalid: 'Every entry in this backup is malformed, so it was not imported', wipeFailed: 'Could not clear the old data', rollbackFailed: '. The rollback did not fully succeed either: {n} items could not be restored. Do not clear the mini program data. Import a backup again, or restart and check',
     shareUnsupported: 'This WeChat version cannot share files. Please use copy', writeFailed: 'Could not write the file', readFailed: 'Could not read the file'
   },
   errors: {
@@ -37,6 +38,7 @@ module.exports = {
     E_NET: 'No network. Check your connection and retry',
     E_SERVER: 'The service had an error. Please try again later',
     E_EMPTY: 'The model returned nothing. Please retry or rephrase',
+    E_NO_STREAM: 'The request was sent, but no streamed text came back. It was not resent automatically to avoid being charged twice. Tap Retry if you still need it',
     E_STORAGE: 'Local storage is full. Clear some history in Settings',
     E_UNKNOWN: 'Something went wrong. Please retry'
   },

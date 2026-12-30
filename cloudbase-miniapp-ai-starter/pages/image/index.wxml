@@ -36,6 +36,12 @@
         <view class="gen-err" wx:if="{{genError}}">{{genError.text}}{{genError.retryable ? t.retryTail : ''}}</view>
       </view>
 
+      <!-- 已生成但没能写入画廊的图片：照常显示，提示保存失败 -->
+      <view class="card" wx:if="{{latest}}">
+        <image class="latest-pic press" src="{{latest.src}}" mode="widthFix" bindtap="onPreviewLatest" />
+        <view class="hint pad-top warn">{{t.notInGallery}}</view>
+      </view>
+
       <!-- 生成中的占位 -->
       <view class="card" wx:if="{{generating}}">
         <dl-skeleton image="{{true}}" ratio="{{skeletonRatio}}" rows="1" theme="{{theme}}" />

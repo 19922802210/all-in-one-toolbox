@@ -4,6 +4,13 @@ const i18n = require('./i18n');
 const guard = require('./guard');
 const clipboard = require('./clipboard');
 
+// wx.setNavigationBarTitle 只作用于当前显示的页面：后台页面收到语言切换时不能调用，否则会改掉前台页面的标题
+const isCurrentPage = (page) => {
+  if (typeof getCurrentPages !== 'function') return true;
+  const pages = getCurrentPages();
+  return !pages.length || pages[pages.length - 1] === page;
+};
+
 const TAB_PATHS = ['/pages/home/index', '/pages/chat/index', '/pages/image/index', '/pages/tools/index', '/pages/mine/index'];
 
 function createPage(options) {
@@ -20,12 +27,19 @@ function createPage(options) {
   delete page.onLangChange;
   page.data = Object.assign({ theme: 'light', themeClass: 'theme-light', locks: {}, lang: i18n.getLang(), t: i18n.dict(sections) }, options.data);
 
-  // 刷新本页文案和导航栏标题；页面自己的 onLangChange 负责重算 JS 里拼出来的文案
-  page.$syncLang = function () {
+  // 按当前语言设置本页导航栏标题。页面可提供 navTitle() 返回动态标题（如文案编辑页用模板名），返回空则用静态标题
+  page.$setNavTitle = function () {
+    const dynamic = typeof options.navTitle === 'function' ? options.navTitle.call(this) : '';
+    const title = dynamic || (options.navTitleKey ? i18n.t(options.navTitleKey) : (this.data.t || {}).navTitle);
+    if (title && wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title, fail() {} });
+  };
+
+  // 刷新本页文案和导航栏标题；页面自己的 onLangChange 负责重算 JS 里拼出来的文案。
+  // force：onLoad/onShow 时本页一定在前台；监听触发时只有前台页面改标题，后台页面等 onShow 再改
+  page.$syncLang = function (force) {
     const t = i18n.dict(sections);
     this.setData({ lang: i18n.getLang(), t });
-    const title = options.navTitleKey ? i18n.t(options.navTitleKey) : t.navTitle;
-    if (title && wx.setNavigationBarTitle) wx.setNavigationBarTitle({ title, fail() {} });
+    if (force === true || isCurrentPage(this)) this.$setNavTitle();
     if (own.onLangChange) own.onLangChange.call(this, i18n.getLang());
   };
 
@@ -53,7 +67,7 @@ function createPage(options) {
     this._hideListener = () => { if (this.onLeave) this.onLeave(); };
     if (wx.onAppHide) wx.onAppHide(this._hideListener);
     this.$syncTheme();
-    this.$syncLang();
+    this.$syncLang(true);
     if (own.onLoad) own.onLoad.call(this, query);
   };
 
@@ -65,8 +79,10 @@ function createPage(options) {
       const bar = this.getTabBar();
       if (bar) bar.setData({ selected: options.tabIndex, theme: t });
     }
-    // 语言可能在别的页面里改过：回到本页时补一次同步
-    if (this.data.lang !== i18n.getLang()) this.$syncLang();
+    // 语言可能在别的页面里改过：回到本页时补一次同步。
+    // 后台页面收到切换通知时文案已更新但没改标题，所以每次显示都重设一次标题
+    if (this.data.lang !== i18n.getLang()) this.$syncLang(true);
+    else this.$setNavTitle();
     if (own.onShow) own.onShow.call(this);
   };
 

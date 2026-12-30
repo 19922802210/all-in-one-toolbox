@@ -21,3 +21,6 @@
 .cap { display: flex; align-items: center; margin-top: 10rpx; }
 .cap-text { flex: 1; min-width: 0; font-size: 24rpx; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .more { padding: 4rpx 16rpx; font-size: 32rpx; color: var(--text-2); }
+
+/* 没能写入画廊的图片 */
+.latest-pic { width: 100%; border-radius: 16rpx; display: block; }

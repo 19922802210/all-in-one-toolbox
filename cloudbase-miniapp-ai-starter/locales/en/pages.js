@@ -66,7 +66,7 @@ module.exports = {
     verifyFailed: 'Validation failed. Your data is unchanged', confirmTitle: 'Confirm import', confirmBtn: 'Import',
     importFailedResult: 'Import failed and your original data was restored: {err}', importFailedToast: 'Import failed. Original data restored', importDone: 'Import succeeded and your data is restored. Image files are not in backups, so regenerate them if you need them.', importOk: 'Import succeeded',
     empty: 'Nothing to import. Paste the backup JSON or pick a file first', badJson: 'Not valid JSON. The copy may be incomplete', importFailed: 'Import failed', sep: '; ',
-    sumSessions: '{s} chats, {m} messages', sumFavs: '{n} favorites', sumGallery: '{n} image records (image files are not in backups)', sumExported: 'Exported at {t}',
+    sumSessions: '{s} chats, {m} messages', sumFavs: '{n} favorites', sumGallery: '{n} image records (image files are not in backups)', sumExported: 'Exported at {t}', sumSkipped: '{n} malformed entries will be skipped',
     confirmTail: 'Importing overwrites all existing data. Continue?'
   },
   usage: {

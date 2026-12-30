@@ -16,7 +16,7 @@
 3. 提交前在仓库根目录本地跑通：
 
    ```bash
-   npm install
+   npm ci                 # 按 package-lock.json 安装，与 CI 一致
    npm run lint           # 0 报错 0 警告
    node --test            # 全部通过
    node scripts/check.js  # 静态自检通过

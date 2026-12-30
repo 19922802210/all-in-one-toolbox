@@ -8,3 +8,4 @@
 .step-text { flex: 1; font-size: 26rpx; color: var(--text-2); line-height: 1.6; }
 .copy { display: flex; align-items: center; gap: 8rpx; margin-top: 24rpx; font-size: 26rpx; color: var(--primary-2); }
 .clear { text-align: center; color: var(--danger); font-size: 28rpx; padding: 8rpx 0; }
+.para.warn { color: var(--warn); }
