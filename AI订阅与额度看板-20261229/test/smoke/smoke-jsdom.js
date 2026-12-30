@@ -18,6 +18,14 @@ const dump = w => { const o = {}; for (let i = 0; i < w.localStorage.length; i++
 let w = boot();
 const $ = id => w.document.getElementById(id);
 assert(!$('empty').hidden && /还没有平台/.test($('empty').textContent), '空状态');
+// 界面打磨：空状态里有可用按钮；主题按钮三态循环并显示当前状态
+assert($('loading').hidden, '加载状态在渲染后隐藏');
+assert.strictEqual($('empty').querySelectorAll('.state-actions button').length, 3, '空状态有 3 个操作按钮');
+assert.strictEqual($('btnTheme').textContent, '主题：跟随系统');
+$('btnTheme').click(); assert.strictEqual($('btnTheme').textContent, '主题：浅色'); assert.strictEqual(w.document.documentElement.getAttribute('data-theme'), 'light');
+$('btnTheme').click(); assert.strictEqual($('btnTheme').textContent, '主题：深色'); assert.strictEqual(w.document.documentElement.getAttribute('data-theme'), 'dark');
+assert.strictEqual(w.localStorage.getItem('ai-quota-board:theme'), 'dark');
+$('btnTheme').click(); assert.strictEqual($('btnTheme').textContent, '主题：跟随系统'); assert.strictEqual(w.localStorage.getItem('ai-quota-board:theme'), null);
 $('btnDemo').click();
 assert.strictEqual(w.document.querySelectorAll('.card').length, 5, '演示 5 张');
 assert(w.document.querySelector('.card.lv-red') && w.document.querySelector('.card.lv-yellow') && w.document.querySelector('.card.lv-expired'), '红黄灰');
@@ -38,6 +46,7 @@ const q = w.document.getElementById('q'); q.value = '测试'; q.dispatchEvent(ne
 assert.strictEqual(w.document.querySelectorAll('.card').length, 1);
 q.value = '不存在'; q.dispatchEvent(new w.Event('input'));
 assert(/没有符合/.test(w.document.getElementById('empty').textContent));
+{ const clr = w.document.querySelector('#empty .state-actions button'); assert(clr && /清除/.test(clr.textContent), '筛选为空时有清除按钮'); }
 // 导入坏 JSON
 w.document.getElementById('btnImport').click(); w.document.getElementById('impText').value = '{坏';
 w.document.getElementById('impForm').dispatchEvent(new w.Event('submit', { cancelable: true }));

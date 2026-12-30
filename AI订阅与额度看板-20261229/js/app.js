@@ -5,7 +5,7 @@
   var MEMORY_TIP = '浏览器存储不可用或已写满，最近的修改只保存在本页内存，刷新会丢失。请先导出 JSON 备份。';
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
-  function toast(msg) { var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(function () { t.hidden = true; }, 2600); }
+  function toast(msg) { var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(function () { t.hidden = true; }, 3000); }
   // 防重复点击：同一按钮执行期间禁用（只适用于不会被重新渲染的固定按钮）
   function guard(btn, fn) { if (btn.disabled) return; btn.disabled = true; try { fn(); } finally { setTimeout(function () { btn.disabled = false; }, 400); } }
   // 卡片按钮每次渲染都会重建，禁用旧按钮无效；改为按「动作 + 卡片 id」加时间锁
@@ -54,11 +54,28 @@
     $('loading').hidden = true;
     if (!shown.length) {
       list.hidden = true; empty.hidden = false;
-      empty.textContent = items.length ? '没有符合搜索或筛选条件的平台' : '还没有平台。点「新增平台」或「载入演示数据」开始。';
+      renderEmpty(empty, !!items.length);
       return;
     }
     empty.hidden = true; list.hidden = false;
     shown.forEach(function (x) { list.appendChild(card(x)); });
+  }
+  // 空状态：图标 + 说明 + 可用的操作按钮（按钮直接复用顶栏按钮的处理函数）
+  function stateBtn(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; }
+  function renderEmpty(box, filtered) {
+    box.textContent = ''; box.className = 'state state-empty';
+    box.appendChild(el('div', 'state-icon', filtered ? '🔍' : '🗂')).setAttribute('aria-hidden', 'true');
+    var acts = el('div', 'state-actions');
+    if (filtered) {
+      box.appendChild(el('p', '', '没有符合搜索或筛选条件的平台'));
+      acts.appendChild(stateBtn('清除搜索和筛选', '', function () { $('q').value = ''; $('cat').value = 'all'; view.q = ''; view.category = 'all'; renderList(); $('q').focus(); }));
+    } else {
+      box.appendChild(el('p', '', '还没有平台。点「新增平台」或「载入演示数据」开始。'));
+      acts.appendChild(stateBtn('+ 新增平台', 'primary', function () { $('btnAdd').click(); }));
+      acts.appendChild(stateBtn('载入演示数据', '', function () { $('btnDemo').click(); }));
+      acts.appendChild(stateBtn('导入 JSON', '', function () { $('btnImport').click(); }));
+    }
+    box.appendChild(acts);
   }
   function card(x) {
     var cd = Core.countdown(x.expireDate), c = el('article', 'card lv-' + cd.level);
@@ -167,14 +184,23 @@
   $('cat').onchange = function () { view.category = this.value; renderList(); };
   $('sort').onchange = function () { view.sort = this.value; renderList(); };
 
-  // ---- 主题 ----
-  function setTheme(t) { document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('ai-quota-board:theme', t); } catch (e) {} }
-  $('btnTheme').onclick = function () { setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); };
-  (function () {
-    var t = null; try { t = localStorage.getItem('ai-quota-board:theme'); } catch (e) {}
-    if (t !== 'dark' && t !== 'light') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  // ---- 主题：跟随系统 / 浅色 / 深色 三态，按钮显示当前状态 ----
+  // 存储沿用旧键 ai-quota-board:theme：'light' / 'dark' 为手动选择，没有值或 'auto' 为跟随系统（旧版只存 light/dark，可直接兼容）
+  var THEME_KEY = 'ai-quota-board:theme', THEME_NAMES = { auto: '跟随系统', light: '浅色', dark: '深色' };
+  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function themePref() { var t = null; try { t = localStorage.getItem(THEME_KEY); } catch (e) {} return t === 'light' || t === 'dark' ? t : 'auto'; }
+  function applyTheme() {
+    var pref = themePref(), t = pref === 'auto' ? (mq && mq.matches ? 'dark' : 'light') : pref;
     document.documentElement.setAttribute('data-theme', t);
-  })();
+    var b = $('btnTheme'); b.textContent = '主题：' + THEME_NAMES[pref]; b.setAttribute('aria-label', '切换主题，当前：' + THEME_NAMES[pref]);
+  }
+  $('btnTheme').onclick = function () {
+    var next = { auto: 'light', light: 'dark', dark: 'auto' }[themePref()];
+    try { if (next === 'auto') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, next); } catch (e) { toast('无法保存主题设置，本次仅临时生效'); document.documentElement.setAttribute('data-theme', next === 'dark' ? 'dark' : 'light'); return; }
+    applyTheme(); toast('主题：' + THEME_NAMES[next]);
+  };
+  if (mq) { var onSys = function () { if (themePref() === 'auto') applyTheme(); }; if (mq.addEventListener) mq.addEventListener('change', onSys); else if (mq.addListener) mq.addListener(onSys); }
+  applyTheme();
 
   // ---- 读取并规范化（防止手改或旧版数据里有缺字段、错类型、javascript: 链接） ----
   function loadItems(first) {
@@ -205,6 +231,12 @@
     store = Store.create(st); loadItems(true);
     render();
   } catch (e) {
-    $('loading').hidden = true; $('empty').hidden = false; $('empty').className = 'state error'; $('empty').textContent = '加载失败：' + e.message;
+    // 错误状态：说明原因，并给出可用的重试和导入备份
+    var box = $('empty'); $('loading').hidden = true; box.hidden = false; box.className = 'state state-error error'; box.textContent = '';
+    box.appendChild(el('p', '', '加载失败：' + e.message));
+    var acts = el('div', 'state-actions');
+    acts.appendChild(stateBtn('重新加载', 'primary', function () { location.reload(); }));
+    acts.appendChild(stateBtn('导入 JSON 备份', '', function () { $('btnImport').click(); }));
+    box.appendChild(acts);
   }
 })();
