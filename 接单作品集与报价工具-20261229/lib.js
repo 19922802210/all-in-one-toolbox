@@ -1,10 +1,19 @@
 /* 纯逻辑：不依赖 DOM，可在 Node 中测试 */
 (function (root) {
   'use strict';
+  // 界面提示走 i18n.js 的字典；Node 单测里 require，浏览器里由 i18n.js 先挂到 window.I18N
+  var I18N = typeof module !== 'undefined' && module.exports ? require('./i18n.js') : root.I18N;
+  var t = I18N.t;
 
   var SERVICES = ['Logo', '品牌识别', '海报', '其他'];
   // 英文名用于报价文案
   var SERVICE_EN = { 'Logo': 'Logo Design', '品牌识别': 'Brand Identity', '海报': 'Poster Design', '其他': 'Custom Design' };
+  /* 数据里存的是中文枚举值（服务类型/作品分类、订单状态），格式不变；界面显示时按下面的映射查字典，
+     未知值原样显示 */
+  var SERVICE_CODE = { 'Logo': 'logo', '品牌识别': 'brand', '海报': 'poster', '其他': 'misc' };
+  var STATUS_CODE = { '待付款': 'unpaid', '进行中': 'inProgress', '待交付': 'toDeliver', '已完成': 'done', '已取消': 'cancelled' };
+  function svcLabel(s) { return has(SERVICE_CODE, s) ? t('svc.' + SERVICE_CODE[s]) : String(s); }
+  function statusLabel(s) { return has(STATUS_CODE, s) ? t('status.' + STATUS_CODE[s]) : String(s); }
   // 默认设置：单价为每个交付物；stdDays 为标准交付天数
   var DEFAULT_PRICES = {
     currency: 'USD', includedRevisions: 2, revisionRate: 10, rushRate: 30,
@@ -76,18 +85,18 @@
     var warnings = [];
 
     var qty = toNum(input.qty);
-    if (isNaN(qty) || qty < 1) { if (!(input.qty === '' || input.qty == null)) warnings.push('交付物数量至少为 1，已按 1 计算'); qty = 1; }
-    else if (!Number.isInteger(qty)) { qty = Math.ceil(qty); warnings.push('交付物数量须为整数，已向上取整为 ' + qty); }
+    if (isNaN(qty) || qty < 1) { if (!(input.qty === '' || input.qty == null)) warnings.push(t('warn.qtyMin')); qty = 1; }
+    else if (!Number.isInteger(qty)) { qty = Math.ceil(qty); warnings.push(t('warn.qtyInt', { n: qty })); }
 
     var revisions = toNum(input.revisions);
     if (isNaN(revisions)) revisions = 0;
-    else if (revisions < 0) { revisions = 0; warnings.push('修改次数不能为负，已按 0 计算'); }
-    else if (!Number.isInteger(revisions)) { revisions = Math.ceil(revisions); warnings.push('修改次数须为整数，已向上取整为 ' + revisions); }
+    else if (revisions < 0) { revisions = 0; warnings.push(t('warn.revNeg')); }
+    else if (!Number.isInteger(revisions)) { revisions = Math.ceil(revisions); warnings.push(t('warn.revInt', { n: revisions })); }
 
     var days = toNum(input.days);
     if (isNaN(days)) days = it.stdDays;
-    else if (days < 1) { days = 1; warnings.push('交付天数至少 1 天，已按 1 天计算'); }
-    else if (!Number.isInteger(days)) { days = Math.floor(days); warnings.push('交付天数须为整数，已向下取整为 ' + days); }
+    else if (days < 1) { days = 1; warnings.push(t('warn.daysMin')); }
+    else if (!Number.isInteger(days)) { days = Math.floor(days); warnings.push(t('warn.daysInt', { n: days })); }
 
     var base = it.unit * qty;
     var extra = Math.max(0, revisions - p.includedRevisions);
@@ -97,7 +106,7 @@
     var total = round2((base + revisionFee) * (rush ? 1 + p.rushRate / 100 : 1));
     var low = round5(total * 0.9), high = round5(total * 1.2);
     if (total > 0) { low = Math.max(5, low); high = Math.max(low, high); }
-    else warnings.push('单价为 0，报价为 0，请在「单价与规则设置」中填写单价');
+    else warnings.push(t('warn.zeroPrice'));
     return {
       service: input.service, qty: qty, revisions: revisions, days: days, stdDays: it.stdDays,
       rush: rush, manualRush: manualRush, autoRush: autoRush,
@@ -211,12 +220,12 @@
   }
   /* 校验备份：结构、版本；逐条清洗，丢弃无效记录并计数 */
   function normalizeBackup(d, genId) {
-    if (!d || typeof d !== 'object' || Array.isArray(d)) return { ok: false, error: '不是有效的备份文件' };
-    if (d.app !== 'freelance-kit') return { ok: false, error: '不是本工具导出的备份文件' };
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return { ok: false, error: t('bk.notBackup') };
+    if (d.app !== 'freelance-kit') return { ok: false, error: t('bk.otherApp') };
     var v = d.version == null ? 1 : d.version;
-    if (!Number.isInteger(v) || v < 1) return { ok: false, error: '备份版本号无效' };
-    if (v > BACKUP_VERSION) return { ok: false, error: '备份来自更新版本（v' + v + '），请先更新本工具' };
-    if (!Array.isArray(d.works) || !Array.isArray(d.orders)) return { ok: false, error: '备份缺少作品或订单数据' };
+    if (!Number.isInteger(v) || v < 1) return { ok: false, error: t('bk.badVersion') };
+    if (v > BACKUP_VERSION) return { ok: false, error: t('bk.newer', { v: v }) };
+    if (!Array.isArray(d.works) || !Array.isArray(d.orders)) return { ok: false, error: t('bk.missing') };
     var w = normalizeList(d.works, normalizeWork, genId), o = normalizeList(d.orders, normalizeOrder, genId);
     return {
       ok: true, dropped: w.dropped + o.dropped,
@@ -225,21 +234,26 @@
   }
 
   var DEFAULT_TEMPLATES = [
-    { id: 'confirm', title: '接单确认', body: 'Hi {name},\n\nThank you for choosing me for "{project}"! I\'m happy to confirm your order.\n\nTo get started, please send me any reference materials, brand assets or examples you like. I will share the first draft according to the agreed schedule.\n\nBest regards' },
-    { id: 'brief', title: '需求确认', body: 'Hi {name},\n\nBefore I start "{project}", could you please confirm a few details?\n\n1. Preferred style, colors and any references\n2. Where the design will be used (print, web, social media)\n3. Required file formats and sizes\n4. Any text or logo files you want included\n\nOnce I have these, I will get started right away.\n\nBest regards' },
-    { id: 'draft', title: '初稿交付', body: 'Hi {name},\n\nThe first draft of "{project}" is ready. Please find it attached.\n\nTake your time to review it and let me know what you think. I\'m happy to make adjustments within the agreed number of revisions.\n\nBest regards' },
-    { id: 'revision', title: '修改说明', body: 'Hi {name},\n\nThank you for your feedback on "{project}". A quick note on revisions: your package includes a set number of revision rounds, and any additional rounds are billed separately at the agreed rate.\n\nIt would help if you could send all your changes in one message so I can handle them together. I will send the updated version as soon as possible.\n\nBest regards' },
-    { id: 'delay', title: '延期说明', body: 'Hi {name},\n\nI\'m sorry, but I need a little more time to finish "{project}" to the quality you expect, so it will be slightly later than the original deadline.\n\nI will send you an updated delivery date within 24 hours and keep you posted on progress. Thank you for your patience and understanding.\n\nBest regards' },
-    { id: 'final', title: '交付完成', body: 'Hi {name},\n\nThe final files for "{project}" are attached, in all the formats we agreed on.\n\nIt was a pleasure working with you! If you have any trouble opening the files, just let me know.\n\nBest regards' },
-    { id: 'review', title: '邀请反馈', body: 'Hi {name},\n\nThank you again for working with me on "{project}". If you have a moment, I would appreciate your honest feedback about your experience. It helps me keep improving my service.\n\nIf you need anything else in the future, feel free to reach out.\n\nBest regards' },
-    { id: 'decline', title: '婉拒接单', body: 'Hi {name},\n\nThank you very much for thinking of me for "{project}". Unfortunately, my schedule is fully booked at the moment, so I\'m not able to take it on.\n\nI wish you the best with your project, and please feel free to contact me again in the future.\n\nBest regards' }
+    { id: 'confirm', body: 'Hi {name},\n\nThank you for choosing me for "{project}"! I\'m happy to confirm your order.\n\nTo get started, please send me any reference materials, brand assets or examples you like. I will share the first draft according to the agreed schedule.\n\nBest regards' },
+    { id: 'brief', body: 'Hi {name},\n\nBefore I start "{project}", could you please confirm a few details?\n\n1. Preferred style, colors and any references\n2. Where the design will be used (print, web, social media)\n3. Required file formats and sizes\n4. Any text or logo files you want included\n\nOnce I have these, I will get started right away.\n\nBest regards' },
+    { id: 'draft', body: 'Hi {name},\n\nThe first draft of "{project}" is ready. Please find it attached.\n\nTake your time to review it and let me know what you think. I\'m happy to make adjustments within the agreed number of revisions.\n\nBest regards' },
+    { id: 'revision', body: 'Hi {name},\n\nThank you for your feedback on "{project}". A quick note on revisions: your package includes a set number of revision rounds, and any additional rounds are billed separately at the agreed rate.\n\nIt would help if you could send all your changes in one message so I can handle them together. I will send the updated version as soon as possible.\n\nBest regards' },
+    { id: 'delay', body: 'Hi {name},\n\nI\'m sorry, but I need a little more time to finish "{project}" to the quality you expect, so it will be slightly later than the original deadline.\n\nI will send you an updated delivery date within 24 hours and keep you posted on progress. Thank you for your patience and understanding.\n\nBest regards' },
+    { id: 'final', body: 'Hi {name},\n\nThe final files for "{project}" are attached, in all the formats we agreed on.\n\nIt was a pleasure working with you! If you have any trouble opening the files, just let me know.\n\nBest regards' },
+    { id: 'review', body: 'Hi {name},\n\nThank you again for working with me on "{project}". If you have a moment, I would appreciate your honest feedback about your experience. It helps me keep improving my service.\n\nIf you need anything else in the future, feel free to reach out.\n\nBest regards' },
+    { id: 'decline', body: 'Hi {name},\n\nThank you very much for thinking of me for "{project}". Unfortunately, my schedule is fully booked at the moment, so I\'m not able to take it on.\n\nI wish you the best with your project, and please feel free to contact me again in the future.\n\nBest regards' }
   ];
+
+  // 模板标题是界面文字，按当前语言从字典取（tpl.title.<id>）；正文是发给客户的英文，不随界面语言变化
+  DEFAULT_TEMPLATES.forEach(function (d) {
+    Object.defineProperty(d, 'title', { enumerable: true, get: function () { return t('tpl.title.' + d.id); } });
+  });
 
   var api = { SERVICES: SERVICES, SERVICE_EN: SERVICE_EN, DEFAULT_PRICES: DEFAULT_PRICES, ORDER_STATUS: ORDER_STATUS,
     BACKUP_VERSION: BACKUP_VERSION, DEFAULT_TEMPLATES: DEFAULT_TEMPLATES, calcQuote: calcQuote, quoteText: quoteText,
     fillVars: fillVars, isOverdue: isOverdue, isDueToday: isDueToday, sortOrders: sortOrders, todayStr: todayStr,
     round5: round5, fmtMoney: fmtMoney, isValidCurrency: isValidCurrency, toNum: toNum, normalizePrices: normalizePrices,
     normalizeWork: normalizeWork, normalizeOrder: normalizeOrder, normalizeTpls: normalizeTpls, normalizeList: normalizeList,
-    normalizeBackup: normalizeBackup, isSafeImg: isSafeImg };
+    normalizeBackup: normalizeBackup, isSafeImg: isSafeImg, svcLabel: svcLabel, statusLabel: statusLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FK = api;
 })(typeof window !== 'undefined' ? window : globalThis);
