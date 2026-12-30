@@ -1,8 +1,8 @@
 请帮我开发一个完整、精美、功能丰富的微信小程序「丁老板工具箱」，用 Kiro 的 spec 模式先写 requirements / design / tasks 再动手实现，不要只做一个能跑的 demo，要按可长期自用的成品标准做。完成后把完整项目打包好（本地文件夹 + zip），我自己上传 GitHub；README 写清导入微信开发者工具、填 AppID、上传体验版的步骤。
 
 背景：
-- 小程序已注册，原始 ID gh_bccbdb768d07，服务类目「工具 > 信息查询」，个人主体，第一版只做体验版自用，不考虑正式发布审核。
-- 已开通腾讯云 CloudBase 环境，环境 ID：dinglaoban-toolbox-d9c9jaf1c6ffc（上海），个人版 40,000 资源点/月。
+- 小程序已注册，原始 ID <原始ID，已掩码>，服务类目「工具 > 信息查询」，个人主体，第一版只做体验版自用，不考虑正式发布审核。
+- 已开通腾讯云 CloudBase 环境，环境 ID：<ENV_ID，已掩码，真实值只在 综合工具箱-20261229/app.js>（上海），个人版 40,000 资源点/月。
 - 已领取小程序成长计划 AI 资源包：10 亿 Token + 10 万张生图。赠送额度只认小程序基础库、小程序调用的云函数/云托管、云开发控制台三类来源。
 - 严禁做 API 网关、反代、转发 access token、把额度转成外部 OpenAI 兼容接口等绕过来源治理的事情；只做小程序内正常调用。
 - 不要写任何 API Key、AppSecret、密码到代码或仓库里；不要开通任何付费服务；第一版纯小程序端调用，不部署云函数、不建云数据库（历史记录存本地 storage，避免消耗资源点）。
@@ -29,7 +29,7 @@
 7. 全局：统一 toast/loading/空状态/错误状态组件；调用失败显示错误码与人话提示（如额度、网络、基础库版本）；防重复点击；所有列表长按菜单（复制/删除/收藏）。
 
 技术要求：
-- app.js 里 wx.cloud.init({ env: 'dinglaoban-toolbox-d9c9jaf1c6ffc', traceUser: true })。
+- app.js 里 wx.cloud.init({ env: '<ENV_ID，已掩码，真实值只在 综合工具箱-20261229/app.js>', traceUser: true })。
 - 生文调用：const model = wx.cloud.extend.AI.createModel('cloudbase'); await model.generateText({ model: 'hy4-flash', messages: [...] })。先查官方文档确认流式写法和参数（温度等），查不到就降级实现并在 README 注明。模型名只用 hy4-flash、hy4、deepseek-v4.1-flash、deepseek-v4.1-flash-1017，不要用已下线的 hy3/hy4-preview。
 - 生图调用：wx.cloud.extend.AI.createModel({ modelName: 'hy-image-v3.5-preview', modelPath: 'cloudbase/wand/hunyuan-image/v35-generation' })，按官方文档实现。
 - project.config.json 里 libVersion 设为 3.17.4 或更高（生图需要），appid 留占位，README 说明导入时填自己的 AppID。
