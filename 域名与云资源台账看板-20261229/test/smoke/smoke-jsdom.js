@@ -113,5 +113,7 @@ assert(saved.includes('full1.example.com') && saved.includes('full2.example.com'
 w.document.querySelector('[data-tab=cloud]').click();
 $('btnAdd').click(); setField('name', '连按云'); submit(); submit();
 assert.strictEqual([...cards()].filter(c => c.querySelector('h3').textContent === '连按云').length, 1, '连按保存只新增一条');
+// hidden 属性不能被 .grid/.toolbar 的 display 覆盖(真实浏览器里汇总页曾仍显示卡片;jsdom 不算样式,这里检查规则存在)
+assert(/\[hidden\]\{display:none!important\}/.test(fs.readFileSync(path.join(root, 'css/style.css'), 'utf8')), 'hidden 规则');
 wins.forEach(x => x.close());
 console.log('冒烟通过');
