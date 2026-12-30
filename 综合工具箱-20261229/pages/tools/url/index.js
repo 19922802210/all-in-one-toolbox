@@ -10,6 +10,7 @@ createPage({
     output: '',
     error: '',
     mode: 'component', // 仅 URL 页使用：component 分量模式 / full 整串模式
+    plusSpace: true, // 解码时把 + 当空格（表单和查询串的写法），与网页版一致
     modes: [
       { id: 'component', name: '参数值（全部转义）' },
       { id: 'full', name: '整条网址（保留 : / ? & =）' }
@@ -28,9 +29,13 @@ createPage({
     this.setData({ mode: e.currentTarget.dataset.id });
   },
 
+  onTogglePlus() {
+    this.setData({ plusSpace: !this.data.plusSpace });
+  },
+
   // 执行：action 为 encode / decode
   run(action) {
-    const r = L.run(this.data.input, action, this.data.mode);
+    const r = L.run(this.data.input, action, this.data.mode, { plusSpace: this.data.plusSpace });
     if (!r.ok) {
       this.setData({ error: r.message, output: '' });
       return;

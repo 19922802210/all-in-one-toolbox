@@ -140,6 +140,19 @@ const TEMPLATES = [
 
 const CATEGORIES = ['办公', '营销', '语言'];
 
+// 生成温度（2026-12 第二轮，L11）：按模板类型给默认值，不跟随设置页的「对话参数」。
+// 办公文书要求稳定、不编造，取 0.5；营销文案需要多给几种说法，取 0.9；
+// 翻译要忠实原文，取 0.3；润色在保留原意的前提下改写，取 0.5。
+const CATEGORY_TEMPERATURE = { 办公: 0.5, 营销: 0.9, 语言: 0.5 };
+const TEMPLATE_TEMPERATURE = { translate: 0.3 };
+const DEFAULT_TEMPERATURE = 0.7;
+TEMPLATES.forEach((t) => {
+  if (typeof t.temperature !== 'number') {
+    t.temperature = TEMPLATE_TEMPERATURE[t.id] !== undefined ? TEMPLATE_TEMPERATURE[t.id]
+      : CATEGORY_TEMPERATURE[t.category] !== undefined ? CATEGORY_TEMPERATURE[t.category] : DEFAULT_TEMPERATURE;
+  }
+});
+
 const getTemplate = (id) => TEMPLATES.find((t) => t.id === id) || null;
 
-module.exports = { TEMPLATES, CATEGORIES, getTemplate };
+module.exports = { TEMPLATES, CATEGORIES, getTemplate, DEFAULT_TEMPERATURE };

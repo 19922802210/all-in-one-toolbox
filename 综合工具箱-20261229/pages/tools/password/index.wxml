@@ -18,13 +18,12 @@
       <view class="lab">结果（长按可选中）</view>
       <text class="out mono pwd" user-select>{{password}}</text>
       <view class="hint">强度：{{strength}}</view>
-      <view class="warnbox" wx:if="{{sourceNote}}">{{sourceNote}}</view>
       <view class="acts">
         <button class="btn" bindtap="onCopy">复制密码</button>
         <button class="btn ghost" disabled="{{locks.gen}}" bindtap="onGenerate">换一个</button>
       </view>
     </view>
-    <view class="hint">密码只在本机生成，不保存、不上传</view>
+    <view class="hint">密码只在本机生成，不保存、不上传。随机数来自系统安全随机数接口，拿不到时不会生成</view>
   </view>
   <dl-toast id="dl-toast" />
   <dl-menu id="dl-menu" />

@@ -11,6 +11,7 @@ createPage({
     state: 'loading', // loading | ready | error
     errorInfo: { code: '', message: '' },
     tplName: '',
+    tempNote: '', // 本模板的生成温度说明
     tplDesc: '',
     fields: [],
     generating: false,
@@ -50,7 +51,7 @@ createPage({
     // 先放下拉默认值，再用草稿覆盖
     this.values = Object.assign(L.defaultValues(tpl), L.restoreDraft(tpl, storage.getDraft(L.draftName(tpl.id))));
     storage.pushRecent(L.recentEntry(tpl));
-    this.setData({ state: 'ready', tplName: tpl.name, tplDesc: tpl.desc, fields: L.fieldRows(tpl, this.values) });
+    this.setData({ state: 'ready', tplName: tpl.name, tplDesc: tpl.desc, tempNote: L.temperatureNote(tpl), fields: L.fieldRows(tpl, this.values) });
   },
 
   // 找不到模板时「返回」：有上一页就返回，否则回文案列表

@@ -1,5 +1,5 @@
 // 文案工坊：纯函数（不访问 wx，Node 里可直接测试）
-const { TEMPLATES, CATEGORIES, getTemplate } = require('../../config/copy-templates');
+const { TEMPLATES, CATEGORIES, getTemplate, DEFAULT_TEMPERATURE } = require('../../config/copy-templates');
 
 const ALL = '全部';
 const MAX_FIELD_CHARS = 2000; // 单个表单字段上限
@@ -85,9 +85,22 @@ function recentEntry(template) {
   return { key: `copy:${template.id}`, type: 'copy', title: template.name, path: `/pages/copy/editor/index?id=${template.id}` };
 }
 
+// 模板的生成温度：模板里配了就用，否则 0.7（见 config/copy-templates.js 的说明）
+function templateTemperature(template) {
+  const t = template && template.temperature;
+  return typeof t === 'number' && t >= 0 && t <= 1 ? t : DEFAULT_TEMPERATURE;
+}
+
+// 编辑页上的说明文字
+function temperatureNote(template) {
+  const t = templateTemperature(template);
+  const feel = t <= 0.4 ? '偏稳，尽量忠实原文' : t <= 0.6 ? '偏稳，不随意发挥' : '偏灵活，每次说法会不一样';
+  return `本模板生成温度 ${t.toFixed(1)}（${feel}），不受设置页「对话参数」影响`;
+}
+
 // 流式生成：返回 ai.stream 的任务，页面用 task.done / task.stop
 function startGenerate({ ai, model, template, values, onText, onModelReplaced, idleMs }) {
-  const opts = { model, messages: buildMessages(template, values), temperature: 0.7, onText, onModelReplaced };
+  const opts = { model, messages: buildMessages(template, values), temperature: templateTemperature(template), onText, onModelReplaced };
   if (idleMs) opts.idleMs = idleMs;
   return ai.stream(opts);
 }
@@ -97,5 +110,5 @@ module.exports = {
   getTemplate, categoryRows, filterTemplates,
   fieldRows, defaultValues, validate, buildMessages,
   draftName, restoreDraft, hasValues,
-  favPayload, recentEntry, startGenerate
+  favPayload, recentEntry, startGenerate, templateTemperature, temperatureNote
 };

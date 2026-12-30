@@ -97,12 +97,13 @@ test('密码：随机数用完时给提示而不是抛错；相同字节得到�
   assert.match(P.generate(ALL, new Array(300).fill(255)).message, /不够用/);
 });
 
-test('密码：降级字节来自 Math.random 且范围 0-255', () => {
-  const b = P.fallbackBytes(1000, () => 0.999999);
-  assert.strictEqual(b.length, 1000);
-  assert.ok(b.every((x) => x >= 0 && x <= 255));
-  assert.deepStrictEqual(P.fallbackBytes(3, () => 0), [0, 0, 0]);
-  assert.strictEqual(P.generate(ALL, P.fallbackBytes(P.bytesNeeded(12))).ok, true);
+// 2026-12 第二轮（L14）：不再有 Math.random 降级
+test('密码：没有 Math.random 降级，随机源只能由调用方传入安全字节', () => {
+  assert.strictEqual(P.fallbackBytes, undefined);
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../pages/tools/password/logic.js'), 'utf8')
+    + require('node:fs').readFileSync(require('node:path').join(__dirname, '../pages/tools/password/index.js'), 'utf8');
+  assert.ok(!/Math\.random\s*\(/.test(src), '密码工具里不能调用 Math.random');
+  assert.match(P.generate(ALL, []).message, /没有拿到随机数/);
 });
 
 test('密码：字符分布大致均匀（无明显取模偏差）', () => {

@@ -8,6 +8,10 @@
         <view class="chip press {{mode === item.id ? 'active' : ''}}" wx:for="{{modes}}" wx:key="id" data-id="{{item.id}}" bindtap="onPickMode">{{item.name}}</view>
       </view>
       <view class="hint">参数值模式用于 ?a=这里 的内容；整条网址模式只转义中文和空格等</view>
+      <view class="opts">
+        <view class="chip press {{plusSpace ? 'active' : ''}}" bindtap="onTogglePlus">解码时把 + 当作空格</view>
+      </view>
+      <view class="hint">表单提交和多数网站的查询串用 + 表示空格，默认打开。原文里的加号会被编成 %2B，不受影响；如果要解码的内容里 + 就是加号本身（例如整条网址模式编码过的文本），请关掉</view>
       <view class="acts">
         <button class="btn" bindtap="onEncode">编码</button>
         <button class="btn" bindtap="onDecode">解码</button>

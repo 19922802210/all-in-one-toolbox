@@ -305,7 +305,7 @@ test('日期间隔页：选日期自动计算、含结束日、复制', async ()
   assert.strictEqual(s.inst.data.rows.length, 0);
 });
 
-test('密码页：用 wx.getRandomValues 取字节；失败/缺失时降级并标注；参数错误不取随机数', async () => {
+test('密码页：用 wx.getRandomValues 取字节；失败/缺失时拒绝生成并说明；参数错误不取随机数', async () => {
   let asked = 0;
   const s = setup('password', {
     getRandomValues: ({ length, success }) => { asked = length; success({ randomValues: require('node:crypto').randomBytes(length).buffer.slice(0) }); }
@@ -314,7 +314,7 @@ test('密码页：用 wx.getRandomValues 取字节；失败/缺失时降级并�
   await s.inst.onGenerate();
   assert.strictEqual(s.inst.data.password.length, 20);
   assert.ok(asked >= 20);
-  assert.strictEqual(s.inst.data.sourceNote, '');
+  assert.match(s.inst.data.strength, /字符池 62 个/);
   await s.inst.onCopy();
   assert.strictEqual(s.log.clip, s.inst.data.password);
 
@@ -325,17 +325,37 @@ test('密码页：用 wx.getRandomValues 取字节；失败/缺失时降级并�
   assert.match(s.inst.data.error, /至少选择/);
   assert.strictEqual(asked, 0);
 
-  // 没有 getRandomValues：降级并标注
+  // 没有 getRandomValues：拒绝生成（第二轮 L14，不再降级 Math.random）
   const f = setup('password', { getRandomValues: undefined });
   await f.inst.onGenerate();
-  assert.strictEqual(f.inst.data.password.length, 16);
-  assert.match(f.inst.data.sourceNote, /Math\.random/);
+  assert.strictEqual(f.inst.data.password, '');
+  assert.match(f.inst.data.error, /没有系统安全随机数接口.*没有生成/);
 
-  // 接口调用失败：同样降级
-  const g = setup('password', { getRandomValues: ({ fail }) => fail({ errMsg: 'fail' }) });
+  // 接口调用失败：同样拒绝，并带上原因
+  const g = setup('password', { getRandomValues: ({ fail }) => fail({ errMsg: 'getRandomValues:fail' }) });
   await g.inst.onGenerate();
-  assert.match(g.inst.data.sourceNote, /Math\.random/);
-  assert.strictEqual(g.inst.data.password.length, 16);
+  assert.strictEqual(g.inst.data.password, '');
+  assert.match(g.inst.data.error, /获取失败（getRandomValues:fail）/);
+
+  // 返回长度不够：拒绝
+  const h = setup('password', { getRandomValues: ({ success }) => success({ randomValues: new Uint8Array(3).buffer }) });
+  await h.inst.onGenerate();
+  assert.strictEqual(h.inst.data.password, '');
+  assert.match(h.inst.data.error, /长度不对/);
+
+  // 接口本身抛错：拒绝，不让页面崩溃
+  const k = setup('password', { getRandomValues: () => { throw new Error('boom'); } });
+  await k.inst.onGenerate();
+  assert.match(k.inst.data.error, /获取失败（boom）/);
+
+  // 之前成功过，再失败时清掉旧密码，避免误以为是新生成的
+  let okNext = true;
+  const m = setup('password', { getRandomValues: ({ length, success, fail }) => (okNext ? success({ randomValues: require('node:crypto').randomBytes(length).buffer.slice(0) }) : fail({ errMsg: 'x' })) });
+  await m.inst.onGenerate();
+  assert.strictEqual(m.inst.data.password.length, 16);
+  okNext = false;
+  await m.inst.onGenerate();
+  assert.strictEqual(m.inst.data.password, '');
 });
 
 test('密码页：连点生成只执行一次（防重复点击）', async () => {

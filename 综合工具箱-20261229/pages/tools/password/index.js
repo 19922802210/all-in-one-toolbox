@@ -4,19 +4,30 @@ const { storage } = require('../../../utils/storage');
 const tools = require('../logic');
 const L = require('./logic');
 
-// 取 n 个随机字节：优先 wx.getRandomValues（系统安全随机数），不可用时降级 Math.random 并标注
+// 取 n 个系统安全随机字节（wx.getRandomValues，基础库 2.15.0 起提供）。
+// 拿不到时返回 { bytes:null, message }，页面拒绝生成：Math.random 生成的密码可以被推算，不适合当密码用。
+const NO_API = '当前微信版本没有系统安全随机数接口（wx.getRandomValues），为避免生成能被猜到的密码，没有生成。请升级微信后再试';
 function getRandomBytes(n) {
   return new Promise((resolve) => {
-    const fallback = () => resolve({ bytes: L.fallbackBytes(n), secure: false });
     if (typeof wx.getRandomValues !== 'function') {
-      fallback();
+      resolve({ bytes: null, message: NO_API });
       return;
     }
-    wx.getRandomValues({
-      length: n,
-      success: (res) => resolve({ bytes: Array.from(new Uint8Array(res.randomValues)), secure: true }),
-      fail: fallback
-    });
+    const failed = (why) => resolve({ bytes: null, message: `系统安全随机数获取失败${why ? '（' + why + '）' : ''}，没有生成密码，请再点一次` });
+    try {
+      wx.getRandomValues({
+        length: n,
+        success: (res) => {
+          const buf = res && res.randomValues;
+          const bytes = buf ? Array.from(new Uint8Array(buf)) : [];
+          if (bytes.length < n) failed('返回的随机数长度不对');
+          else resolve({ bytes });
+        },
+        fail: (e) => failed(e && e.errMsg)
+      });
+    } catch (e) {
+      failed(e && e.message);
+    }
   });
 }
 
@@ -33,7 +44,6 @@ createPage({
     ],
     password: '',
     strength: '',
-    sourceNote: '',
     error: ''
   },
 
@@ -61,20 +71,23 @@ createPage({
       // 先检查参数，避免白白取随机数
       const problem = L.check(Object.assign({ length }, opts));
       if (problem) {
-        this.setData({ error: problem, password: '', strength: '', sourceNote: '' });
+        this.setData({ error: problem, password: '', strength: '' });
         return;
       }
-      const { bytes, secure } = await getRandomBytes(L.bytesNeeded(length));
+      const { bytes, message } = await getRandomBytes(L.bytesNeeded(length));
+      if (!bytes) {
+        this.setData({ error: message, password: '', strength: '' });
+        return;
+      }
       const r = L.generate(Object.assign({ length }, opts), bytes);
       if (!r.ok) {
-        this.setData({ error: r.message, password: '', strength: '', sourceNote: '' });
+        this.setData({ error: r.message, password: '', strength: '' });
         return;
       }
       this.setData({
         error: '',
         password: r.text,
-        strength: `${L.strengthLabel(r.bits)}（约 ${r.bits} 位）`,
-        sourceNote: secure ? '' : '当前环境无法使用系统随机数，已降级为 Math.random 生成，不建议用于重要账号'
+        strength: `${L.strengthLabel(r.bits)}（约 ${r.bits} 位，字符池 ${r.poolSize} 个）`
       });
     });
   },

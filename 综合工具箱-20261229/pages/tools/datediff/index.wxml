@@ -29,6 +29,7 @@
         <view class="kv-v">{{item.value}}</view>
       </view>
       <view class="hint">工作日按周一至周五计算，没有排除法定节假日和调休</view>
+      <view class="hint">几个月几天的算法：从开始日起每次加一整月，遇到没有这一天的月份取月末（1 月 31 日加 1 个月是 2 月底），剩下的算天数。和网页版个人工具集一致</view>
       <view class="acts">
         <button class="btn" bindtap="onCopy">复制结果</button>
       </view>
