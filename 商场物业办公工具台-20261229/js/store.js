@@ -28,11 +28,25 @@
       try { obj = JSON.parse(raw); } catch (e) { obj = null; }
       var v = obj ? Core.validateBackup(obj) : { ok: false, errors: ['存储内容不是有效 JSON'] };
       if (!v.ok) {
-        // 不覆盖原始数据:进入内存模式,让用户有机会找回
-        state.mode = 'memory'; state.error = '本地数据无法识别(' + v.errors[0] + '),为避免覆盖原数据已使用内存模式。可在"数据与设置"导入备份后恢复。';
+        // 不覆盖原始数据:进入内存模式;同时把原文另存一份,之后导入备份或载入演示数据覆盖主键时也能找回
+        var copyKey = KEY + '_broken_' + now();
+        var saved = false;
+        try { storage.setItem(copyKey, raw); saved = true; } catch (e) { /* 空间不足时无法另存,仍保留主键原文 */ }
+        state.mode = 'memory'; state.brokenKey = saved ? copyKey : '';
+        state.error = '本地数据无法识别(' + v.errors[0] + '),为避免覆盖原数据已使用内存模式' + (saved ? ',原始内容已另存为 ' + copyKey : '') + '。可在"数据与设置"导入备份后恢复。';
         data = Core.emptyData(); return;
       }
       data = Core.normalizeData(obj);
+    }
+    // 整体替换数据:先写盘,写盘失败则不替换(回滚),返回错误
+    function commitReplace(next) {
+      if (storage) {
+        try { storage.setItem(KEY, JSON.stringify(next)); }
+        catch (e) { return { ok: false, errors: ['写入本地存储失败(可能空间已满或被禁用),操作未生效,现有数据保持不变。'] }; }
+        state.mode = 'local'; state.error = ''; state.brokenKey = '';
+      }
+      data = next; emit();
+      return { ok: true, errors: [] };
     }
     function emit() { listeners.slice().forEach(function (f) { try { f(data); } catch (e) { if (typeof console !== 'undefined') console.error(e); } }); }
 
@@ -47,22 +61,24 @@
         fn(data); data.meta.lastChangeAt = now();
         var ok = persist(); emit(); return ok;
       },
-      // 用校验过的备份整体替换
-      replaceAll: function (obj) {
+      // 用校验过的备份整体替换。opts.fromBackupFile:数据来自备份文件,视为已备份(不立即提醒)
+      // 校验失败或写盘失败都不改动现有数据
+      replaceAll: function (obj, o2) {
         var v = Core.validateBackup(obj);
         if (!v.ok) return { ok: false, errors: v.errors };
-        data = Core.normalizeData(Core.clone(obj));
-        // 导入后若之前是"数据损坏"内存模式,恢复为正常写盘
-        if (storage) { state.mode = 'local'; state.error = ''; }
-        data.meta.lastChangeAt = now(); data.meta.lastBackupAt = obj.meta && obj.meta.lastBackupAt || null;
-        persist(); emit(); return { ok: true, errors: [] };
+        var next = Core.normalizeData(Core.clone(obj));
+        var t = now();
+        next.meta.lastChangeAt = t;
+        next.meta.lastBackupAt = (o2 && o2.fromBackupFile) ? t : null;
+        // 导入后若之前是"数据损坏"内存模式,写盘成功即恢复正常模式
+        return commitReplace(next);
       },
       clearAll: function () {
-        var keepTheme = data.meta.theme;
-        data = Core.emptyData(); data.meta.theme = keepTheme; // 清空后无内容可备份,不触发提醒
-        if (storage) { state.mode = 'local'; state.error = ''; }
-        persist(); emit();
+        var next = Core.emptyData(); next.meta.theme = data.meta.theme; // 清空后无内容可备份,不触发提醒
+        return commitReplace(next);
       },
+      // 其他标签页改了数据时重新读取(浏览器 storage 事件)
+      reload: function () { state = { mode: 'local', error: '' }; load(); emit(); },
       markBackedUp: function () { data.meta.lastBackupAt = now(); data.meta.lastChangeAt = data.meta.lastChangeAt || data.meta.lastBackupAt; persist(); emit(); },
       exportJSON: function () { return JSON.stringify(data, null, 2); },
       needReminder: function () { return Core.needBackupReminder(data.meta, now()); }

@@ -70,3 +70,45 @@ test('订阅通知', () => {
   s.update(() => {}); off(); s.update(() => {});
   assert.equal(n, 1);
 });
+
+/* ---------- 2026-12 评审补充 ---------- */
+test('评审:导入时写盘失败则回滚,现有数据和存储都不变', () => {
+  const st = fakeStorage(); const s = createStore(st);
+  s.update(d => d.staff.push({ id: 's1', name: '张三' }));
+  const before = st.m[KEY];
+  st.full = true;
+  const r = s.replaceAll(C.demoData('2026-12'), { fromBackupFile: true });
+  assert.equal(r.ok, false); assert.match(r.errors[0], /未生效/);
+  assert.equal(s.get().staff.length, 1); assert.equal(s.get().boxes.length, 0);
+  assert.equal(st.m[KEY], before);
+  st.full = false;
+  assert.equal(s.replaceAll(C.demoData('2026-12'), { fromBackupFile: true }).ok, true);
+  assert.equal(s.needReminder(), false, '来自备份文件的导入不立即提醒备份');
+});
+
+test('评审:损坏数据另存一份,导入备份覆盖主键后仍可找回', () => {
+  const st = fakeStorage({ [KEY]: '{坏的' });
+  const s = createStore(st, { now: () => 42 });
+  assert.equal(s.state().brokenKey, KEY + '_broken_42');
+  assert.equal(st.m[KEY + '_broken_42'], '{坏的');
+  assert.match(s.state().error, /另存为/);
+  assert.equal(s.replaceAll(C.demoData('2026-12')).ok, true);
+  assert.equal(s.state().mode, 'local');
+  assert.equal(st.m[KEY + '_broken_42'], '{坏的');
+});
+
+test('评审:导入后清理悬空引用', () => {
+  const s = createStore(fakeStorage());
+  const o = C.demoData('2026-12'); o.schedule['2026-12'].s1[3] = 'ghost';
+  s.replaceAll(o);
+  assert.equal(s.get().schedule['2026-12'].s1[3], undefined);
+});
+
+test('评审:reload 读取其他标签页写入的数据', () => {
+  const st = fakeStorage(); const a = createStore(st), b = createStore(st);
+  b.update(d => d.staff.push({ id: 's2', name: '李四' }));
+  assert.equal(a.get().staff.length, 0);
+  let n = 0; a.subscribe(() => n++);
+  a.reload();
+  assert.equal(a.get().staff.length, 1); assert.equal(n, 1);
+});
