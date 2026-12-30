@@ -14,7 +14,8 @@ function buildExport(storage, { appVersion, now } = {}) {
 // 当前数据概况，用于导出区提示
 function currentSummary(storage) {
   const { backup } = buildExport(storage);
-  return backupLib.validateBackup(backup).summary;
+  const s = backupLib.validateBackup(backup).summary;
+  return s && Object.assign({}, s, { skipped: 0 }); // 本机现有数据只做统计，不提示「将被跳过」
 }
 
 // 解析导入文本：不写任何数据。失败返回 {ok:false, error}
@@ -36,6 +37,7 @@ function summaryLines(s) {
   if (!s) return [];
   const lines = [t('backup.sumSessions', { s: s.sessions, m: s.messages }), t('backup.sumFavs', { n: s.favs }), t('backup.sumGallery', { n: s.gallery })];
   if (s.exportedAt) lines.push(t('backup.sumExported', { t: formatDateTime(s.exportedAt) }));
+  if (s.skipped) lines.push(t('backup.sumSkipped', { n: s.skipped }));
   return lines;
 }
 
@@ -44,7 +46,8 @@ const confirmContent = (s) => `${summaryLines(s).join('\n')}\n\n${t('backup.conf
 // 覆盖导入：applyBackup 失败会自行回滚，这里只转成统一结果
 function runImport(storage, backup) {
   const res = backupLib.applyBackup(storage, backup);
-  return res.ok ? { ok: true } : { ok: false, error: res.error || t('backup.importFailed') };
+  if (res.ok) return { ok: true, skipped: res.skipped || 0 };
+  return { ok: false, error: res.error || t('backup.importFailed'), rollbackFailed: !!res.rollbackFailed };
 }
 
 module.exports = { buildExport, currentSummary, parseImport, summaryLines, confirmContent, runImport };

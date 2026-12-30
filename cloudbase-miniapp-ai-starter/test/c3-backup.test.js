@@ -53,7 +53,7 @@ test('导入失败不改现有数据：空文本、坏 JSON、错应用、错版
     JSON.stringify({ app: 'other', schema: 1, data: {} }),
     JSON.stringify(Object.assign({}, good, { schema: 99 })),
     JSON.stringify(Object.assign({}, good, { data: Object.assign({}, good.data, { favs: 'oops' }) })),
-    JSON.stringify(Object.assign({}, good, { data: Object.assign({}, good.data, { sessions: [{ id: '../x' }] }) }))
+    JSON.stringify(Object.assign({}, good, { data: Object.assign({}, good.data, { sessions: { id: '../x' } }) }))
   ];
   bad.forEach((text) => {
     const r = B.parseImport(text);

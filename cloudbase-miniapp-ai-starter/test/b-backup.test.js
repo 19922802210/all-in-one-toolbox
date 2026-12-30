@@ -20,7 +20,7 @@ test('备份往返', () => {
   assert.strictEqual(data.data.gallery[0].path, undefined);
   assert.strictEqual(data.data.gallery[0].missingFile, true);
   const dst = memory();
-  assert.deepStrictEqual(backup.applyBackup(dst.storage, data), { ok: true });
+  assert.deepStrictEqual(backup.applyBackup(dst.storage, data), { ok: true, skipped: 0 });
   assert.strictEqual(dst.storage.listSessions()[0].title, '张三');
   assert.strictEqual(dst.storage.getDraft('copy:weekly').a, '1');
   assert.strictEqual(dst.storage.listFavs().length, 1);
@@ -32,9 +32,12 @@ test('备份往返', () => {
 test('备份校验与回滚', () => {
   const src = filled();
   const good = backup.buildBackup(src.storage);
-  for (const bad of [null, {}, { app: 'x', data: {} }, Object.assign({}, good, { schema: 9 }), Object.assign({}, good, { data: Object.assign({}, good.data, { sessions: [null] }) })]) {
+  for (const bad of [null, {}, { app: 'x', data: {} }, Object.assign({}, good, { schema: 9 }), Object.assign({}, good, { data: Object.assign({}, good.data, { sessions: null }) })]) {
     assert.strictEqual(backup.validateBackup(bad).ok, false);
   }
+  // 单条异常不再整体拒绝，而是过滤并计数（评审 2026-12 R6）
+  const filtered = backup.validateBackup(Object.assign({}, good, { data: Object.assign({}, good.data, { sessions: [null] }) }));
+  assert.deepStrictEqual([filtered.ok, filtered.summary.sessions, filtered.summary.skippedBy.sessions], [true, 0, 1]);
   const dst = filled();
   const before = JSON.stringify([...dst.map].sort());
   let n = 0;

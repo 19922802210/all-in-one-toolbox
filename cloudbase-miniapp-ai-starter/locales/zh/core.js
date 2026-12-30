@@ -23,6 +23,7 @@ module.exports = {
     notBackup: '不是本工具箱的备份文件', schema: '备份版本不支持', tooBig: '备份超过 5MB',
     settingsMissing: '设置缺失', customPrompts: '自定义提示词格式错误', lang: '语言设置格式错误', sessions: '会话格式错误', messages: '消息格式错误',
     favs: '收藏格式错误', gallery: '画廊格式错误', recent: '最近使用格式错误', usage: '用量格式错误', drafts: '草稿格式错误',
+    allInvalid: '备份里的条目全部格式异常，已拒绝导入', wipeFailed: '清理旧数据失败', rollbackFailed: '；回滚也没有完全成功，有 {n} 项数据没能恢复，请不要清除小程序数据，重新导入一次备份或重启后再查看',
     shareUnsupported: '当前版本不支持分享文件，请用复制', writeFailed: '写文件失败', readFailed: '读取文件失败'
   },
   errors: {
