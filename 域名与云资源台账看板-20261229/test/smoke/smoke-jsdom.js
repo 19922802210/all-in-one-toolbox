@@ -2,14 +2,22 @@
 const { JSDOM } = require('jsdom'); const fs = require('fs'); const path = require('path'); const assert = require('assert');
 const root = path.join(__dirname, '../..');
 const wins = []; // 页面有每分钟检查日期的定时器,结束时关闭所有窗口
-function boot(dump) {
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<script src="[^"]+"><\/script>/g, '');
+const LK = 'domain-cloud-ledger:lang';
+// opt.lang：模拟浏览器语言（navigator.language）；opt.keepLang 为假且存储里没有语言设置时默认写入 zh，保持下面的中文断言不变
+function boot(dump, opt) {
+  opt = opt || {};
+  if (!opt.keepLang && !(dump && dump[LK])) dump = Object.assign({ [LK]: 'zh' }, dump || {});
+  const src = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const html = src.replace(/<script src="[^"]+"><\/script>/g, '');
   const w = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/' }).window;
   w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
-  w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+  w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new w.Event('close')); };
   w.confirm = () => true;
+  if (opt.lang) Object.defineProperty(w.navigator, 'language', { value: opt.lang, configurable: true });
   if (dump) Object.keys(dump).forEach(k => w.localStorage.setItem(k, dump[k]));
-  ['core', 'store', 'app'].forEach(f => w.eval(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8')));
+  // 防闪烁脚本（head 里第一个内联 script）也执行一遍，记录它设置的 <html lang>
+  w.eval(/<head>[\s\S]*?<script>([\s\S]*?)<\/script>/.exec(src)[1]); w.__headLang = w.document.documentElement.getAttribute('lang');
+  ['i18n', 'core', 'store', 'app'].forEach(f => w.eval(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8')));
   wins.push(w); return w;
 }
 const dumpOf = w => { const o = {}; for (let i = 0; i < w.localStorage.length; i++) { const k = w.localStorage.key(i); o[k] = w.localStorage.getItem(k); } return o; };
@@ -168,5 +176,108 @@ $('btnAdd').click(); setField('name', 'draft.example.com'); w.document.querySele
 const ev = new w.Event('cancel', { cancelable: true }); $('dlgForm').dispatchEvent(ev);
 assert(asked === 1 && ev.defaultPrevented, '有未保存内容时 Esc 先确认，取消则不关闭');
 $('formCancel').click(); w.confirm = () => true;
+// ===== 2026-12 中英双语 =====
+const CJK = /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/;
+// 收集可见文字与 placeholder / aria-label / title：跳过 hidden 元素、未打开的弹窗、脚本；语言按钮在英文界面显示「中文」，是白名单
+function visibleCjk(win) {
+  const d = win.document, bad = [];
+  const hiddenUp = (el) => { for (let e = el; e && e !== d.body; e = e.parentElement) { if (e.hidden || (e.tagName === 'DIALOG' && !e.hasAttribute('open')) || e.tagName === 'SCRIPT') return true; } return false; };
+  const tw = d.createTreeWalker(d.body, win.NodeFilter.SHOW_TEXT);
+  for (let n; (n = tw.nextNode());) if (CJK.test(n.nodeValue) && !hiddenUp(n.parentElement) && n.parentElement.id !== 'btnLang') bad.push(n.nodeValue.trim());
+  d.querySelectorAll('[placeholder],[aria-label],[title]').forEach((el) => { if (hiddenUp(el)) return; ['placeholder', 'aria-label', 'title'].forEach((a) => { const v = el.getAttribute(a); if (v && CJK.test(v)) bad.push(a + '=' + v); }); });
+  if (CJK.test(d.title)) bad.push('title=' + d.title);
+  return bad;
+}
+const tabTo = (k) => w.document.querySelector('[data-tab=' + k + ']').click();
+const byName = (n) => [...cards()].find((c) => c.querySelector('h3').textContent === n);
+// 浏览器语言为英文、没有保存设置：默认英文，防闪烁脚本先把 lang 设为 en
+w = boot(undefined, { keepLang: true, lang: 'en-US' }); $ = id => w.document.getElementById(id);
+assert.strictEqual(w.__headLang, 'en', '防闪烁脚本按浏览器语言设 lang');
+assert.strictEqual(w.document.documentElement.lang, 'en');
+assert.strictEqual(w.document.title, 'Domain & Cloud Ledger');
+assert(/No domains yet/.test($('empty').textContent), '英文空状态');
+assert.deepStrictEqual(stateBtns(), ['+ Add domain', 'Load demo data', 'Import JSON']);
+assert.strictEqual($('btnLang').textContent, '中文'); assert.strictEqual($('btnLang').getAttribute('aria-label'), 'Switch to Chinese');
+assert.strictEqual($('btnTheme').textContent, 'Theme: System');
+assert.deepStrictEqual(visibleCjk(w), [], '英文空状态无中文');
+for (const k of ['cloud', 'sum']) { tabTo(k); assert.deepStrictEqual(visibleCjk(w), [], '英文空状态无中文 ' + k); }
+// 英文演示数据：域名不变，注册商、平台名、规格为英文假名
+tabTo('domain'); $('btnDemo').click();
+assert.strictEqual(cards().length, 4); assert.strictEqual($('banner').textContent, 'Loaded 7 demo items.');
+const demoCard = byName('demo.example.com');
+assert(/12 days left/.test(demoCard.textContent) && /Registrar: Example Registrar · DNS: Example DNS/.test(demoCard.textContent), demoCard.textContent);
+assert(/Annual fee: CNY 68\.00/.test(demoCard.textContent) && /Auto-renew: Yes/.test(demoCard.textContent));
+assert(/Expired 5 days ago/.test(byName('old.example.net').textContent));
+assert.deepStrictEqual(visibleCjk(w), [], '英文域名页无中文');
+tabTo('cloud');
+assert(/Cloud desktop · 4 vCPU, 8 GB/.test(byName('Example Cloud B').textContent) && /Cost: CNY 600\.00\/yr/.test(byName('Example Cloud B').textContent));
+assert(/Free tier · /.test(byName('Example Cloud C').textContent) && /Free \(left out of the estimate\)/.test(byName('Example Cloud C').textContent));
+assert(/Cost: CNY 30\.00\/mo/.test(byName('Example Cloud A').textContent));
+assert.deepStrictEqual(visibleCjk(w), [], '英文云资源页无中文');
+tabTo('sum');
+assert(/^How the estimate works/.test($('sumRule').textContent) && /Counted: 5\./.test($('sumRule').textContent) && /\(1 on free tiers\)/.test($('sumRule').textContent), $('sumRule').textContent);
+assert.deepStrictEqual([...$('summary').querySelectorAll('th')].slice(0, 5).map((x) => x.textContent), ['Name', 'Type', 'Expires', 'Time left', 'Auto-renew']);
+assert(/Without auto-renew: /.test($('summary').textContent));
+assert.deepStrictEqual(visibleCjk(w), [], '英文汇总页无中文');
+// 表单：英文标签与校验信息；表单打开时切换语言，只换文字，已填内容保留
+tabTo('domain'); $('btnAdd').click();
+assert.strictEqual($('formTitle').textContent, 'Add domain');
+setField('name', 'http://x.example.com'); setField('note', 'keep me'); submit();
+assert(/^Invalid domain: enter just the domain/.test($('formErr').textContent));
+assert.deepStrictEqual(visibleCjk(w), [], '英文表单无中文');
+$('btnLang').click();
+assert.strictEqual(w.document.documentElement.lang, 'zh-CN'); assert.strictEqual(w.localStorage.getItem(LK), 'zh');
+assert.strictEqual(w.document.querySelector('[name=name]').value, 'http://x.example.com'); assert.strictEqual(w.document.querySelector('[name=note]').value, 'keep me');
+assert.strictEqual($('formTitle').textContent, '新增域名');
+assert(/^域名格式无效/.test($('formErr').textContent), '表单错误随语言重绘');
+assert.strictEqual(w.document.querySelector('[data-i18n="field.registrar"]').textContent, '注册商');
+assert.strictEqual($('btnLang').textContent, 'EN'); assert.strictEqual($('banner').textContent, '已载入 7 条演示数据。', '提示条随语言重绘');
+$('formCancel').click();
+// 切回中文：界面中文，英文演示数据（用户数据）原样显示
+assert(/还剩 12 天/.test(byName('demo.example.com').textContent) && /注册商：Example Registrar/.test(byName('demo.example.com').textContent));
+// 中文下再点演示数据：英文演示条目已在，不重复添加
+$('btnDemo').click(); assert(/已存在/.test($('banner').textContent), '切换语言后演示数据不重复');
+tabTo('cloud'); assert.strictEqual(cards().length, 3, '云资源仍 3 条');
+// 云资源表单的类型下拉：打开时切换语言，选中值不变、选项文字随语言
+$('btnAdd').click(); w.document.querySelector('[name=type]').value = 'desktop';
+$('btnLang').click();
+assert.strictEqual(w.document.querySelector('[name=type]').value, 'desktop');
+assert.deepStrictEqual([...w.document.querySelectorAll('[name=type] option')].map((o) => o.textContent), ['VPS', 'Cloud desktop', 'Free tier']);
+assert.deepStrictEqual(visibleCjk(w), [], '英文云资源表单无中文'); $('formCancel').click();
+// 刷新后语言保持（即使浏览器是中文）
+w = boot(dumpOf(w), { keepLang: true, lang: 'zh-CN' }); $ = id => w.document.getElementById(id);
+assert.strictEqual(w.__headLang, 'en'); assert.strictEqual(w.document.documentElement.lang, 'en', '刷新后保持英文');
+assert.deepStrictEqual(visibleCjk(w), []);
+// 英文下导入：坏 JSON、旧的中文备份（数据原样、格式不变）、跳过原因为英文
+$('btnImport').click(); $('importText').value = '{bad'; $('importOk').click();
+assert(/^Invalid JSON/.test($('importErr').textContent)); assert.deepStrictEqual(visibleCjk(w), [], '英文导入弹窗无中文');
+const oldBackup = JSON.stringify({ app: 'domain-cloud-ledger', version: 1, exportedAt: '2026-12-01', items: [
+  { id: 'old1', kind: 'cloud', name: '旧备份云', type: 'free', spec: '免费额度', cycle: 'year', price: 0, currency: 'CNY', autoRenew: false, note: '', expireDate: '' },
+  { kind: 'cloud', name: 'bad', type: 'constructor' }] });
+$('importText').value = oldBackup; $('importOk').click();
+assert.strictEqual($('banner').textContent, 'Imported 1 item; 1 skipped as invalid (entry 2: Invalid type: use vps, desktop or free).');
+assert.deepStrictEqual(visibleCjk(w).filter((x) => !/旧备份云|免费额度/.test(x)), [], '只有用户数据是中文');
+tabTo('cloud'); assert(/^Free tier · 免费额度/.test(byName('旧备份云').querySelectorAll('.meta')[0].textContent), '旧中文备份照常导入，数据原样');
+const savedOld = JSON.parse(w.localStorage.getItem(KEY)).find((x) => x.id === 'old1');
+assert.strictEqual(savedOld.type, 'free'); assert.strictEqual(savedOld.cycle, 'year');
+$('btnLang').click(); assert(/^已导入 1 条；无效已跳过 1 条（第 2 条：类型无效/.test($('banner').textContent), '导入结果提示随语言重绘');
+// 导出：复制按钮文字随语言
+$('btnExport').click(); assert.strictEqual($('exportCopy').textContent, '复制'); $('btnLang').click(); assert.strictEqual($('exportCopy').textContent, 'Copy'); $('exportClose').click();
+// 提示条：英文下的脏数据提示，切到中文后变中文
+w = boot({ [KEY]: JSON.stringify([{ kind: 'domain' }, { id: 'ok1', kind: 'domain', name: 'ok.example.com' }]), [LK]: 'en' }); $ = id => w.document.getElementById(id);
+assert(/^1 invalid entry in local data is hidden \(entry 1: Domain must be text\)\. The original was backed up/.test($('banner').textContent), $('banner').textContent);
+assert.deepStrictEqual(visibleCjk(w), []);
+$('btnLang').click(); assert(/^本地数据中有 1 条无效记录未显示（第 1 条：域名应为文本）/.test($('banner').textContent), '提示条随语言重绘');
+// 错误状态在英文下也是英文，切换语言后重绘
+$('btnLang').click();
+const realFS2 = w.Core.filterSort; w.Core.filterSort = () => { throw new Error('boom'); };
+tabTo('cloud');
+assert(/^Something went wrong showing this page: boom\./.test($('empty').textContent)); assert.deepStrictEqual(visibleCjk(w), []);
+$('btnLang').click(); assert(/页面显示出错：boom/.test($('empty').textContent), '错误状态随语言重绘');
+w.Core.filterSort = realFS2;
+// 浏览器语言为中文且没有保存设置：默认中文
+w = boot(undefined, { keepLang: true, lang: 'zh-TW' }); $ = id => w.document.getElementById(id);
+assert.strictEqual(w.__headLang, 'zh-CN'); assert.strictEqual(w.document.documentElement.lang, 'zh-CN');
+assert(/还没有域名/.test($('empty').textContent));
 wins.forEach(x => x.close());
 console.log('冒烟通过');
