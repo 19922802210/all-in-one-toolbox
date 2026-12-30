@@ -1,6 +1,7 @@
 // 简版 Markdown 解析（纯函数）
 // shortcut: 不支持嵌套块和图片，需要时换成成熟解析器
 
+const SAFE_URL = /^https?:\/\/[^\s]+$/i;
 const INLINE = /(`[^`]+`)|(\*\*[^*]+?\*\*)|(\*[^*\s][^*]*?\*)|(\[[^\]]+\]\([^)\s]+\))/g;
 
 function parseInline(str) {
@@ -14,7 +15,9 @@ function parseInline(str) {
     else if (italic) out.push({ t: 'i', text: italic.slice(1, -1) });
     else {
       const parts = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(link);
-      out.push({ t: 'link', text: parts[1], url: parts[2] });
+      // 只把 http(s) 链接当成可点的链接；javascript:、data: 等其他协议原样当文字显示，不进剪贴板
+      if (SAFE_URL.test(parts[2])) out.push({ t: 'link', text: parts[1], url: parts[2] });
+      else out.push({ t: 'text', text: m });
     }
     last = at + m.length;
     return m;

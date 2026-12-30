@@ -11,6 +11,7 @@ const LEVELS = [
   { id: 'H', name: 'H 约 30%' }
 ];
 const LONG_TEXT = 1000; // 超过这个字符数给出提示
+const CAPACITY = { L: 2953, M: 2331, Q: 1663, H: 1273 }; // 版本 40 按字节模式的容量
 
 // 文本过长的提示（不阻止生成）
 function lengthWarning(text) {
@@ -36,7 +37,8 @@ function makeMatrix(text, level = 'M') {
     }
     return { ok: true, size, modules, version: (size - 17) / 4, warning: lengthWarning(s) };
   } catch (e) {
-    return { ok: false, message: '内容太长，装不下这个纠错等级。请缩短内容，或把纠错等级调低（L 容量最大）' };
+    const bytes = qrcode.stringToBytes(s).length;
+    return { ok: false, message: `内容太长：约 ${bytes} 字节，超过 ${lv} 级的容量（最多约 ${CAPACITY[lv]} 字节，一个汉字占 3 字节）。请缩短内容，或把纠错等级调低（L 容量最大）` };
   }
 }
 

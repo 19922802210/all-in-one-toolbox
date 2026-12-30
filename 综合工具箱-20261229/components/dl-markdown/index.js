@@ -18,14 +18,17 @@ Component({
     onCopyCode(e) {
       const block = this.data.blocks[e.currentTarget.dataset.index];
       if (!block) return;
-      clipboard.copy(block.text);
-      this.triggerEvent('copycode', { code: block.text, lang: block.lang });
+      return clipboard.copy(block.text).then((ok) => {
+        this.triggerEvent('copycode', { code: block.text, lang: block.lang, ok });
+      });
     },
     onTapLink(e) {
       const { url, text } = e.currentTarget.dataset;
       if (!url) return;
-      clipboard.copy(url); // 小程序打不开外链，复制给用户
-      this.triggerEvent('taplink', { url, text });
+      // 小程序打不开外链，复制给用户
+      return clipboard.copy(url).then((ok) => {
+        this.triggerEvent('taplink', { url, text, ok });
+      });
     }
   }
 });

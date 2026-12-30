@@ -86,6 +86,65 @@ function lineCol(text, pos) {
   return { line: lines.length, column: lines[lines.length - 1].length + 1 };
 }
 
+// 按原文重排空白：数字、字符串原样照抄，不经过 JSON.parse/stringify，
+// 这样超过 2^53 的整数、1e400、重复的键、\u 转义都不会被改掉。indent 为 0 时压缩。
+// 只对已通过 validate 的文本调用
+function reformat(s, indent) {
+  let out = '';
+  let depth = 0;
+  let i = 0;
+  const nl = () => (indent ? '\n' + ' '.repeat(indent * depth) : '');
+  while (i < s.length) {
+    const c = s[i];
+    if (WS.includes(c)) { i += 1; continue; }
+    if (c === '"') {
+      let j = i + 1;
+      while (s[j] !== '"') j += s[j] === '\\' ? 2 : 1;
+      out += s.slice(i, j + 1);
+      i = j + 1;
+    } else if (c === '{' || c === '[') {
+      const close = c === '{' ? '}' : ']';
+      let j = i + 1;
+      while (j < s.length && WS.includes(s[j])) j += 1;
+      if (s[j] === close) { out += c + close; i = j + 1; continue; }
+      depth += 1;
+      out += c + nl();
+      i += 1;
+    } else if (c === '}' || c === ']') {
+      depth -= 1;
+      out += nl() + c;
+      i += 1;
+    } else if (c === ',') {
+      out += ',' + nl();
+      i += 1;
+    } else if (c === ':') {
+      out += indent ? ': ' : ':';
+      i += 1;
+    } else {
+      let j = i;
+      while (j < s.length && !WS.includes(s[j]) && !',:]}'.includes(s[j])) j += 1;
+      out += s.slice(i, j);
+      i = j;
+    }
+  }
+  return out;
+}
+
+// 文本里有没有 JS 数字表示不了的值（超过安全整数的整数、溢出成 Infinity、下溢成 0 的数）
+function hasUnsafeNumber(s) {
+  const re = /"(?:[^"\\]|\\.)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+  let m;
+  while ((m = re.exec(s))) {
+    const t = m[0];
+    if (t[0] === '"') continue;
+    const n = Number(t);
+    if (!Number.isFinite(n)) return true;
+    if (/^-?\d+$/.test(t) && !Number.isSafeInteger(n)) return true;
+    if (n === 0 && /[1-9]/.test(t.split(/[eE]/)[0])) return true;
+  }
+  return false;
+}
+
 // 统一入口：mode 为 'format' | 'minify' | 'check'；indent 为 2 或 4
 function run(text, mode = 'format', indent = 2) {
   const s = String(text == null ? '' : text);
@@ -101,9 +160,10 @@ function run(text, mode = 'format', indent = 2) {
   } catch (e) {
     return { ok: false, message: '这段文本不是合法的 JSON' };
   }
-  if (mode === 'check') return { ok: true, text: '', message: 'JSON 合法' + summary(value) };
-  const out = mode === 'minify' ? JSON.stringify(value) : JSON.stringify(value, null, indent === 4 ? 4 : 2);
-  return { ok: true, text: out, message: (mode === 'minify' ? '已压缩' : '已格式化') + summary(value) };
+  const note = hasUnsafeNumber(s) ? '；含超出 JS 精度的数字，已按原文保留' : '';
+  if (mode === 'check') return { ok: true, text: '', message: 'JSON 合法' + summary(value) + note };
+  const out = reformat(s, mode === 'minify' ? 0 : indent === 4 ? 4 : 2);
+  return { ok: true, text: out, message: (mode === 'minify' ? '已压缩' : '已格式化') + summary(value) + note };
 }
 
 // 顶层类型与规模
@@ -113,4 +173,4 @@ function summary(value) {
   return '（单个值）';
 }
 
-module.exports = { validate, lineCol, run };
+module.exports = { validate, lineCol, run, reformat, hasUnsafeNumber };

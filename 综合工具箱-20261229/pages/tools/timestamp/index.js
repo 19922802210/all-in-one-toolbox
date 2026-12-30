@@ -38,7 +38,7 @@ createPage({
       tsInput: text,
       tsError: '',
       tsRows: [
-        { label: '识别为', value: r.unit === 's' ? '秒' : '毫秒' },
+        { label: '识别为', value: L.UNIT_NAMES[r.unit] },
         { label: '本地时间', value: d.local },
         { label: 'UTC 时间', value: d.utc },
         { label: '秒', value: d.seconds },

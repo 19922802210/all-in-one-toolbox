@@ -75,3 +75,19 @@ test('收藏页：类型筛选、带入计划、菜单', () => {
   assert.strictEqual(F.carryPlan(favs[1]), null);
   assert.strictEqual(F.filterRows('copy').filter((f) => f.selected).length, 1);
 });
+
+// ---- 2026-12 评审补充 ----
+
+test('用量口径：超时次数单独说明，首页和用量页都提示可能仍已计费', () => {
+  const H = require('../pages/home/logic');
+  const U = require('../pages/usage/logic');
+  const summary = { since: 1, total: { calls: 5, tokens: 100, estimatedCalls: 2, images: 1, timeouts: 2 }, byModel: [{ model: 'hy4-flash', calls: 4, tokens: 100, estimatedCalls: 2, timeouts: 1 }] };
+  const o = H.overviewFrom(summary);
+  assert.match(o.estimateHint, /2 次 Token 为估算值/);
+  assert.match(o.estimateHint, /2 次等待超时/);
+  const v = U.shapeSummary(summary);
+  assert.match(v.total.timeoutNote, /2 次等待超时/);
+  assert.match(v.rows[0].timeoutNote, /1 次/);
+  assert.strictEqual(U.timeoutText({}), '');
+  assert.strictEqual(U.estimateText({ calls: 3, estimatedCalls: 0 }), 'Token 数来自接口返回值');
+});

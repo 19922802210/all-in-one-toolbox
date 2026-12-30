@@ -546,12 +546,14 @@ createPage({
     });
   },
 
-  onCopyCode() {
-    this.$toast('代码已复制', 'success', 1200);
+  onCopyCode(e) {
+    if (e && e.detail && e.detail.ok === false) this.$toast('复制失败', 'error');
+    else this.$toast('代码已复制', 'success', 1200);
   },
 
-  onTapLink() {
-    this.$toast('链接已复制，可到浏览器打开', 'info');
+  onTapLink(e) {
+    if (e && e.detail && e.detail.ok === false) this.$toast('复制链接失败', 'error');
+    else this.$toast('链接已复制，可到浏览器打开', 'info');
   },
 
   // ---------- 模型选择 ----------

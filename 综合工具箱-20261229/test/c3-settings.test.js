@@ -97,7 +97,57 @@ test('用量整形：按模型、估算标注、生图行', () => {
   assert.strictEqual(v.total.tokens, '2.5 万');
   assert.deepStrictEqual(v.rows.map((r) => r.name), ['混元 4 Flash', '混元 4', '混元生图']);
   assert.match(v.rows[0].estimate, /1 次 Token 为本地估算/);
-  assert.match(v.rows[1].estimate, /接口返回的 usage/);
+  assert.match(v.rows[1].estimate, /接口返回值/);
   assert.match(v.rows[2].estimate, /不计 Token/);
   assert.strictEqual(U.shapeSummary(null).empty, true);
+});
+
+// ---- 2026-12 评审补充 ----
+
+test('主题：系统切换深浅色时立即更新导航栏与窗口背景（不等页面 onShow）', () => {
+  const store = new Map();
+  const log = { nav: [], bg: [] };
+  let themeCb = null;
+  let sys = 'light';
+  global.wx = {
+    getStorageSync: (k) => (store.has(k) ? JSON.parse(store.get(k)) : ''),
+    setStorageSync: (k, v) => store.set(k, JSON.stringify(v)),
+    removeStorageSync: (k) => store.delete(k),
+    getStorageInfoSync: () => ({ keys: [...store.keys()] }),
+    getAppBaseInfo: () => ({ theme: sys, SDKVersion: '3.17.4' }),
+    onThemeChange: (fn) => { themeCb = fn; },
+    setNavigationBarColor: (o) => log.nav.push(o.backgroundColor),
+    setBackgroundColor: (o) => log.bg.push(o.backgroundColor),
+    setBackgroundTextStyle() {}
+  };
+  let appDef;
+  global.App = (d) => { appDef = d; };
+  const file = require.resolve('../app');
+  delete require.cache[file];
+  try {
+    require('../app');
+    appDef.onLaunch();
+    const seen = [];
+    appDef.themeListeners.push((t) => seen.push(t));
+    sys = 'dark';
+    themeCb({ theme: 'dark' });
+    assert.deepStrictEqual(seen, ['dark']);
+    assert.strictEqual(log.nav[log.nav.length - 1], '#15110E');
+    assert.strictEqual(log.bg[log.bg.length - 1], '#15110E');
+  } finally {
+    delete require.cache[file];
+    delete global.App;
+    delete global.wx;
+  }
+});
+
+test('主题：滑块在深色下有对应的轨道颜色', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  ['pages/chat/index.wxml', 'pages/settings/index.wxml', 'pages/tools/password/index.wxml'].forEach((f) => {
+    const wxml = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    const sliders = wxml.match(/<slider[^>]*>/g) || [];
+    assert.ok(sliders.length > 0, f);
+    sliders.forEach((s) => assert.match(s, /backgroundColor="\{\{theme === 'dark'/, f));
+  });
 });

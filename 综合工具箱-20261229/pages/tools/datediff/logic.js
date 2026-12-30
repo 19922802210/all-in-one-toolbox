@@ -47,10 +47,13 @@ function diff(startText, endText, opts = {}) {
   const [a, b] = reversed ? [e, s] : [s, e];
   const end = opts.includeEnd ? b.t + DAY : b.t; // 区间 [a, end)
   const days = Math.round((end - a.t) / DAY);
-  // 月、年差：先取整月，再算剩余天数（按日历月，不含 includeEnd 的 +1）
-  let months = (b.y - a.y) * 12 + (b.m - a.m);
-  if (addMonths(a, months).t > b.t) months -= 1;
-  const rem = Math.round((b.t - addMonths(a, months).t) / DAY) + (opts.includeEnd ? 1 : 0);
+  // 月、年差：先取整月，再算剩余天数（按日历月）。含结束日时终点取结束日的次日，
+  // 这样 1 月 1 日到 1 月 31 日（含）是「1 个月 0 天」，而不是「0 个月 31 天」
+  const endDay = new Date(end);
+  const stop = opts.includeEnd ? { y: endDay.getUTCFullYear(), m: endDay.getUTCMonth() + 1, d: endDay.getUTCDate(), t: end } : b;
+  let months = (stop.y - a.y) * 12 + (stop.m - a.m);
+  if (addMonths(a, months).t > stop.t) months -= 1;
+  const rem = Math.round((stop.t - addMonths(a, months).t) / DAY);
   return {
     ok: true,
     reversed,
