@@ -19,6 +19,8 @@ const downloads = [];
 w.URL.createObjectURL = b => { downloads.push(b); return 'blob:x'; }; w.URL.revokeObjectURL = () => {};
 w.HTMLAnchorElement.prototype.click = function () { downloads.push(this.download); };
 w.document.addEventListener('DOMContentLoaded', () => {});
+// jsdom 的 navigator.language 是 en-US:下面的原有断言都是中文文案,先把界面语言设为中文(双语段在文件末尾)
+w.localStorage.setItem('pm_toolbox:lang', 'zh');
 for (const s of scripts) { w.eval(fs.readFileSync(path.join(root, s), 'utf8') + '\n//# sourceURL=' + s); }
 const $ = (s, r) => (r || w.document).querySelector(s), $$ = (s, r) => [...(r || w.document).querySelectorAll(s)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));

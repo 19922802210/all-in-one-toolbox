@@ -1,6 +1,7 @@
 /* 通用界面工具:元素构建、提示、弹窗、确认、防重复点击、下载 */
 (function (root) {
   'use strict';
+  var t = function (k, v) { return root.I18N.t(k, v); };
 
   // 构建元素。文本一律用 textContent,避免注入
   function h(tag, attrs) {
@@ -29,9 +30,9 @@
   /* ---------- 提示 ---------- */
   function toast(msg, type) {
     var box = document.getElementById('toast-root');
-    var t = h('div', { class: 'toast toast-' + (type || 'info'), role: type === 'error' ? 'alert' : 'status' }, msg);
-    box.appendChild(t);
-    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, type === 'error' ? 6000 : 3000); // 规范 3 秒;错误信息通常较长,保留 6 秒
+    var el = h('div', { class: 'toast toast-' + (type || 'info'), role: type === 'error' ? 'alert' : 'status' }, msg);
+    box.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, type === 'error' ? 6000 : 3000); // 规范 3 秒;错误信息通常较长,保留 6 秒
   }
 
   /* ---------- 防重复点击的按钮 ---------- */
@@ -51,7 +52,7 @@
       if (b.disabled || b.dataset.busy) { e.stopImmediatePropagation(); return; }
       b.dataset.busy = '1'; b.disabled = true;
       var done = function () { setTimeout(function () { delete b.dataset.busy; b.disabled = false; }, COOLDOWN_MS); };
-      var fail = function (err) { console.error(err); toast('操作失败:' + (err && err.message || err), 'error'); done(); };
+      var fail = function (err) { console.error(err); toast(t('c.opFail', { msg: err && err.message || err }), 'error'); done(); };
       try {
         var r = handler(e);
         if (r && typeof r.then === 'function') r.then(done, fail); else done();
@@ -60,7 +61,7 @@
   }
 
   /* ---------- 状态块 ---------- */
-  function loadingBlock(text) { return h('div', { class: 'state state-loading', role: 'status', 'aria-busy': 'true' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), text || '加载中…'); }
+  function loadingBlock(text) { return h('div', { class: 'state state-loading', role: 'status', 'aria-busy': 'true' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), text || t('c.loading')); }
   function actionsOf(action) {
     var list = (Array.isArray(action) ? action : [action]).filter(Boolean);
     return list.length ? h('div', { class: 'state-actions' }, list) : null;
@@ -68,8 +69,8 @@
   // action 可以是一个元素或元素数组(按钮或 a.btn 链接),必须是真实可用的操作
   function emptyBlock(text, action) { return h('div', { class: 'state state-empty' }, h('div', { class: 'state-icon', 'aria-hidden': 'true' }, '∅'), h('div', null, text), actionsOf(action)); }
   function errorBlock(text, retry, extra) {
-    return h('div', { class: 'state state-error', role: 'alert' }, h('div', { class: 'state-icon', 'aria-hidden': 'true' }, '⚠'), h('div', null, '出错了:' + text),
-      actionsOf([retry ? button('重试', { cls: 'btn-primary' }, retry) : null].concat(extra || [])));
+    return h('div', { class: 'state state-error', role: 'alert' }, h('div', { class: 'state-icon', 'aria-hidden': 'true' }, '⚠'), h('div', null, t('c.error', { msg: text })),
+      actionsOf([retry ? button(t('c.retry'), { cls: 'btn-primary' }, retry) : null].concat(extra || [])));
   }
   // 存储损坏或不可用时,列表"空"其实是"读不到",不能显示"还没有…"误导用户
   function storageProblem() {
@@ -81,8 +82,8 @@
     var st = storageProblem();
     if (!st) return emptyBlock(text, action);
     return h('div', { class: 'state state-error', role: 'alert' }, h('div', { class: 'state-icon', 'aria-hidden': 'true' }, '⚠'),
-      h('div', null, /无法识别|无法读取/.test(st.error) ? '本地数据读取失败,这里暂时没有内容。可导入备份恢复。' : '本地存储不可用,这里新增的内容刷新后会丢失。'),
-      actionsOf([h('a', { href: '#/data', class: 'btn btn-primary' }, '去导入备份')].concat(action || [])));
+      h('div', null, st.errorKey === 'store.broken' || st.errorKey === 'store.readFail' ? t('ui.storageBroken') : t('ui.storageNone')),
+      actionsOf([h('a', { href: '#/data', class: 'btn btn-primary' }, t('ui.gotoImport'))].concat(action || [])));
   }
   // 区域渲染:单个列表/统计区域出错时只在该区域显示错误和重试,不拖垮整页
   function section(fn) {
@@ -125,7 +126,7 @@
     var tryClose = function () {
       if (!dirty || opts.noDirtyCheck) { close(); return; }
       if (asking) return; asking = true;
-      confirmBox({ title: '放弃未保存的内容?', message: '弹窗里有还没保存的输入,关闭后会丢失。', okText: '放弃并关闭', danger: true })
+      confirmBox({ title: t('ui.discardTitle'), message: t('ui.discardMsg'), okText: t('ui.discardOk'), danger: true })
         .then(function (ok) { asking = false; if (ok) close(); });
     };
     var onKey = function (e) { if (e.key === 'Escape' && rootEl.lastChild === mask) { e.stopPropagation(); tryClose(); } };
@@ -139,9 +140,9 @@
         if (r !== false) close();
       }));
     });
-    if (!(opts.actions || []).length) foot.appendChild(button('关闭', { cls: '' }, close));
+    if (!(opts.actions || []).length) foot.appendChild(button(t('c.close'), { cls: '' }, close));
     var box = h('div', { class: 'modal ' + (opts.wide ? 'modal-wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title },
-      h('div', { class: 'modal-head' }, h('div', { class: 'modal-title' }, opts.title), h('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': '关闭', onclick: tryClose }, '×')),
+      h('div', { class: 'modal-head' }, h('div', { class: 'modal-title' }, opts.title), h('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': t('c.close'), onclick: tryClose }, '×')),
       body, foot);
     // 只在按下和抬起都落在遮罩上时关闭,避免在输入框里拖选文字到遮罩上松手误关
     var downOnMask = false;
@@ -159,14 +160,14 @@
       var settled = false; var inp = null;
       var done = function (v) { if (!settled) { settled = true; resolve(v); } };
       var body = h('div', null, h('p', { class: 'confirm-msg' }, opts.message));
-      if (opts.requireText) { inp = h('input', { type: 'text', class: 'input', placeholder: '请输入"' + opts.requireText + '"', 'aria-label': '确认文字' }); body.appendChild(inp); }
+      if (opts.requireText) { inp = h('input', { type: 'text', class: 'input', placeholder: t('ui.typeToConfirm', { text: opts.requireText }), 'aria-label': t('ui.confirmTextAria') }); body.appendChild(inp); }
       modal({
-        title: opts.title || '请确认', body: body, noDirtyCheck: true,
+        title: opts.title || t('c.confirmTitle'), body: body, noDirtyCheck: true,
         onClose: function () { done(false); },
         actions: [
-          { text: '取消', onClick: function () { done(false); } },
-          { text: opts.okText || '确定', cls: opts.danger ? 'btn-danger' : 'btn-primary', onClick: function () {
-            if (inp && inp.value.trim() !== opts.requireText) { toast('请输入"' + opts.requireText + '"后再确认', 'error'); return false; }
+          { text: t('c.cancel'), onClick: function () { done(false); } },
+          { text: opts.okText || t('c.ok'), cls: opts.danger ? 'btn-danger' : 'btn-primary', onClick: function () {
+            if (inp && inp.value.trim() !== opts.requireText) { toast(t('ui.typeFirst', { text: opts.requireText }), 'error'); return false; }
             done(true);
           } }
         ]
@@ -182,7 +183,7 @@
     setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 500);
   }
   function downloadXlsx(sheets, name) {
-    if (typeof XLSX === 'undefined') throw new Error('Excel 组件(lib/xlsx.full.min.js)未加载');
+    if (typeof XLSX === 'undefined') throw new Error(t('ui.xlsxMissing'));
     var out = root.PMExport.toXlsxBytes(XLSX, sheets); // 含冻结表头
     download(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name);
   }
@@ -190,7 +191,7 @@
     return new Promise(function (res, rej) {
       var r = new FileReader();
       r.onload = function () { res(r.result); };
-      r.onerror = function () { rej(new Error('读取文件失败')); };
+      r.onerror = function () { rej(new Error(t('ui.readFail'))); };
       if (asText) r.readAsText(file, 'utf-8'); else r.readAsArrayBuffer(file);
     });
   }
@@ -210,15 +211,15 @@
   /* ---------- 常用片段 ---------- */
   // 月份切换工具条;onChange(ym)
   function monthBar(ym, onChange) {
-    var inp = h('input', { type: 'month', class: 'input', value: ym, 'aria-label': '选择月份' });
+    var inp = h('input', { type: 'month', class: 'input', value: ym, 'aria-label': t('ui.month') });
     inp.addEventListener('change', function () { if (root.PMCore.isYm(inp.value)) onChange(inp.value); });
     return h('div', { class: 'monthbar' },
-      button('‹ 上月', { cls: 'btn-sm' }, function () { onChange(root.PMCore.shiftMonth(ym, -1)); }), inp,
-      button('下月 ›', { cls: 'btn-sm' }, function () { onChange(root.PMCore.shiftMonth(ym, 1)); }),
-      button('本月', { cls: 'btn-sm' }, function () { onChange(root.PMCore.fmtDate(new Date()).slice(0, 7)); }));
+      button(t('ui.prevMonth'), { cls: 'btn-sm' }, function () { onChange(root.PMCore.shiftMonth(ym, -1)); }), inp,
+      button(t('ui.nextMonth'), { cls: 'btn-sm' }, function () { onChange(root.PMCore.shiftMonth(ym, 1)); }),
+      button(t('ui.thisMonth'), { cls: 'btn-sm' }, function () { onChange(root.PMCore.fmtDate(new Date()).slice(0, 7)); }));
   }
   function field(label, control) { return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), control); }
-  function shiftChip(t) { return h('span', { class: 'chip', style: colorStyle(t.color) }, t.name); }
+  function shiftChip(st) { return h('span', { class: 'chip', style: colorStyle(st.color) }, root.PMCore.shiftName(st)); }
   // 上移/下移 数组元素
   function moveItem(arr, i, delta) {
     var j = i + delta; if (j < 0 || j >= arr.length) return false;
