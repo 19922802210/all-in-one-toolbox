@@ -41,7 +41,7 @@ function trimMessages(list, max = MAX_MESSAGES) {
 // 只保留需要持久化的字段（界面用的 fav、streaming 等不入库）
 function toStored(msg) {
   const out = { id: msg.id, role: msg.role, content: msg.content, ts: msg.ts };
-  ['model', 'degraded', 'stopped', 'error'].forEach((k) => {
+  ['model', 'degraded', 'stopped', 'interrupted', 'error'].forEach((k) => {
     if (msg[k]) out[k] = msg[k];
   });
   return out;
@@ -191,17 +191,19 @@ const plainError = (e) => ({ code: (e && e.code) || 'E_UNKNOWN', message: (e && 
 
 // 把 ai.stream 的结果整理成消息补丁
 function resultToPatch(res) {
-  const patch = { content: res.text || '', model: res.model, degraded: !!res.degraded, stopped: !!res.stopped };
+  const patch = { content: res.text || '', model: res.model, degraded: !!res.degraded, stopped: !!res.stopped, interrupted: !!res.interrupted };
   if (res.error) patch.error = plainError(res.error);
   return patch;
 }
 
 // 发起一次生成。result 永远 resolve（失败时带 error），页面据此更新气泡
-function generateReply({ ai, model, systemPrompt, history, userText, rounds, temperature, onText, onDegrade, onModelReplaced }) {
+function generateReply({ ai, model, systemPrompt, history, userText, rounds, temperature, onText, onDegrade, onModelReplaced, idleMs }) {
   const messages = buildMessages({ systemPrompt, history, userText, rounds });
   let task;
   try {
-    task = ai.stream({ model, messages, temperature, onText, onDegrade, onModelReplaced });
+    const opts = { model, messages, temperature, onText, onDegrade, onModelReplaced };
+    if (idleMs) opts.idleMs = idleMs;
+    task = ai.stream(opts);
   } catch (e) {
     task = { done: Promise.reject(e), stop() {} };
   }

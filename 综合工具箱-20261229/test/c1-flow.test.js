@@ -266,7 +266,7 @@ test('页面：重新生成只对最后一条助手回复有效', async () => {
 });
 
 test('页面：流式接口缺失时降级，气泡带降级标记', async () => {
-  ai.setMock({ stream: () => ({}), chat: () => ({ choices: [{ message: { content: '整段' } }] }) });
+  ai.setMock({ stream: null, chat: () => ({ choices: [{ message: { content: '整段' } }] }) });
   const { inst } = boot();
   await send(inst, '你好');
   const last = inst.data.messages[1];
@@ -477,4 +477,84 @@ test('WXML：页面骨架完整，组件都已注册，不含外链图片', () =
   [...new Set([...wxml.matchAll(/<(dl-[a-z]+|session-drawer)\b/g)].map((m) => m[1]))].forEach((t) => assert.ok(json.usingComponents[t], `未注册组件 ${t}`));
   assert.ok(!/https?:\/\//.test(wxml));
   assert.ok(!/https?:\/\//.test(fs.readFileSync(path.join(dir, 'index.wxss'), 'utf8')));
+});
+
+// ---- 2026-12 评审补充 ----
+
+test('页面：首块之后长时间无新内容，保留已收到部分并标记已中断，可重试', async () => {
+  ai.setMock({ stream: mockStream(['甲', '乙'], { hang: true, hangAt: 2 }) });
+  const { inst } = boot();
+  inst.streamIdleMs = 60;
+  await send(inst, '写点什么');
+  const last = inst.data.messages[1];
+  assert.strictEqual(last.content, '甲乙');
+  assert.strictEqual(last.interrupted, true);
+  assert.strictEqual(last.error.code, 'E_IDLE');
+  assert.strictEqual(inst.data.generating, false);
+  const { storage } = require('../utils/storage');
+  const stored = storage.getMessages(inst.data.currentId)[1];
+  assert.deepStrictEqual([stored.content, stored.interrupted], ['甲乙', true]);
+  cleanup();
+});
+
+test('页面：设置里清空对话后回到本页，当前会话复位，不再往已删会话写', async () => {
+  ai.setMock({ stream: mockStream(['好']) });
+  const { inst, log } = boot();
+  await send(inst, '第一句');
+  const { storage } = require('../utils/storage');
+  assert.strictEqual(storage.listSessions().length, 1);
+  storage.clear('chat');
+  inst.onShow();
+  assert.strictEqual(inst.data.currentId, '');
+  assert.strictEqual(inst.data.messages.length, 0);
+  await send(inst, '第二句');
+  const sessions = storage.listSessions();
+  assert.strictEqual(sessions.length, 1, '新建了会话而不是写进已删除的会话');
+  assert.deepStrictEqual(storage.getMessages(sessions[0].id).map((m) => m.content), ['第二句', '好']);
+  assert.ok(!log.toasts.some((t) => /会话不存在/.test(t)));
+  cleanup();
+});
+
+test('页面：生成中会话被别处删除，停止生成且不留孤立消息', async () => {
+  ai.setMock({ stream: mockStream(['甲', '乙', '丙'], { hangAt: 1 }) });
+  const { inst, store, log } = boot();
+  inst.setData({ input: '长回答', canSend: true });
+  const p = inst.onSend();
+  for (let i = 0; i < 50 && !inst.data.generating; i++) await new Promise((r) => setTimeout(r, 5));
+  const sid = inst.data.currentId;
+  const { storage } = require('../utils/storage');
+  storage.clear('chat');
+  inst.onShow();
+  await p;
+  assert.strictEqual(inst.data.generating, false);
+  assert.ok(![...store.keys()].some((k) => k === 'dl:s:' + sid), '已删会话没有被写回');
+  assert.strictEqual(storage.listSessions().length, 0);
+  assert.ok(!log.toasts.some((t) => /会话不存在/.test(t)));
+  cleanup();
+});
+
+test('页面：导入备份改变了当前会话内容，回到本页重新读取', async () => {
+  ai.setMock({ stream: mockStream(['好']) });
+  const { inst } = boot();
+  await send(inst, '原问题');
+  const { storage } = require('../utils/storage');
+  const sid = inst.data.currentId;
+  storage.saveMessages(sid, [{ id: 'm_x', role: 'user', content: '导入的问题', ts: 1 }]);
+  inst.onShow();
+  assert.deepStrictEqual(inst.data.messages.map((m) => m.content), ['导入的问题']);
+  cleanup();
+});
+
+test('页面：存储写满时保存消息给出明确提示，设置写失败也提示', async () => {
+  ai.setMock({ stream: mockStream(['好']) });
+  const { inst, log } = boot();
+  await send(inst, '先建个会话');
+  const real = global.wx.setStorageSync;
+  global.wx.setStorageSync = (k, v) => { if (k.startsWith('dl:s:') || k === 'dl:settings') throw new Error('exceed storage max size'); return real(k, v); };
+  await send(inst, '再来一句');
+  assert.ok(log.toasts.some((t) => /存储空间不足/.test(t)));
+  inst.onTempChange({ detail: { value: 3 } });
+  assert.ok(log.toasts.some((t) => /存储空间不足|设置没能保存/.test(t)));
+  global.wx.setStorageSync = real;
+  cleanup();
 });
