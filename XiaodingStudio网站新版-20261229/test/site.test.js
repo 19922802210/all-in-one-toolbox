@@ -409,3 +409,15 @@ test('og 生成脚本:设计稿文案取自字典,不引用任何外部资源', 
   assert.ok(!/https?:\/\/|url\((?!data:)/.test(html), '设计稿含外部引用');
   assert.ok(!/<img\b/.test(html), '设计稿不应引用图片(不放人物或客户 logo)');
 });
+
+test('_redirects:test/docs/tools 与说明文档不公开,公开页面不受影响', () => {
+  const rules = read('_redirects').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => l.split(/\s+/));
+  for (const r of rules) {
+    /* Cloudflare Pages 的 _redirects 只支持 301/302/303/307/308(和 200 代理),不支持直接返回 404 */
+    assert.ok(r.length === 3 && /^(301|302|303|307|308)$/.test(r[2]), '只支持跳转码: ' + r.join(' '));
+    assert.ok(!fs.existsSync(path.join(root, r[1])), '跳转目标必须不存在才会落到 404: ' + r[1]);
+  }
+  const hit = (p) => rules.some(([src]) => (src.endsWith('/*') ? p.startsWith(src.slice(0, -1)) : p === src));
+  for (const p of ['/test/site.test.js', '/docs/review-2026-12.md', '/tools/og-image.js', '/README.md', '/' + encodeURIComponent('进度.md')]) assert.ok(hit(p), '未屏蔽 ' + p);
+  for (const p of ['/', '/index.html', '/about', '/about.html', '/404.html', '/css/style.css', '/js/main.js', '/js/i18n.js', '/js/boot.js', '/assets/og.png', '/robots.txt', '/sitemap.xml']) assert.ok(!hit(p), '误伤 ' + p);
+});
