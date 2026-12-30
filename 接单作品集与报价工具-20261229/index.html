@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>接单作品集与报价工具</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>接单作品集与报价工具</h1>
+  <div class="top-actions">
+    <button id="btnExport" class="btn sm">导出备份</button>
+    <label class="btn sm">导入备份<input id="fileImport" type="file" accept="application/json" hidden></label>
+    <button id="btnTheme" class="btn sm" aria-label="切换深浅主题">主题</button>
+  </div>
+</header>
+<div id="alertBar" class="alert" hidden></div>
+<nav class="tabs" id="tabs">
+  <button data-tab="works" class="on">作品集</button>
+  <button data-tab="quote">报价计算器</button>
+  <button data-tab="tpl">沟通模板</button>
+  <button data-tab="orders">订单记录</button>
+</nav>
+<main>
+  <div id="loading" class="state">加载中…</div>
+
+  <section id="works" class="panel">
+    <div class="bar">
+      <input id="wSearch" type="search" placeholder="搜索标题/备注">
+      <select id="wCat"><option value="">全部分类</option></select>
+      <button id="wAdd" class="btn pri">新增作品</button>
+    </div>
+    <form id="wForm" class="card form" hidden>
+      <input type="hidden" id="wId">
+      <label>标题<input id="wTitle" maxlength="40" required></label>
+      <label>分类<select id="wCatSel"></select></label>
+      <label>备注<textarea id="wNote" rows="2" maxlength="200"></textarea></label>
+      <label>图片（仅本地预览，不上传）<input id="wFile" type="file" accept="image/*"></label>
+      <div id="wPreview" class="preview"></div>
+      <div class="row"><button class="btn pri" id="wSave">保存</button><button type="button" class="btn" id="wCancel">取消</button></div>
+    </form>
+    <div id="wList" class="grid"></div>
+  </section>
+
+  <section id="quote" class="panel" hidden>
+    <div class="two">
+      <form id="qForm" class="card form">
+        <h2>报价输入</h2>
+        <label>服务类型<select id="qService"></select></label>
+        <label>交付物数量<input id="qQty" type="number" min="1" value="1"></label>
+        <label>修改次数<input id="qRev" type="number" min="0" value="2"></label>
+        <label>交付天数<input id="qDays" type="number" min="1" value="5"></label>
+        <label class="inline"><input id="qRush" type="checkbox"> 加急</label>
+        <label>客户昵称（可选，用于文案）<input id="qName" maxlength="30" placeholder="示例客户"></label>
+      </form>
+      <div class="card">
+        <h2>报价结果</h2>
+        <div id="qResult" class="result"></div>
+        <textarea id="qText" rows="14" readonly></textarea>
+        <button id="qCopy" class="btn pri">复制英文报价</button>
+      </div>
+    </div>
+    <details class="card">
+      <summary>单价与规则设置</summary>
+      <form id="pForm" class="form">
+        <label>币种<input id="pCur" maxlength="5"></label>
+        <label>含修改次数<input id="pInc" type="number" min="0"></label>
+        <label>额外修改费率（% / 次）<input id="pRevRate" type="number" min="0"></label>
+        <label>加急加价（%）<input id="pRush" type="number" min="0"></label>
+        <div id="pItems"></div>
+        <div class="row"><button class="btn pri" id="pSave">保存设置</button><button type="button" class="btn" id="pReset">恢复默认</button></div>
+      </form>
+    </details>
+  </section>
+
+  <section id="tpl" class="panel" hidden>
+    <div class="card form">
+      <div class="two">
+        <label>客户昵称 {name}<input id="tName" placeholder="示例客户"></label>
+        <label>项目名 {project}<input id="tProject" placeholder="示例 Logo 项目"></label>
+      </div>
+    </div>
+    <div id="tList"></div>
+  </section>
+
+  <section id="orders" class="panel" hidden>
+    <form id="oForm" class="card form">
+      <input type="hidden" id="oId">
+      <div class="two">
+        <label>客户昵称<input id="oName" maxlength="30" required></label>
+        <label>项目<input id="oProject" maxlength="40" required></label>
+        <label>金额<input id="oAmount" type="number" min="0" step="0.01" required></label>
+        <label>状态<select id="oStatus"></select></label>
+        <label>截止日<input id="oDue" type="date"></label>
+      </div>
+      <div class="row"><button class="btn pri" id="oSave">保存订单</button><button type="button" class="btn" id="oCancel">取消编辑</button></div>
+    </form>
+    <div id="oList"></div>
+  </section>
+</main>
+<div id="toast" class="toast" role="status"></div>
+<script src="lib.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
