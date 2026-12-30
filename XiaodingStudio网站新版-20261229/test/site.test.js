@@ -333,3 +333,15 @@ test('文案不夸大、不编造:无评价/获奖/规模/人气暗示,无已知
   /* 概念作品说明不能暗示已有待授权的真实案例 */
   assert.ok(!/真实案例会在获得授权后/.test(zh['works.note']));
 });
+
+test('移动端:导航展开排在工具按钮之后,锚点偏移不小于顶栏高度', () => {
+  const css = read('css/style.css');
+  const mq = css.slice(css.indexOf('@media (max-width: 820px)'));
+  assert.ok(/\.nav \{[^}]*order: 3/.test(mq), '窄屏 .nav 需 order: 3');
+  const pad = Number((css.match(/scroll-padding-top:\s*(\d+)px/) || [])[1]);
+  const bar = Number((css.match(/\.bar \{[^}]*min-height:\s*(\d+)px/) || [])[1]);
+  assert.ok(pad >= bar + 16, 'scroll-padding-top ' + pad + ' 应大于顶栏高度 ' + bar + ' 留出余量');
+  assert.ok(/dialog\.modal \{[^}]*width: min\(94vw, 760px\)/.test(css));
+  assert.ok(/overflow-wrap: anywhere/.test(css), '长英文单词需可断行');
+  for (const m of css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)rem/g)) assert.ok(Number(m[1]) <= 2.4, '超过 2.4rem 的字号应使用 clamp(): ' + m[0]);
+});

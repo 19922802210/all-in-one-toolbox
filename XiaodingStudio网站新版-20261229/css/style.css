@@ -77,9 +77,15 @@ a { color: inherit; }
 .menu-btn { display: none; }
 @media (max-width: 820px) {
   .menu-btn { display: inline-block; margin-left: auto; }
-  .nav { display: none; width: 100%; flex-direction: column; align-items: stretch; margin: 0 0 10px; }
+  /* 导航排在工具按钮之后:展开时出现在第一行下面,不把语言/主题按钮挤到第三行 */
+  .nav { display: none; order: 3; width: 100%; flex-direction: column; align-items: stretch; margin: 0 0 10px; }
   .nav.open { display: flex; }
-  .bar { padding-top: 6px; }
+  .bar { gap: 8px; }
+  /* 375px 宽时一行放下品牌、菜单、语言、主题:收紧按钮内边距 */
+  .btn-ico { padding: 0 10px; }
+}
+@media (max-width: 360px) {
+  .brand span { font-size: .92rem; }
 }
 
 /* 按钮 */
@@ -166,7 +172,6 @@ dialog.modal[open] { position: fixed; inset: 0; margin: auto; z-index: 200; heig
 .note-gap { margin-top: 28px; }
 
 /* 流程 */
-.steps { counter-reset: s; }
 .step { position: relative; }
 
 /* 价格 */
