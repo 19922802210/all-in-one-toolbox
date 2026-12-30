@@ -184,7 +184,7 @@
     var legend = h('div', { class: 'legend' }, h('span', { class: 'muted' }, '图例:'));
     // 设置了简称的班次在图例里注明简称,便于对照格子
     d.shiftTypes.forEach(function (t) { var c = PMUI.shiftChip(t); if (Core.isAbbr(t.abbr)) c.textContent = t.name + '(' + Core.shiftAbbr(t) + ')'; legend.appendChild(c); });
-    legend.appendChild(h('span', { class: 'muted no-print' }, '点击格子切换;右键或长按选择班次。键盘:方向键移动,回车或空格切换,Delete 清空,Shift+F10 选择班次。'));
+    legend.appendChild(h('span', { class: 'muted no-print' }, '点击格子切换;右键或长按选择班次。', h('span', { class: 'kbd-hint' }, '键盘:方向键移动,回车或空格切换,Delete 清空,Shift+F10 选择班次。')));
     var clash = Core.abbrConflicts(d.shiftTypes);
     if (clash.length) frag.appendChild(h('p', { class: 'warn-text no-print' }, '⚠ ' + clash.map(function (c) { return '格子里的「' + c.abbr + '」同时代表 ' + c.names.join('、'); }).join(';') + '。可在"班次类型"里给班次设置不同的简称。'));
     frag.appendChild(legend);

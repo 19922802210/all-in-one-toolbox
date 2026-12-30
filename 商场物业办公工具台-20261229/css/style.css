@@ -140,7 +140,9 @@ table.tbl { border-collapse: collapse; width: 100%; }
 /* 合计行 */
 .tbl tfoot td, .tbl tfoot th { background: var(--bg-2); font-weight: 700; }
 /* 多行备注(从 Excel 粘贴的单元格可能带换行) */
-.pre-line { white-space: pre-line; }
+.pre-line, .tbl td.wrap.pre-line { white-space: pre-line; }
+/* 键盘操作说明只在有精确指针(鼠标)的设备上显示,手机上是多余的 */
+@media (pointer: coarse) { .kbd-hint { display: none; } }
 .tbl tr.adjusted td { background: var(--warn-soft); }
 .tbl textarea { width: 100%; min-width: 120px; min-height: 36px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--card); color: var(--text); font: inherit; padding: var(--sp-1); resize: none; overflow: hidden; }
 
