@@ -125,3 +125,31 @@ test('HTML 无内联事件与假按钮(每个 button 有 type)', () => {
 test('t() 缺失键回退', () => {
   assert.strictEqual(t('en', 'nope.key'), 'nope.key');
 });
+
+test('站内链接目标存在(文件与锚点)', () => {
+  for (const p of pages) {
+    const h = read(p);
+    for (const m of h.matchAll(/\shref="([^"]*)"/g)) {
+      const href = m[1];
+      if (/^(https?:|mailto:|data:|\{\{)/.test(href)) continue;
+      const [file, hash] = href.split('#');
+      const target = file || p;
+      assert.ok(fs.existsSync(path.join(root, target)), p + ' 链接文件不存在: ' + href);
+      if (hash) assert.ok(read(target).includes('id="' + hash + '"'), p + ' 锚点不存在: ' + href);
+    }
+    for (const m of h.matchAll(/\ssrc="([^"]*)"/g)) {
+      assert.ok(fs.existsSync(path.join(root, m[1])), p + ' src 不存在: ' + m[1]);
+    }
+  }
+});
+
+test('占位符仅出现在预期文件(不进入 JS/CSS)', () => {
+  const expected = ['index.html', 'about.html', 'robots.txt', 'sitemap.xml'];
+  const scan = ['index.html', 'about.html', 'robots.txt', 'sitemap.xml', '_headers', 'css/style.css', 'js/i18n.js', 'js/main.js'];
+  for (const f of scan) {
+    const has = /\{\{[A-Z_]+\}\}/.test(read(f));
+    assert.strictEqual(has, expected.includes(f), f + (has ? ' 不应含占位符' : ' 应含占位符'));
+  }
+  const known = new Set(['{{SITE_URL}}', '{{CONTACT_EMAIL}}', '{{FIVERR_URL}}']);
+  for (const f of expected) for (const m of read(f).matchAll(/\{\{[A-Z_]+\}\}/g)) assert.ok(known.has(m[0]), f + ' 未知占位符 ' + m[0]);
+});

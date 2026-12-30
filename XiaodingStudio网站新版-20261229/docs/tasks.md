@@ -8,7 +8,7 @@
 - [x] T6 SEO 元数据与 JSON-LD、robots/sitemap/_headers
 - [x] T7 响应式、动效、状态(表单/弹窗/无 JS)
 - [x] T8 测试脚本与自检
-- [ ] T9 README(由下一个 feature 编写);进度.md 已建
+- [x] T9 README;进度.md 已建;Lighthouse 因无 Chrome 未验证
 
 ## 自检
 - requirements 每条在 design 中有对应:双语、主题、作品、动效、SEO、占位符、表单 ✔
