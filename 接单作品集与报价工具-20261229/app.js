@@ -85,9 +85,11 @@
     var onSys = function () { if (themePref === 'system') applyTheme(); };
     if (themeMq.addEventListener) themeMq.addEventListener('change', onSys); else if (themeMq.addListener) themeMq.addListener(onSys);
   }
+  if (window.HScroll) window.HScroll.enable($('tabs'));
   $('tabs').onclick = function (e) {
     var b = e.target.closest('button'); if (!b) return;
     [].forEach.call($('tabs').children, function (x) { x.classList.toggle('on', x === b); });
+    if (window.HScroll) window.HScroll.reveal($('tabs'), b);
     ['works', 'quote', 'tpl', 'orders'].forEach(function (id) { $(id).hidden = id !== b.dataset.tab; });
     if (b.dataset.tab === 'works') observeImgs();
   };

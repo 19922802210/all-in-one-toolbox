@@ -106,7 +106,11 @@
   /* ---------- 路由 ---------- */
   function routeName() { return (location.hash.replace(/^#\/?/, '').split('?')[0]) || ''; }
   function markNav(name) {
-    Array.prototype.forEach.call(document.querySelectorAll('#nav a'), function (a) { a.classList.toggle('active', a.getAttribute('data-route') === name); });
+    Array.prototype.forEach.call(document.querySelectorAll('#nav a'), function (a) {
+      var on = a.getAttribute('data-route') === name;
+      a.classList.toggle('active', on);
+      if (on) { a.setAttribute('aria-current', 'page'); if (window.HScroll) window.HScroll.reveal(document.getElementById('nav'), a); } else a.removeAttribute('aria-current');
+    });
   }
   function draw(name) {
     var page = App.pages[name];
@@ -137,6 +141,8 @@
     store.reload(); App.refresh();
     PMUI.toast(t('app.otherTab'), 'info');
   });
+  // 顶部导航:手机横向滑动、鼠标滚轮与拖动、两端渐隐;切换页面时当前标签滚入可见
+  if (window.HScroll) window.HScroll.enable(document.getElementById('nav'));
   window.addEventListener('hashchange', goto);
   applyLang(); applyTheme(); renderNotice(); goto();
 })(window);

@@ -134,7 +134,7 @@
     try {
       renderErr = null;
       $('loading').hidden = true;
-      document.querySelectorAll('.tabs button').forEach(function (b) { var on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      document.querySelectorAll('.tabs button').forEach(function (b) { var on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); if (on && window.HScroll) window.HScroll.reveal(document.querySelector('.tabs'), b); });
       var isSum = tab === 'sum';
       $('toolbar').hidden = isSum; $('list').hidden = true; $('empty').hidden = true; $('summary').hidden = !isSum;
       if (isSum) { renderSummary(); return; }
@@ -245,6 +245,7 @@
 
   function bind() {
     document.querySelectorAll('.tabs button').forEach(function (b) { b.onclick = function () { setTab(b.dataset.tab); }; });
+    if (window.HScroll) window.HScroll.enable(document.querySelector('.tabs'));
     $('q').oninput = render; $('sort').onchange = render;
     $('btnAdd').onclick = function () { if (tab === 'sum') { tab = 'domain'; render(); } openForm(null); };
     $('btnTheme').onclick = function () {

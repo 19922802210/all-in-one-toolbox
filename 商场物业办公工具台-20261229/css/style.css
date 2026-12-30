@@ -219,3 +219,13 @@ table.tbl { border-collapse: collapse; width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* 横向标签栏：可触摸滑动、隐藏滚动条、两端渐隐提示 / horizontal tab bar */
+.hscroll { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x pan-y; scrollbar-width: none; -ms-overflow-style: none; flex-wrap: nowrap; }
+.hscroll::-webkit-scrollbar { display: none; }
+.hscroll > * { flex: 0 0 auto; }
+.hscroll.hs-drag { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.hscroll.hs-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.hscroll.hs-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+.hscroll.hs-left.hs-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+@media print { .hscroll { -webkit-mask-image: none; mask-image: none; } }
