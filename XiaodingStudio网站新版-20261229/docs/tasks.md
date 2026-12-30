@@ -1,14 +1,14 @@
 # 任务拆分
 
 - [x] T1 docs 三文档并自检
-- [ ] T2 骨架 + 主题 + i18n
-- [ ] T3 首页各区块
-- [ ] T4 作品卡片与详情弹窗
-- [ ] T5 关于页
-- [ ] T6 SEO 元数据与 JSON-LD、robots/sitemap/_headers
-- [ ] T7 响应式、动效、状态(表单/弹窗/无 JS)
-- [ ] T8 测试脚本与自检
-- [ ] T9 进度.md(README 由下一个 feature 编写)
+- [x] T2 骨架 + 主题 + i18n
+- [x] T3 首页各区块
+- [x] T4 作品卡片与详情弹窗
+- [x] T5 关于页
+- [x] T6 SEO 元数据与 JSON-LD、robots/sitemap/_headers
+- [x] T7 响应式、动效、状态(表单/弹窗/无 JS)
+- [x] T8 测试脚本与自检
+- [ ] T9 README(由下一个 feature 编写);进度.md 已建
 
 ## 自检
 - requirements 每条在 design 中有对应:双语、主题、作品、动效、SEO、占位符、表单 ✔

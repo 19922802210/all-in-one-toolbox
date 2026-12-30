@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# 上线前把 {{SITE_URL}} 替换为真实域名
+Sitemap: {{SITE_URL}}/sitemap.xml
