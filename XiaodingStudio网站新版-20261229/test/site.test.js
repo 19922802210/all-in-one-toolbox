@@ -301,3 +301,35 @@ test('404 页:noindex、不进 sitemap、资源用根路径', () => {
     assert.ok(m[1].startsWith('/'), '404 页相对路径在深层 URL 下会失效: ' + m[1]);
   }
 });
+
+test('中文文案用全角标点,无半角逗号/冒号/问号/括号/直引号', () => {
+  const skip = new Set(['contact.emailPh', 'ctl.langBtn', 'ctl.langBtnLang']);
+  for (const [k, v] of Object.entries(zh)) {
+    if (skip.has(k)) continue;
+    assert.ok(!/[,:?;!()"]/.test(v), 'zh 半角标点: ' + k + ' => ' + v);
+  }
+  for (const p of allPages) {
+    const text = read(p).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+    assert.ok(!/[\u4e00-\u9fff][,:?;!(]|[,:?;!)][\u4e00-\u9fff]/.test(text), p + ' 正文中文旁有半角标点');
+  }
+});
+
+test('HTML 兜底(文本与属性)与字典同步:tools/sync-fallback.js 不再产生改动', () => {
+  const { sync } = require('../tools/sync-fallback.js');
+  for (const p of allPages) assert.strictEqual(sync(read(p)), read(p), p + ' 需运行 node tools/sync-fallback.js');
+});
+
+test('文案不夸大、不编造:无评价/获奖/规模/人气暗示,无已知误译', () => {
+  const all = Object.values(zh).join('\n') + '\n' + Object.values(en).join('\n');
+  const banned = [
+    /go public/i, /most common|most popular/i, /^Shown here:/m, /third-party server/i,
+    /常见选择|最受欢迎|示例包含|第三方服务器/,
+    /testimonial|award|years of experience|\d+\+?\s*(clients|projects|brands)/i,
+    /获奖|客户评价|好评|\d+\s*(位|个|家)(客户|品牌|项目)|团队规模|资深/
+  ];
+  for (const re of banned) assert.ok(!re.test(all), '命中 ' + re);
+  /* 价格单位:英文 from 放在金额前 */
+  assert.ok(/:root\[lang="en"\] \.price \.amt small \{ order: -1; \}/.test(read('css/style.css')));
+  /* 概念作品说明不能暗示已有待授权的真实案例 */
+  assert.ok(!/真实案例会在获得授权后/.test(zh['works.note']));
+});

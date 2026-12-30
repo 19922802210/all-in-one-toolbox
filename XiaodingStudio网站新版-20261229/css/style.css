@@ -173,7 +173,9 @@ dialog.modal[open] { position: fixed; inset: 0; margin: auto; z-index: 200; heig
 .price { display: flex; flex-direction: column; gap: 8px; }
 .price.feat { border-color: var(--accent); box-shadow: var(--shadow); }
 .price .tag { align-self: flex-start; font-size: .75rem; font-weight: 700; background: var(--accent-text); color: var(--accent-ink); padding: 2px 10px; border-radius: 999px; }
-.price .amt { font-size: 2.4rem; font-weight: 800; line-height: 1.1; }
+.price .amt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .3em; font-size: 2.4rem; font-weight: 800; line-height: 1.1; }
+/* 中文「$150 起」,英文「from $150」:同一份 HTML,用 order 调整顺序 */
+:root[lang="en"] .price .amt small { order: -1; }
 .price .amt small { font-size: .9rem; font-weight: 600; color: var(--muted); }
 .price ul { list-style: none; padding: 0; margin: 8px 0 16px; display: grid; gap: 6px; }
 .price li { padding-left: 22px; position: relative; color: var(--muted); }
