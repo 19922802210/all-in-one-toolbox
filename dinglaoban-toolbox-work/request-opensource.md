@@ -7,7 +7,7 @@
 - 基于任务1的代码改造，不要重写；自用版和开源版是两个独立文件夹、两个 zip，不要互相覆盖。
 
 第一步：脱敏（最重要，逐项做完并汇报自查结果）
-- 去掉我的真实环境 ID（dinglaoban-toolbox-d9c9jaf1c6ffc）、小程序原始 ID、我的名字和一切个人痕迹（包括文案模板里的工作痕迹，改成通用模板）。
+- 去掉我的真实环境 ID（<ENV_ID，已掩码，真实值只在 综合工具箱-20261229/app.js>）、小程序原始 ID、我的名字和一切个人痕迹（包括文案模板里的工作痕迹，改成通用模板）。
 - 配置改成 config.example.js：envId、appid 全部占位符，注释写清去哪拿（微信公众平台拿 AppID，CloudBase 控制台拿环境 ID，成长计划报名入口路径）。
 - .gitignore 忽略 config.js（真实配置）、node_modules、.DS_Store、project.private.config.json。
 - 交付前全仓搜索自查：真实环境 ID、原始 ID、我的名字、任何形似密钥的字符串（sk-、AKID、password、secret 等），把搜索结果写进交付汇报，搜到就清掉再交付。
