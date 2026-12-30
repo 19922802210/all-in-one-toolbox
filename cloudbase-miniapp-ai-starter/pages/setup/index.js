@@ -19,12 +19,15 @@ createPage({
   },
 
   refresh() {
-    const vm = L.viewModel({ isDemo: getApp().globalData.demo, lang: i18n.getLang(), counts: demoService.countDemo(storage) });
+    const g = getApp().globalData;
+    const vm = L.viewModel({ isDemo: g.demo, reason: (g.configStatus || {}).reason, lang: i18n.getLang(), counts: demoService.countDemo(storage) });
     this.setData({ vm });
   },
 
+  // 复制后给出反馈（原来没有任何提示，看起来像没反应）
   async onCopyName() {
-    await clipboard.copy('config.example.js');
+    const done = await clipboard.copy('config.example.js');
+    this.$toast(done ? this.data.vm.ui.copied : i18n.t('common.copyFailed'), done ? 'success' : 'error');
   },
 
   // 一键清除演示会话和示例图片，不动用户自己的数据

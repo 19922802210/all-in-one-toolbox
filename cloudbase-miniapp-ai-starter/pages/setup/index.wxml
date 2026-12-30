@@ -3,6 +3,7 @@
     <view class="card">
       <view class="title">{{vm.ui.setupModeLabel}}</view>
       <view class="mode {{vm.isDemo ? 'demo' : 'real'}}">{{vm.modeText}}</view>
+      <view class="para {{vm.reasonWarn ? 'warn' : ''}}" wx:if="{{vm.reasonText}}">{{vm.reasonText}}</view>
       <view class="para">{{vm.ui.setupIntro}}</view>
     </view>
 

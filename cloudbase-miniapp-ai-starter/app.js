@@ -9,6 +9,7 @@ App({
   globalData: {
     envId: config.getEnvId(), // 演示模式下为空串
     demo: config.isDemo(),
+    configStatus: config.getStatus(), // {demo, reason, source}：配置说明页解释为什么是演示模式
     version: '0.1.0',
     theme: 'light',
     pendingPrompt: null // {target:'chat'|'image', text}：首页/收藏写入，目标页 onShow 读取后清空
