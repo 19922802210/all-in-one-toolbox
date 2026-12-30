@@ -55,21 +55,32 @@ Replace `<owner>` with the account that hosts the repository. Running the mini p
 ### Step 2: Fill in the config
 
 1. Copy `config.example.js` to `config.js` (git-ignored, never committed).
-2. Set `appid`: WeChat MP console → Development → Development Settings → AppID.
-3. Set `envId`: Tencent CloudBase console → Environment overview → Environment ID. The environment must have CloudBase enabled and AI quota.
-4. Also change `appid` in `project.config.json` (placeholder `your-appid-here`) to your AppID.
+2. Fill in `envId`: Tencent Cloud CloudBase console → Environment overview → Environment ID. The environment needs CloudBase enabled and AI quota.
+3. `appid` is optional and only shown on the About page. **The AppID used for importing into DevTools is not entered here**; see step 3.
 
-If `config.js` is missing, or `envId` is still a placeholder or clearly malformed (spaces, Chinese characters, quotes, a whole URL and so on), the app runs in demo mode. You can skip this step to try it first. The setup guide page says why the app is in demo mode, including when `config.js` exists but has a syntax error.
+Without `config.js`, or when `envId` is still the placeholder or obviously malformed (spaces, Chinese characters, quotes, a whole URL and so on), the template runs in demo mode, so you can skip this step to try it out. The setup page explains why demo mode is on, and also reports a `config.js` with a syntax error.
 
-> Without `config.js`, `utils/config.js` tries to load it first and then falls back to `config.example.js`. That failure is caught and does not affect the app. Whether DevTools prints a "module not found" message to the console because of it is **not verified**; it goes away once `config.js` exists.
+> Without `config.js`, `utils/config.js` tries to load it and falls back to `config.example.js`. The failure is caught and doesn't affect anything; whether the DevTools console prints a "module not found" message for it is **not verified**. It goes away once `config.js` exists.
 
 ### Step 3: Import into WeChat DevTools
 
+**Where the AppID comes from**: [WeChat Official Accounts Platform](https://mp.weixin.qq.com/) → **Development → Development Settings → Developer ID → AppID**. It looks like `wx` followed by 16 letters and digits.
+
+**Project folder**: the `cloudbase-miniapp-ai-starter` folder from your clone or unzipped "Download ZIP". If it sits inside a bigger repository, import this sub-folder. You can also run `node scripts/pack.js` to build a stand-alone import package (one `cloudbase-miniapp-ai-starter/` folder; no `config.js`, `project.private.config.json`, tests or scripts).
+
 1. Install and sign in to [WeChat DevTools](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html).
-2. Import the project and pick the repository root (the folder that contains `app.json`).
-3. **Use your own mini program AppID, not tourist mode.** Tourist mode (`touristappid`) cannot use CloudBase, so AI calls fail.
-4. Details → Local settings → Debug base library: pick **3.17.4 or higher** (text chat needs 3.15.1+, image generation needs 3.17.4+).
-5. Compile and run. The current mode is shown in Me → About and on the setup page.
+2. On the start screen choose "Mini Program" and click **Import**.
+3. In the import dialog:
+   - **Directory**: choose the `cloudbase-miniapp-ai-starter` folder (`app.json` and `project.config.json` are directly inside).
+   - **AppID**: **enter your own AppID in this field**, or pick it from the drop-down. `project.config.json` doesn't hard-code an AppID, so the field starts empty and whatever you enter is used. To just look at demo mode you can choose "Test account", since demo mode makes no cloud calls; real AI needs your own AppID (tourist mode and test accounts can't use CloudBase).
+   - **Backend service**: choose "WeChat Cloud Development".
+4. Click OK.
+5. Under "Details → Local Settings → Debug base library" choose **3.17.4 or later** (chat needs 3.15.1, image generation 3.17.4).
+6. Compile and run. "Me → About" and the setup page show the current mode.
+
+**Changing the AppID after import**: **"Details" (top right) → "Basic Info" → "Modify" next to AppID**; or run `node scripts/set-appid.js wxYOURAPPID` (writes only the git-ignored `project.private.config.json`), then close and reopen the project.
+
+**Self-check without DevTools**: `node scripts/verify-import.js` (add `--zip` to check the packed result) checks that no AppID is hard-coded, page and component files are present, JSON parses, JS has no syntax errors and WXML tags are closed. It can't replace a real compile and preview.
 
 ### Step 4: Upload a trial version
 
@@ -103,7 +114,7 @@ Third-party API calls (for example from your own server or another client) consu
 |---|---|---|
 | `config.js` (copied from `config.example.js`) | `appid` | Mini program AppID. Optional, shown on the About page |
 | `config.js` | `envId` | CloudBase environment ID. Empty, placeholder (`your-xxx`, `<xxx>`) or clearly malformed means demo mode. The format check is loose: letters, digits, hyphens or underscores, 3 to 64 characters (the official rule is not verified) |
-| `project.config.json` | `appid` | Read by DevTools. Placeholder `your-appid-here`, change it on import |
+| Import dialog in DevTools (saved by DevTools) | AppID | Not hard-coded in `project.config.json`; enter it in the import dialog, or use `node scripts/set-appid.js` (writes the git-ignored `project.private.config.json`) |
 | `project.config.json` | `libVersion` | Debug base library, 3.17.4 |
 | `app.json` | `darkmode` | Set to true so "follow system" theme works |
 | Me → Language | UI language | Follow system / 中文 / English |
