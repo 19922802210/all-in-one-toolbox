@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>域名与云资源台账看板</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -18,15 +19,15 @@
   </div>
 </header>
 <nav class="tabs" role="tablist">
-  <button data-tab="domain" class="on">域名</button>
-  <button data-tab="cloud">云资源</button>
-  <button data-tab="sum">汇总</button>
+  <button type="button" role="tab" aria-selected="true" data-tab="domain" class="on">域名</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="cloud">云资源</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="sum">汇总</button>
 </nav>
-<div id="banner" class="banner" hidden></div>
+<div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
 <main>
   <section id="toolbar" class="toolbar">
-    <input id="q" type="search" placeholder="搜索名称、注册商、用途、备注" aria-label="搜索">
-    <select id="sort" aria-label="排序"><option value="expire">按到期日</option><option value="name">按名称</option></select>
+    <input id="q" type="search" placeholder="搜索名称、注册商、DNS、用途、规格、备注" aria-label="搜索">
+    <select id="sort" aria-label="排序"><option value="expire">按到期日(未设置的排最后)</option><option value="name">按名称</option></select>
   </section>
   <div id="loading" class="state">加载中…</div>
   <div id="list" class="grid" hidden></div>
@@ -44,9 +45,10 @@
 <dialog id="dlgImport"><form method="dialog">
   <h2>导入 JSON</h2>
   <input type="file" id="file" accept="application/json,.json">
+  <p class="meta">追加合并:不覆盖现有数据;已存在的同名域名、完全相同的条目会跳过。上限 2MB / 2000 条。</p>
   <textarea id="importText" rows="8" placeholder="或在此粘贴 JSON" aria-label="JSON 内容"></textarea>
   <p id="importErr" class="err" role="alert" hidden></p>
-  <div class="row"><button type="button" id="importCancel">取消</button><button type="button" id="importOk" class="primary">导入(追加合并)</button></div>
+  <div class="row"><button type="button" id="importCancel">取消</button><button type="button" id="importOk" class="primary">导入</button></div>
 </form></dialog>
 
 <dialog id="dlgExport"><form method="dialog">
