@@ -19,3 +19,8 @@
 - 截图环境没有中文字体，生成时注入了本地的 Noto Sans SC（@fontsource/noto-sans-sc，OFL-1.1，只在截图时使用，不进仓库）。真实浏览器会用系统字体，观感会略有不同。
 - 无头浏览器的语言是英文，所以办公工具台月份选择框显示为 “December 2026”。中文系统下会显示中文。
 - 截图脚本在仓库外（`docshots.js`），界面改动后需要重新生成。
+
+## 英文界面截图 / English UI screenshots
+
+同一组画面的英文版，文件名加 `-en` 后缀，例如 `aiboard-desktop-dark-en.jpg`。个人工具集和办公工具台的英文截图来自双语 PR #35、#36 的代码，合并后与 main 一致。
+The same views in English, with an `-en` suffix (e.g. `aiboard-desktop-dark-en.jpg`). The toolset and office toolbox English shots were taken from the code in PRs #35 and #36 and match main once those are merged.

@@ -2,10 +2,25 @@
 
 整个仓库的变更按日期记录。各子项目内部的细节见它们自己的 `进度.md`、`docs/review-2026-12.md`；开源模板另有自己的 [CHANGELOG](cloudbase-miniapp-ai-starter/CHANGELOG.md)。
 
+> New entries (from #30 on) are bilingual, written as “中文 / English”. Older entries are in Chinese only; for an English overview of each project, see [README.en.md](README.en.md).
+
 ## 未发布
 
-### 文档
-- `docs/screenshots/` 补齐 6 个网页项目的截图（桌面 / 手机 × 浅色 / 深色，共 24 张 JPEG，约 1.4MB），根 README 加截图画廊，项目地图状态更新到 #29。
+- 新增 24 张英文界面截图（`-en` 后缀），README.en.md 画廊改用英文截图。 / Added 24 English UI screenshots (`-en` suffix); the README.en.md gallery now uses them.
+
+### 中英双语界面 / Chinese & English interface
+- AI 订阅与额度看板（#32）：界面可在中文 / English 间切换，默认按浏览器语言，首屏不闪烁；字典 `i18n.js`，英文演示数据，新增双语单测与冒烟断言；README.en.md，需求 / 设计 / 任务改为中英对照。 / AI Subscriptions & Quotas (#32): the interface switches between Chinese and English, defaults to the browser language and doesn't flash on load; `i18n.js` dictionary, English demo data, new bilingual unit tests and smoke assertions; README.en.md, and requirements / design / tasks now Chinese and English side by side.
+- 域名与云资源台账看板（#33）：同上；另外修正英文窄屏的搜索框占位文字、日期断行和汇总表列宽，以及桌面端提示条对齐。 / Domain & Cloud Ledger (#33): the same; also fixes the English search placeholder, date wrapping and the summary column width on narrow screens, and aligns the desktop banner.
+- 接单作品集与报价工具（#34）：同上；分类和订单状态只在显示时翻译，存储的数据格式不变；修正窄屏报价明细断行。 / Freelance Portfolio & Quote Kit (#34): the same; categories and order statuses are translated only for display, so the stored data format is unchanged; fixes line breaks in the quote breakdown on narrow screens.
+- 个人工具集网页版（#35，待合并）：中英双语界面与 README.en.md。 / Personal Toolkit (#35, pending merge): Chinese & English interface and README.en.md.
+- 商场物业办公工具台（#36，待合并）：中英双语界面与 README.en.md；旧的中文班次、状态、点位在英文界面里按内置词表显示，姓名原样。 / Mall Property Office Toolbox (#36, pending merge): Chinese & English interface and README.en.md; older Chinese shift, status and checkpoint names are shown through a built-in glossary in the English interface, and people's names stay as entered.
+
+### 开源模板 / Open-source template
+- 第三轮（#31）：补齐社区标配文件；JSON、Base64、时间戳、大小写、字数、去重排序、二维码与自用版对齐；写入画廊失败后清理本机图片文件（R17）；备份恢复后演示图照常显示（R18）。 / Round three (#31): community files completed; JSON, Base64, timestamp, letter case, character count, dedupe / sort and QR code aligned with the personal edition; local image files are cleaned up when saving to the gallery fails (R17); demo images still show after restoring a backup (R18).
+
+### 文档 / Docs
+- `docs/screenshots/` 补齐 6 个网页项目的截图（桌面 / 手机 × 浅色 / 深色，共 24 张 JPEG，约 1.4MB），根 README 加截图画廊，项目地图状态更新到 #29（#30）。截图都是中文界面。 / Screenshots for the 6 web projects in `docs/screenshots/` (desktop / mobile × light / dark, 24 JPEGs, about 1.4MB), a screenshot gallery in the root README, and the project map updated to #29 (#30). All screenshots show the Chinese interface.
+- 收尾文档：新增根目录 README.en.md、Studio 网站与自用版小程序的 README.en.md、[docs/验收清单-2026-12.md](docs/验收清单-2026-12.md)；项目地图状态更新到 #36；自用版小程序 README 写明界面仅中文。 / Wrap-up docs: new root README.en.md, README.en.md for the Studio website and the personal-edition mini program, and [docs/验收清单-2026-12.md](docs/验收清单-2026-12.md) (acceptance checklist); project map status updated to #36; the personal-edition README now states that its interface is Chinese only.
 
 ### 安全
 - 脱敏复查报告第一版（#19）写出了真实云环境 ID、小程序原始 ID 和个人邮箱，已改为掩码，复查命令改为运行时读取，不再含真实片段。`dinglaoban-toolbox-work/request*.md` 里的环境 ID 和原始 ID 也已掩码。当前文件中只剩 `综合工具箱-20261229/app.js` 一处运行所需的环境 ID。这些值仍在 git 历史中，按要求未改写历史，公开前的处理见 [docs/脱敏复查-2026-12.md](docs/脱敏复查-2026-12.md) 第 3 节。
