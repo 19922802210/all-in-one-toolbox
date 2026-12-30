@@ -6,7 +6,12 @@
 <title>个人工具集</title>
 <script id="boot">
 // 防闪烁:样式表之前同步确定主题。偏好存 webtoolset.theme(auto/light/dark),data-theme 只写解析后的 light/dark
+// 同时按已保存的语言(webtoolset.lang;没有就按 navigator.language,zh* 为中文)设置 <html lang>
 (function () {
+  var l = null;
+  try { l = localStorage.getItem('webtoolset.lang'); } catch (e) { /* 存储不可用时按浏览器语言 */ }
+  if (l !== 'zh' && l !== 'en') { try { l = /^zh/i.test(navigator.language || '') ? 'zh' : 'en'; } catch (e) { l = 'zh'; } }
+  document.documentElement.setAttribute('lang', l === 'en' ? 'en' : 'zh-CN');
   var t = 'auto';
   try { t = localStorage.getItem('webtoolset.theme') || 'auto'; } catch (e) { /* 存储不可用时按系统 */ }
   if (t !== 'light' && t !== 'dark') {
@@ -53,7 +58,8 @@ label.chk input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--pri
 .btn.secondary{background:var(--card);border-color:var(--border-strong);color:var(--text);font-weight:400}
 .btn.secondary:hover:not(:disabled){background:var(--primary-soft);border-color:var(--border-strong)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-#theme{white-space:nowrap}
+#theme,#lang{white-space:nowrap}
+.top-actions{display:flex;gap:var(--sp-2);flex-wrap:wrap}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin-top:var(--sp-3)}
 .out{display:block;margin:0;padding:var(--sp-3);max-height:70vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm)}
 .note{font-size:13px;color:var(--text-2);margin-top:var(--sp-2)}
@@ -91,7 +97,7 @@ canvas{display:block;max-width:100%;height:auto;margin:var(--sp-3) auto 0;image-
  :root,:root[data-theme="dark"]{color-scheme:light;--bg:#fff;--bg-2:#fff;--card:#fff;--text:#000;--text-2:#000;--border:#999;--border-strong:#999;--danger:#000;--danger-soft:#fff;--shadow:none}
  body,.card,.out{background:#fff!important;color:#000!important;box-shadow:none!important}
  textarea,input,select{background:#fff!important;color:#000!important;border-color:#999!important;box-shadow:none!important}
- nav,.bar,#theme,.toast,.foot{display:none!important}
+ nav,.bar,.top-actions,.toast,.foot{display:none!important}
  .app{display:block}
  main{max-width:none;padding:0}
  .out{max-height:none;overflow:visible}
@@ -100,13 +106,16 @@ canvas{display:block;max-width:100%;height:auto;margin:var(--sp-3) auto 0;image-
 </head>
 <body>
 <div class="app">
-  <nav id="nav" aria-label="工具列表"><h1>个人工具集</h1></nav>
+  <nav id="nav" aria-label="工具列表" data-i18n-aria="nav.aria"><h1 data-i18n="app.title">个人工具集</h1></nav>
   <main>
     <div class="top"><h2 id="title"></h2>
-      <button id="theme" class="btn secondary" type="button">主题:跟随系统</button>
+      <div class="top-actions">
+        <button id="theme" class="btn secondary" type="button" data-i18n-js>主题:跟随系统</button>
+        <button id="lang" class="btn secondary" type="button" lang="en" data-i18n="lang.toggle" data-i18n-aria="lang.toggleAria" aria-label="切换到英文">EN</button>
+      </div>
     </div>
     <div id="panel"></div>
-    <div class="foot">所有计算在本机完成,不上传任何数据。</div>
+    <div class="foot" data-i18n="foot">所有计算在本机完成,不上传任何数据。</div>
   </main>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -2417,11 +2426,578 @@ var qrcode = function() {
     return qrcode;
 }));
 </script>
+<script id="i18n">
+// ===== 中英双语字典与取词函数 / Bilingual dictionary and lookup =====
+// - dict.zh / dict.en 两边 key 必须完全一致(test/i18n.test.js 与 scripts/check.js 都检查)
+// - t(key, vars):{name} 变量替换;tn(base, n, vars):n 为 1 取 base.one,否则 base.other
+// - 语言选择存 localStorage 的 webtoolset.lang;没有保存时按 navigator.language(zh* 用中文,其他英文)
+// - 非浏览器环境(Node vm 单测)默认中文,原有中文断言不变
+var I18N = (function () {
+  'use strict';
+  var LANG_KEY = 'webtoolset.lang';
+  var dict = {
+    zh: {
+      'app.title': '个人工具集',
+      'nav.aria': '工具列表',
+      'foot': '所有计算在本机完成,不上传任何数据。',
+      'lang.toggle': 'EN',
+      'lang.toggleAria': '切换到英文',
+      'lang.saveFail': '无法保存语言设置,本次仅临时生效',
+      'theme.auto': '跟随系统',
+      'theme.light': '浅色',
+      'theme.dark': '深色',
+      'theme.btn': '主题:{name}',
+      'theme.aria': '主题:当前{name},点击切换为{next}',
+      'theme.saveFail': '无法保存主题设置,本次仅临时生效',
+
+      'tool.timestamp': '时间戳转换',
+      'tool.json': 'JSON 工具',
+      'tool.wordcount': '字数统计',
+      'tool.textlines': '去重排序',
+      'tool.textcase': '大小写转换',
+      'tool.url': 'URL 编解码',
+      'tool.base64': 'Base64',
+      'tool.password': '随机密码',
+      'tool.daterange': '日期间隔',
+      'tool.unit': '单位换算',
+      'tool.qrcode': '二维码生成',
+
+      'btn.copy': '复制结果',
+      'btn.copyText': '复制文本',
+      'btn.png': '下载 PNG',
+      'btn.run': '立即计算',
+      'btn.sample': '填入示例',
+      'btn.clear': '清空重来',
+      'btn.reset': '恢复默认',
+      'state.empty': '结果会显示在这里,请先输入内容。',
+      'state.loading': '处理中…({n} 个字符)',
+      'state.paused': '文本较大({n} 个字符),已暂停输入即算,请点「立即计算」。',
+      'err.crash': '处理出错:{msg}',
+      'err.emptyText': '请输入文本',
+      'toast.copied': '已复制',
+      'toast.copyFail': '复制失败,请手动选中结果复制',
+      'toast.download': '已开始下载 {name}',
+      'f.mode': '模式',
+      'f.text': '文本',
+
+      'ts.f.input': '时间戳或日期时间',
+      'ts.ph': '例如 1767000000、1767000000000 或 2026-12-29 08:30:00',
+      'ts.f.unit': '时间戳单位',
+      'ts.o.auto': '自动识别(按位数)',
+      'ts.o.s': '秒',
+      'ts.o.ms': '毫秒',
+      'ts.o.us': '微秒',
+      'ts.o.ns': '纳秒',
+      'ts.now': '填入现在',
+      'ts.unit.s': '秒',
+      'ts.unit.ms': '毫秒',
+      'ts.unit.us': '微秒',
+      'ts.unit.ns': '纳秒',
+      'ts.empty': '请输入时间戳或日期时间',
+      'ts.tooLong': '时间戳超出可表示范围',
+      'ts.tooBig': '时间戳超出可表示范围(约公元前 271821 年到公元 275760 年)',
+      'ts.detected': '自动识别为{unit}(整数部分 {n} 位)',
+      'ts.asUnit': '按{unit}(整数部分 {n} 位)',
+      'ts.local': '本地时间({off}):{v}',
+      'ts.utc': 'UTC(ISO 8601):{v}',
+      'ts.sec': '秒:{v}',
+      'ts.msec': '毫秒:{v}',
+      'ts.nsec': '纳秒:{v}',
+      'ts.badFormat': '格式不正确,示例:2026-12-29 08:30:00、2026-12-29T00:30:00Z 或 13 位毫秒时间戳',
+      'ts.noSuchDate': '日期或时间不存在(检查月份天数与时分秒范围)',
+      'ts.badOffset': '时区偏移不正确',
+      'ts.zoneFixed': '按 {off} 解析',
+      'ts.zoneLocal': '按本地时区 {off} 解析',
+      'ts.dstGap': '该本地时间不存在(可能处于夏令时跳过的时段)',
+      'ts.outOfRange': '日期超出可表示范围',
+
+      'json.o.format': '格式化',
+      'json.o.minify': '压缩',
+      'json.o.check': '仅校验',
+      'json.f.indent': '缩进(格式化时)',
+      'json.o.i2': '2 个空格',
+      'json.o.i4': '4 个空格',
+      'json.o.tab': 'Tab',
+      'json.f.input': 'JSON 文本',
+      'json.ph': '{"姓名":"张三","公司":"示例公司"}',
+      'json.sample': '{"姓名":"张三","公司":"示例公司","年龄":30,"标签":["示例","测试"]}',
+      'json.empty': '请输入 JSON 文本',
+      'json.bom': '已忽略开头的 BOM(U+FEFF)',
+      'json.invalid': 'JSON 不合法(第 {line} 行,第 {col} 列):{msg}',
+      'json.tooDeep': 'JSON 嵌套过深,无法处理',
+      'json.dupItem': '{key}(第 {line} 行)',
+      'json.dupSep': '、',
+      'json.dupMore': ' 等 {n} 处',
+      'json.dups': '存在重复键 {names}{more},已原样保留;多数程序解析时只取最后一个',
+      'json.bigs': '有 {n} 个数字超出 JavaScript 精度(如 {ex}),已按原文保留',
+      'json.noteSep': ';',
+      'json.valid': 'JSON 合法',
+      'json.e.incomplete': '内容不完整,{ctx}',
+      'json.e.singleQuote': '字符串和键名必须用双引号,不能用单引号',
+      'json.e.comment': 'JSON 不支持注释',
+      'json.e.badSpace': '含非法空白字符(如全角空格、不换行空格)',
+      'json.e.nan': 'JSON 不支持 NaN、Infinity、undefined',
+      'json.e.unexpected': '意外的字符 {c},{ctx}',
+      'json.e.unterminated': '字符串缺少结束引号',
+      'json.e.ctrl': '字符串中含未转义的控制字符(如换行、Tab)',
+      'json.e.badU': '\\u 后需要 4 位十六进制',
+      'json.e.badEscape': '不合法的转义 \\{x}',
+      'json.e.numFormat': '数字格式不正确(不允许前导 0、多余的小数点或不完整的指数)',
+      'json.e.depth': '嵌套层级超过 {n} 层',
+      'json.e.trailObj': '对象末尾多了逗号',
+      'json.e.trailArr': '数组末尾多了逗号',
+      'json.ctx.number': '数字格式不正确',
+      'json.ctx.value': '期望一个值',
+      'json.ctx.key': '期望双引号包围的键名',
+      'json.ctx.colon': '键名后缺少冒号',
+      'json.ctx.objEnd': '期望逗号或 }',
+      'json.ctx.arrEnd': '期望逗号或 ]',
+      'json.ctx.extra': 'JSON 已结束,后面还有多余内容',
+
+      'wc.ph': '粘贴或输入文本',
+      'wc.sample': '示例公司 张三\nhello world',
+      'wc.empty': '请输入要统计的文本',
+      'wc.text': '总字符数:{total}\n不含空白:{nospace}\n汉字:{han}\n英文单词:{words}\n数字(0-9):{digits}\n行数:{lines}\nUTF-8 字节:{bytes}',
+      'wc.note': 'emoji、带声调字母按显示的一个字计;末尾单个换行不另算一行',
+
+      'tl.f.input': '文本(每行一条)',
+      'tl.ph': '张三\n李四\n张三',
+      'tl.sample': '张三\n李四\n张三\n王五',
+      'tl.f.sort': '排序(中文按拼音,数字按大小)',
+      'tl.o.none': '不排序',
+      'tl.o.asc': '升序',
+      'tl.o.desc': '降序',
+      'tl.dedupe': '去重',
+      'tl.ignoreCase': '去重时忽略大小写',
+      'tl.dropEmpty': '去空行',
+      'tl.trim': '去首尾空白',
+      'tl.empty': '请输入文本,每行一条',
+      'tl.summary': '处理前 {before} 行,处理后 {after} 行',
+
+      'tc.o.upper': '大写',
+      'tc.o.lower': '小写',
+      'tc.o.title': '首字母大写',
+      'tc.o.camel': '小驼峰 camelCase',
+      'tc.o.pascal': '大驼峰 PascalCase',
+      'tc.o.snake': '下划线 snake_case',
+      'tc.o.kebab': '短横线 kebab-case',
+      'tc.noLetters': '没有可转换的字母或数字',
+
+      'url.o.encode': '编码参数值(encodeURIComponent)',
+      'url.o.encodeURI': '编码整条链接(encodeURI,保留 :/?&=#)',
+      'url.o.decode': '解码',
+      'url.plusSpace': '解码时把 + 当作空格(表单与查询串格式)',
+      'url.ph': '示例公司 张三',
+      'url.sample': '示例公司 张三',
+      'url.empty': '请输入要编码或解码的文本',
+      'url.badHex': '% 后应为两位十六进制',
+      'url.badUtf8': '这组百分号序列不是合法的 UTF-8',
+      'url.decodeAt': '解码失败:第 {n} 个字符处 {s},{why}',
+      'url.decodeBad': '解码失败:存在不合法的百分号序列',
+      'url.encodeFail': '编码失败:文本含不成对的代理字符(残缺的 emoji)',
+
+      'b64.o.encode': '编码',
+      'b64.o.encodeUrl': '编码(URL 安全,无填充)',
+      'b64.o.decode': '解码(自动识别 URL 安全与缺省填充)',
+      'b64.f.input': '文本(UTF-8)',
+      'b64.ph': '你好,示例公司',
+      'b64.sample': '你好,示例公司',
+      'b64.utf8Note': '共 {n} 字节,按 UTF-8 解码',
+      'b64.binNote': '解码结果不是 UTF-8 文本(可能是图片等二进制),已按十六进制显示,共 {n} 字节',
+      'b64.badChar': '不是合法的 Base64:含非法字符 {c}',
+      'b64.badPad': '不是合法的 Base64:= 只能出现在末尾且最多两个',
+      'b64.padLen': '不是合法的 Base64:带填充时长度应为 4 的倍数',
+      'b64.len': '不是合法的 Base64:长度不正确(去掉填充后长度除以 4 余 1)',
+
+      'pw.f.length': '长度(4-64)',
+      'pw.lower': '小写',
+      'pw.upper': '大写',
+      'pw.digit': '数字',
+      'pw.symbol': '符号',
+      'pw.excl': '排除易混字符 Il1O0o',
+      'pw.regen': '重新生成',
+      'pw.noRand': '缺少安全随机数来源',
+      'pw.notInt': '长度需为 4 到 64 之间的整数',
+      'pw.range': '长度需在 4 到 64 之间',
+      'pw.noSets': '请至少选择一种字符类型',
+      'pw.note': '字符池 {pool} 个,约 {bits} 位熵',
+
+      'dr.f.start': '开始日期',
+      'dr.f.end': '结束日期',
+      'dr.inclusive': '含结束日(首尾两天都算)',
+      'dr.f.add': '开始日期加减天数(可选,可为负)',
+      'dr.ph': '例如 30',
+      'dr.badDate': '日期格式应为 YYYY-MM-DD 且为真实日期',
+      'dr.notInt': '天数须为整数',
+      'dr.range': '结果超出 0001-01-01 到 9999-12-31 的范围',
+      'dr.total.one': '共 {n} 天(含首尾两天)',
+      'dr.total.other': '共 {n} 天(含首尾两天)',
+      'dr.diff.one': '相差 {n} 天',
+      'dr.diff.other': '相差 {n} 天',
+      'dr.reversed': ',结束日期早于开始日期',
+      'dr.ymd': '即 {y} 年 {m} 个月 {d} 天',
+      'dr.workdays.one': '其中周一至周五 {n} 天',
+      'dr.workdays.other': '其中周一至周五 {n} 天',
+      'dr.add.one': '开始日期 {sign}{n} 天 = {date}',
+      'dr.add.other': '开始日期 {sign}{n} 天 = {date}',
+      'dr.note': '工作日只排除周六周日,未扣除法定节假日,也未计入调休上班日',
+
+      'unit.f.category': '类别',
+      'unit.f.value': '数值',
+      'unit.f.from': '从',
+      'unit.f.to': '到',
+      'unit.cat.length': '长度',
+      'unit.cat.weight': '重量',
+      'unit.cat.area': '面积',
+      'unit.cat.volume': '体积',
+      'unit.cat.temp': '温度',
+      // 下拉里的单位名称
+      'unit.n.mm': '毫米', 'unit.n.cm': '厘米', 'unit.n.m': '米', 'unit.n.km': '千米', 'unit.n.in': '英寸', 'unit.n.ft': '英尺', 'unit.n.yd': '码', 'unit.n.mi': '英里',
+      'unit.n.g': '克', 'unit.n.kg': '千克', 'unit.n.t': '吨', 'unit.n.jin': '斤', 'unit.n.lb': '磅', 'unit.n.oz': '盎司',
+      'unit.n.m2': '平方米', 'unit.n.km2': '平方千米', 'unit.n.ha': '公顷', 'unit.n.mu': '亩', 'unit.n.ft2': '平方英尺', 'unit.n.acre': '英亩',
+      'unit.n.ml': '毫升', 'unit.n.L': '升', 'unit.n.m3': '立方米', 'unit.n.gal': '加仑(美)',
+      'unit.n.C': '摄氏度', 'unit.n.F': '华氏度', 'unit.n.K': '开尔文',
+      // 结果里的单位写法:中文沿用名称,英文用符号
+      'unit.s.mm': '毫米', 'unit.s.cm': '厘米', 'unit.s.m': '米', 'unit.s.km': '千米', 'unit.s.in': '英寸', 'unit.s.ft': '英尺', 'unit.s.yd': '码', 'unit.s.mi': '英里',
+      'unit.s.g': '克', 'unit.s.kg': '千克', 'unit.s.t': '吨', 'unit.s.jin': '斤', 'unit.s.lb': '磅', 'unit.s.oz': '盎司',
+      'unit.s.m2': '平方米', 'unit.s.km2': '平方千米', 'unit.s.ha': '公顷', 'unit.s.mu': '亩', 'unit.s.ft2': '平方英尺', 'unit.s.acre': '英亩',
+      'unit.s.ml': '毫升', 'unit.s.L': '升', 'unit.s.m3': '立方米', 'unit.s.gal': '加仑(美)',
+      'unit.s.C': '摄氏度', 'unit.s.F': '华氏度', 'unit.s.K': '开尔文',
+      'unit.result': '{v} {from} = {r} {to}',
+      'unit.unknownCat': '未知类别',
+      'unit.mismatch': '单位不属于该类别',
+      'unit.empty': '请输入数值',
+      'unit.bad': '数值不合法',
+      'unit.belowZero': '低于绝对零度(-273.15 摄氏度 / -459.67 华氏度 / 0 开尔文)',
+      'unit.note': '结果保留 12 位有效数字',
+
+      'qr.f.input': '文本或链接',
+      'qr.ph': '示例公司 张三 13800000000',
+      'qr.sample': '示例公司 张三 13800000000',
+      'qr.f.level': '容错级别(越高越耐污损,容量越小)',
+      'qr.o.L': 'L 低(约 7%)',
+      'qr.o.M': 'M 中(约 15%)',
+      'qr.o.Q': 'Q 较高(约 25%)',
+      'qr.o.H': 'H 高(约 30%)',
+      'qr.aria': '二维码',
+      'qr.file': '二维码',
+      'qr.empty': '请输入要生成二维码的文本',
+      'qr.tooBig': '内容 {bytes} 字节(UTF-8,一个汉字 3 字节),超过 {level} 级容错的最大容量 {max} 字节,请缩短内容或降低容错级别',
+      'qr.info': '版本 {v}({n}×{n} 模块),容错 {level},内容 {bytes} 字节',
+      'qr.overflow': '内容过长,超出二维码容量,请缩短内容或降低容错级别',
+      'qr.fail': '生成失败:{e}'
+    },
+    en: {
+      'app.title': 'Personal Toolkit',
+      'nav.aria': 'Tools',
+      'foot': 'Everything runs on your device. Nothing is uploaded.',
+      'lang.toggle': '中文',
+      'lang.toggleAria': 'Switch to Chinese',
+      'lang.saveFail': "Couldn't save the language setting. It applies to this visit only.",
+      'theme.auto': 'System',
+      'theme.light': 'Light',
+      'theme.dark': 'Dark',
+      'theme.btn': 'Theme: {name}',
+      'theme.aria': 'Theme: {name}. Click to switch to {next}',
+      'theme.saveFail': "Couldn't save the theme setting. It applies to this visit only.",
+
+      'tool.timestamp': 'Timestamp Converter',
+      'tool.json': 'JSON Tools',
+      'tool.wordcount': 'Word Count',
+      'tool.textlines': 'Dedupe & Sort',
+      'tool.textcase': 'Case Converter',
+      'tool.url': 'URL Encode/Decode',
+      'tool.base64': 'Base64',
+      'tool.password': 'Password Generator',
+      'tool.daterange': 'Date Difference',
+      'tool.unit': 'Unit Converter',
+      'tool.qrcode': 'QR Code Generator',
+
+      'btn.copy': 'Copy result',
+      'btn.copyText': 'Copy text',
+      'btn.png': 'Download PNG',
+      'btn.run': 'Run now',
+      'btn.sample': 'Use example',
+      'btn.clear': 'Clear and retry',
+      'btn.reset': 'Reset to defaults',
+      'state.empty': 'Results show up here. Enter something to get started.',
+      'state.loading': 'Processing… ({n} characters)',
+      'state.paused': 'Large text ({n} characters). Live updates are paused; click "Run now".',
+      'err.crash': 'Something went wrong: {msg}',
+      'err.emptyText': 'Enter some text',
+      'toast.copied': 'Copied',
+      'toast.copyFail': "Couldn't copy. Select the result and copy it manually.",
+      'toast.download': 'Downloading {name}',
+      'f.mode': 'Mode',
+      'f.text': 'Text',
+
+      'ts.f.input': 'Timestamp or date/time',
+      'ts.ph': 'e.g. 1767000000, 1767000000000 or 2026-12-29 08:30:00',
+      'ts.f.unit': 'Timestamp unit',
+      'ts.o.auto': 'Auto-detect (by digit count)',
+      'ts.o.s': 'Seconds',
+      'ts.o.ms': 'Milliseconds',
+      'ts.o.us': 'Microseconds',
+      'ts.o.ns': 'Nanoseconds',
+      'ts.now': 'Use current time',
+      'ts.unit.s': 'seconds',
+      'ts.unit.ms': 'milliseconds',
+      'ts.unit.us': 'microseconds',
+      'ts.unit.ns': 'nanoseconds',
+      'ts.empty': 'Enter a timestamp or a date and time',
+      'ts.tooLong': 'Timestamp is out of the supported range',
+      'ts.tooBig': 'Timestamp is out of the supported range (about 271821 BC to AD 275760)',
+      'ts.detected': 'Detected as {unit} ({n}-digit integer part)',
+      'ts.asUnit': 'Read as {unit} ({n}-digit integer part)',
+      'ts.local': 'Local time ({off}): {v}',
+      'ts.utc': 'UTC (ISO 8601): {v}',
+      'ts.sec': 'Seconds: {v}',
+      'ts.msec': 'Milliseconds: {v}',
+      'ts.nsec': 'Nanoseconds: {v}',
+      'ts.badFormat': 'Unrecognized format. Try 2026-12-29 08:30:00, 2026-12-29T00:30:00Z or a 13-digit millisecond timestamp',
+      'ts.noSuchDate': "That date or time doesn't exist (check the days in the month and the hour, minute and second ranges)",
+      'ts.badOffset': 'Invalid time zone offset',
+      'ts.zoneFixed': 'Parsed as {off}',
+      'ts.zoneLocal': 'Parsed in local time zone {off}',
+      'ts.dstGap': "This local time doesn't exist (it may fall in a daylight saving gap)",
+      'ts.outOfRange': 'Date is out of the supported range',
+
+      'json.o.format': 'Format',
+      'json.o.minify': 'Minify',
+      'json.o.check': 'Validate only',
+      'json.f.indent': 'Indent (when formatting)',
+      'json.o.i2': '2 spaces',
+      'json.o.i4': '4 spaces',
+      'json.o.tab': 'Tab',
+      'json.f.input': 'JSON text',
+      'json.ph': '{"name":"Zhang San","company":"Example Co."}',
+      'json.sample': '{"name":"Zhang San","company":"Example Co.","age":30,"tags":["demo","test"]}',
+      'json.empty': 'Enter some JSON',
+      'json.bom': 'Ignored the leading BOM (U+FEFF)',
+      'json.invalid': 'Invalid JSON (line {line}, column {col}): {msg}',
+      'json.tooDeep': 'JSON is nested too deeply to process',
+      'json.dupItem': '{key} (line {line})',
+      'json.dupSep': ', ',
+      'json.dupMore': ' and more ({n} in total)',
+      'json.dups': 'Duplicate keys {names}{more} were kept as is; most parsers only keep the last one',
+      'json.bigs': 'Numbers beyond JavaScript precision: {n} (e.g. {ex}), kept exactly as written',
+      'json.noteSep': '; ',
+      'json.valid': 'Valid JSON',
+      'json.e.incomplete': 'Unexpected end of input, {ctx}',
+      'json.e.singleQuote': 'Strings and keys must use double quotes, not single quotes',
+      'json.e.comment': "JSON doesn't allow comments",
+      'json.e.badSpace': 'Invalid whitespace character (such as a full-width or non-breaking space)',
+      'json.e.nan': "JSON doesn't support NaN, Infinity or undefined",
+      'json.e.unexpected': 'Unexpected character {c}, {ctx}',
+      'json.e.unterminated': 'String is missing its closing quote',
+      'json.e.ctrl': 'String contains an unescaped control character (such as a newline or tab)',
+      'json.e.badU': '\\u must be followed by 4 hex digits',
+      'json.e.badEscape': 'Invalid escape \\{x}',
+      'json.e.numFormat': 'Invalid number (no leading zeros, extra decimal points or incomplete exponents)',
+      'json.e.depth': 'Nesting is deeper than {n} levels',
+      'json.e.trailObj': 'Trailing comma at the end of an object',
+      'json.e.trailArr': 'Trailing comma at the end of an array',
+      'json.ctx.number': 'invalid number',
+      'json.ctx.value': 'expected a value',
+      'json.ctx.key': 'expected a key in double quotes',
+      'json.ctx.colon': 'missing colon after the key',
+      'json.ctx.objEnd': 'expected a comma or }',
+      'json.ctx.arrEnd': 'expected a comma or ]',
+      'json.ctx.extra': 'extra content after the end of the JSON',
+
+      'wc.ph': 'Paste or type text',
+      'wc.sample': 'Example Co. Zhang San\nhello world',
+      'wc.empty': 'Enter some text to count',
+      'wc.text': 'Characters: {total}\nWithout whitespace: {nospace}\nChinese characters: {han}\nEnglish words: {words}\nDigits (0-9): {digits}\nLines: {lines}\nUTF-8 bytes: {bytes}',
+      'wc.note': 'Emoji and accented letters count as one character each; a single trailing newline does not add a line',
+
+      'tl.f.input': 'Text (one item per line)',
+      'tl.ph': 'Zhang San\nLi Si\nZhang San',
+      'tl.sample': 'Zhang San\nLi Si\nZhang San\nWang Wu',
+      'tl.f.sort': 'Sort (Chinese by pinyin, numbers by value)',
+      'tl.o.none': "Don't sort",
+      'tl.o.asc': 'Ascending',
+      'tl.o.desc': 'Descending',
+      'tl.dedupe': 'Remove duplicates',
+      'tl.ignoreCase': 'Ignore case when deduping',
+      'tl.dropEmpty': 'Remove blank lines',
+      'tl.trim': 'Trim spaces',
+      'tl.empty': 'Enter some text, one item per line',
+      'tl.summary': 'Lines: {before} before, {after} after',
+
+      'tc.o.upper': 'UPPERCASE',
+      'tc.o.lower': 'lowercase',
+      'tc.o.title': 'Title Case',
+      'tc.o.camel': 'camelCase',
+      'tc.o.pascal': 'PascalCase',
+      'tc.o.snake': 'snake_case',
+      'tc.o.kebab': 'kebab-case',
+      'tc.noLetters': 'No letters or digits to convert',
+
+      'url.o.encode': 'Encode a parameter value (encodeURIComponent)',
+      'url.o.encodeURI': 'Encode a full URL (encodeURI, keeps :/?&=#)',
+      'url.o.decode': 'Decode',
+      'url.plusSpace': 'Treat + as a space when decoding (form and query string style)',
+      'url.ph': 'Example Co. & Zhang San',
+      'url.sample': 'Example Co. & Zhang San',
+      'url.empty': 'Enter text to encode or decode',
+      'url.badHex': '% must be followed by two hex digits',
+      'url.badUtf8': 'this percent-encoded sequence is not valid UTF-8',
+      'url.decodeAt': "Couldn't decode: at character {n}, {s}: {why}",
+      'url.decodeBad': "Couldn't decode: the text contains an invalid percent sequence",
+      'url.encodeFail': "Couldn't encode: the text contains an unpaired surrogate (a broken emoji)",
+
+      'b64.o.encode': 'Encode',
+      'b64.o.encodeUrl': 'Encode (URL-safe, no padding)',
+      'b64.o.decode': 'Decode (detects URL-safe and missing padding)',
+      'b64.f.input': 'Text (UTF-8)',
+      'b64.ph': 'Hello, Example Co.',
+      'b64.sample': 'Hello, Example Co.',
+      'b64.utf8Note': 'Bytes: {n}, decoded as UTF-8',
+      'b64.binNote': 'Not UTF-8 text (possibly an image or other binary data), shown as hex. Bytes: {n}',
+      'b64.badChar': 'Not valid Base64: invalid character {c}',
+      'b64.badPad': 'Not valid Base64: = may only appear at the end, at most twice',
+      'b64.padLen': 'Not valid Base64: with padding, the length must be a multiple of 4',
+      'b64.len': 'Not valid Base64: wrong length (without padding, the length leaves a remainder of 1 when divided by 4)',
+
+      'pw.f.length': 'Length (4-64)',
+      'pw.lower': 'Lowercase',
+      'pw.upper': 'Uppercase',
+      'pw.digit': 'Digits',
+      'pw.symbol': 'Symbols',
+      'pw.excl': 'Exclude look-alikes Il1O0o',
+      'pw.regen': 'Regenerate',
+      'pw.noRand': 'No secure random source available',
+      'pw.notInt': 'Length must be a whole number from 4 to 64',
+      'pw.range': 'Length must be between 4 and 64',
+      'pw.noSets': 'Select at least one character type',
+      'pw.note': 'Pool of {pool} characters, about {bits} bits of entropy',
+
+      'dr.f.start': 'Start date',
+      'dr.f.end': 'End date',
+      'dr.inclusive': 'Include the end date (count both days)',
+      'dr.f.add': 'Days to add to the start date (optional, can be negative)',
+      'dr.ph': 'e.g. 30',
+      'dr.badDate': 'Dates must be real dates in YYYY-MM-DD format',
+      'dr.notInt': 'Days must be a whole number',
+      'dr.range': 'Result is outside the range 0001-01-01 to 9999-12-31',
+      'dr.total.one': 'Total: {n} day (both ends included)',
+      'dr.total.other': 'Total: {n} days (both ends included)',
+      'dr.diff.one': 'Difference: {n} day',
+      'dr.diff.other': 'Difference: {n} days',
+      'dr.reversed': '; the end date is before the start date',
+      'dr.ymd': 'That is {y} yr {m} mo {d} d',
+      'dr.workdays.one': 'Weekdays (Mon-Fri): {n} day',
+      'dr.workdays.other': 'Weekdays (Mon-Fri): {n} days',
+      'dr.add.one': 'Start date {sign}{n} day = {date}',
+      'dr.add.other': 'Start date {sign}{n} days = {date}',
+      'dr.note': "Weekdays only exclude Saturdays and Sundays. Public holidays and make-up working days aren't taken into account.",
+
+      'unit.f.category': 'Category',
+      'unit.f.value': 'Value',
+      'unit.f.from': 'From',
+      'unit.f.to': 'To',
+      'unit.cat.length': 'Length',
+      'unit.cat.weight': 'Weight',
+      'unit.cat.area': 'Area',
+      'unit.cat.volume': 'Volume',
+      'unit.cat.temp': 'Temperature',
+      'unit.n.mm': 'Millimeter (mm)', 'unit.n.cm': 'Centimeter (cm)', 'unit.n.m': 'Meter (m)', 'unit.n.km': 'Kilometer (km)', 'unit.n.in': 'Inch (in)', 'unit.n.ft': 'Foot (ft)', 'unit.n.yd': 'Yard (yd)', 'unit.n.mi': 'Mile (mi)',
+      'unit.n.g': 'Gram (g)', 'unit.n.kg': 'Kilogram (kg)', 'unit.n.t': 'Metric ton (t)', 'unit.n.jin': 'Jin (500 g)', 'unit.n.lb': 'Pound (lb)', 'unit.n.oz': 'Ounce (oz)',
+      'unit.n.m2': 'Square meter (m²)', 'unit.n.km2': 'Square kilometer (km²)', 'unit.n.ha': 'Hectare (ha)', 'unit.n.mu': 'Mu (about 666.7 m²)', 'unit.n.ft2': 'Square foot (ft²)', 'unit.n.acre': 'Acre (ac)',
+      'unit.n.ml': 'Milliliter (mL)', 'unit.n.L': 'Liter (L)', 'unit.n.m3': 'Cubic meter (m³)', 'unit.n.gal': 'US gallon (gal)',
+      'unit.n.C': 'Celsius (°C)', 'unit.n.F': 'Fahrenheit (°F)', 'unit.n.K': 'Kelvin (K)',
+      'unit.s.mm': 'mm', 'unit.s.cm': 'cm', 'unit.s.m': 'm', 'unit.s.km': 'km', 'unit.s.in': 'in', 'unit.s.ft': 'ft', 'unit.s.yd': 'yd', 'unit.s.mi': 'mi',
+      'unit.s.g': 'g', 'unit.s.kg': 'kg', 'unit.s.t': 't', 'unit.s.jin': 'jin', 'unit.s.lb': 'lb', 'unit.s.oz': 'oz',
+      'unit.s.m2': 'm²', 'unit.s.km2': 'km²', 'unit.s.ha': 'ha', 'unit.s.mu': 'mu', 'unit.s.ft2': 'ft²', 'unit.s.acre': 'ac',
+      'unit.s.ml': 'mL', 'unit.s.L': 'L', 'unit.s.m3': 'm³', 'unit.s.gal': 'gal (US)',
+      'unit.s.C': '°C', 'unit.s.F': '°F', 'unit.s.K': 'K',
+      'unit.result': '{v} {from} = {r} {to}',
+      'unit.unknownCat': 'Unknown category',
+      'unit.mismatch': "That unit doesn't belong to this category",
+      'unit.empty': 'Enter a number',
+      'unit.bad': 'Not a valid number',
+      'unit.belowZero': 'Below absolute zero (-273.15 °C / -459.67 °F / 0 K)',
+      'unit.note': 'Results are rounded to 12 significant digits',
+
+      'qr.f.input': 'Text or link',
+      'qr.ph': 'Example Co. Zhang San 13800000000',
+      'qr.sample': 'Example Co. Zhang San 13800000000',
+      'qr.f.level': 'Error correction (higher survives more damage but holds less)',
+      'qr.o.L': 'L Low (~7%)',
+      'qr.o.M': 'M Medium (~15%)',
+      'qr.o.Q': 'Q Quartile (~25%)',
+      'qr.o.H': 'H High (~30%)',
+      'qr.aria': 'QR code',
+      'qr.file': 'qrcode',
+      'qr.empty': 'Enter text to turn into a QR code',
+      'qr.tooBig': 'Content is {bytes} bytes (UTF-8; each Chinese character takes 3 bytes), over the {max}-byte limit for level {level}. Shorten the text or choose a lower error correction level.',
+      'qr.info': 'Version {v} ({n}×{n} modules), error correction {level}, {bytes} bytes',
+      'qr.overflow': 'The content is too long for a QR code. Shorten it or choose a lower error correction level.',
+      'qr.fail': "Couldn't generate: {e}"
+    }
+  };
+
+  var isBrowser = typeof window !== 'undefined' && typeof document !== 'undefined';
+  function detect() {
+    var s = null;
+    if (isBrowser) { try { s = window.localStorage.getItem(LANG_KEY); } catch (e) { /* 存储不可用 */ } }
+    if (s === 'zh' || s === 'en') return s;
+    if (!isBrowser) return 'zh';
+    var nav = '';
+    try { nav = String(navigator.language || (navigator.languages && navigator.languages[0]) || ''); } catch (e) { /* 忽略 */ }
+    return /^zh/i.test(nav) ? 'zh' : 'en';
+  }
+  var lang = detect();
+
+  function t(key, vars) {
+    var s = dict[lang][key];
+    if (s === undefined) s = dict.zh[key];
+    if (s === undefined) return key;
+    if (vars) s = s.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] !== undefined ? String(vars[k]) : m; });
+    return s;
+  }
+  // 单复数:n 为 1 时取 .one,否则 .other;vars 默认带上 n
+  function tn(base, n, vars) {
+    var v = { n: n };
+    for (var k in vars || {}) v[k] = vars[k];
+    return t(base + (Math.abs(n) === 1 ? '.one' : '.other'), v);
+  }
+  function htmlLang() { return lang === 'en' ? 'en' : 'zh-CN'; }
+  // persist=false 时只切换内存中的语言(测试用);存储失败返回 false,本次仍然生效
+  function setLang(l, persist) {
+    lang = l === 'en' ? 'en' : 'zh';
+    var ok = true;
+    if (persist !== false && isBrowser) { try { window.localStorage.setItem(LANG_KEY, lang); } catch (e) { ok = false; } }
+    if (isBrowser) document.documentElement.setAttribute('lang', htmlLang());
+    return ok;
+  }
+  function getLang() { return lang; }
+  // 把 data-i18n* 属性的静态文字换成当前语言
+  function apply(rootEl) {
+    var r = rootEl || document;
+    var each = function (attr, fn) { Array.prototype.forEach.call(r.querySelectorAll('[' + attr + ']'), function (el) { fn(el, t(el.getAttribute(attr))); }); };
+    each('data-i18n', function (el, s) { el.textContent = s; });
+    each('data-i18n-ph', function (el, s) { el.setAttribute('placeholder', s); });
+    each('data-i18n-title', function (el, s) { el.setAttribute('title', s); });
+    each('data-i18n-aria', function (el, s) { el.setAttribute('aria-label', s); });
+    if (!rootEl) { document.title = t('app.title'); document.documentElement.setAttribute('lang', htmlLang()); }
+  }
+
+  return { LANG_KEY: LANG_KEY, dict: dict, t: t, tn: tn, setLang: setLang, getLang: getLang, htmlLang: htmlLang, apply: apply, detect: detect };
+})();
+</script>
 <script id="core">
 // ===== 核心纯函数:不访问 DOM,所有函数返回 {ok:true,...} 或 {ok:false,error} =====
 var TOOLS = (function () {
   'use strict';
 
+  // 给用户看的文案一律通过 I18N 取当前语言(由 <script id="i18n"> 提供)。
+  // 单独运行 core(没有 I18N)时返回 key 本身,计算逻辑不受影响。
+  function t(k, v) { return typeof I18N !== 'undefined' ? I18N.t(k, v) : k; }
+  function tn(k, n, v) { return typeof I18N !== 'undefined' ? I18N.tn(k, n, v) : k; }
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  var t_ = t; // 有局部变量 t(输入文本)的函数里用 t_
   function fail(msg) { return { ok: false, error: msg }; }
   function pad(n, w) { var s = String(n); while (s.length < (w || 2)) s = '0' + s; return s; }
   // 去浮点噪声
@@ -2505,36 +3081,36 @@ var TOOLS = (function () {
   // 解析 "YYYY-MM-DD[ HH:mm[:ss[.fff]]][Z|±HH:MM]"(也接受 / 分隔)。无时区后缀按本地时间
   function parseDateText(text) {
     var m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/i.exec(text);
-    if (!m) return { error: '格式不正确,示例:2026-12-29 08:30:00、2026-12-29T00:30:00Z 或 13 位毫秒时间戳' };
+    if (!m) return { error: t_('ts.badFormat') };
     var y = +m[1], mo = +m[2], d = +m[3], h = +(m[4] || 0), mi = +(m[5] || 0), s = +(m[6] || 0);
     var frac = ((m[7] || '') + '000000000').slice(0, 9), msPart = +frac.slice(0, 3), subNs = +frac.slice(3);
-    if (mo < 1 || mo > 12 || d < 1 || d > daysIn(y, mo) || h > 23 || mi > 59 || s > 59) return { error: '日期或时间不存在(检查月份天数与时分秒范围)' };
+    if (mo < 1 || mo > 12 || d < 1 || d > daysIn(y, mo) || h > 23 || mi > 59 || s > 59) return { error: t_('ts.noSuchDate') };
     var ms, zone;
     if (m[8]) {
       var off = 0;
       if (m[8].toUpperCase() !== 'Z') {
         var z = m[8].replace(':', ''), oh = +z.slice(1, 3), om = +z.slice(3, 5);
-        if (oh > 14 || om > 59) return { error: '时区偏移不正确' };
+        if (oh > 14 || om > 59) return { error: t_('ts.badOffset') };
         off = (z[0] === '-' ? -1 : 1) * (oh * 60 + om);
       }
       ms = utcMs(y, mo, d, h, mi, s, msPart) - off * 60000;
-      zone = '按 ' + fmtOffset(off) + ' 解析';
+      zone = t_('ts.zoneFixed', { off: fmtOffset(off) });
     } else {
       var dt = localDate(y, mo, d, h, mi, s, msPart);
       // 本地时间在夏令时切换时可能不存在
-      if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d || dt.getHours() !== h || dt.getMinutes() !== mi) return { error: '该本地时间不存在(可能处于夏令时跳过的时段)' };
+      if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d || dt.getHours() !== h || dt.getMinutes() !== mi) return { error: t_('ts.dstGap') };
       ms = dt.getTime();
-      zone = '按本地时区 ' + fmtOffset(-dt.getTimezoneOffset()) + ' 解析';
+      zone = t_('ts.zoneLocal', { off: fmtOffset(-dt.getTimezoneOffset()) });
     }
-    if (!isFinite(ms)) return { error: '日期超出可表示范围' };
+    if (!isFinite(ms)) return { error: t_('ts.outOfRange') };
     return { ms: ms, subNs: subNs, digits: m[7] ? (m[7].length > 6 ? 9 : m[7].length > 3 ? 6 : 3) : 0, zone: zone };
   }
-  var TS_UNITS = { s: ['秒', 9], ms: ['毫秒', 6], us: ['微秒', 3], ns: ['纳秒', 0] }; // 第二项:换算到纳秒补几个 0
+  var TS_UNITS = { s: 9, ms: 6, us: 3, ns: 0 }; // 换算到纳秒补几个 0;单位名称见字典 ts.unit.*
   // 按整数部分位数猜单位:<=11 位秒(到 5138 年)、12-14 位毫秒、15-17 位微秒、18 位以上纳秒
   function guessTsUnit(intDigits) { return intDigits <= 11 ? 's' : intDigits <= 14 ? 'ms' : intDigits <= 17 ? 'us' : 'ns'; }
   // 十进制字符串 -> 纳秒 BigInt(超出纳秒的小数位截断),避免 16/19 位整数在 Number 中丢精度
   function toNs(neg, intPart, fracPart, unit) {
-    var n = BigInt(intPart + (fracPart + '000000000').slice(0, TS_UNITS[unit][1]));
+    var n = BigInt(intPart + (fracPart + '000000000').slice(0, TS_UNITS[unit]));
     return neg ? -n : n;
   }
   var MAX_MS = 8.64e15;
@@ -2543,35 +3119,35 @@ var TOOLS = (function () {
     // v.unit:auto(默认)/s/ms/us/ns
     run: function (v) {
       var t = String(v.input || '').trim();
-      if (!t) return fail('请输入时间戳或日期时间');
+      if (!t) return fail(t_('ts.empty'));
       var nm = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(t);
       if (nm) {
-        var intPart = nm[2].replace(/^0+(?=\d)/, ''), auto = !TS_UNITS[v.unit], unit = auto ? guessTsUnit(intPart.length) : v.unit;
-        if (intPart.length > 30) return fail('时间戳超出可表示范围');
+        var intPart = nm[2].replace(/^0+(?=\d)/, ''), auto = !own(TS_UNITS, v.unit), unit = auto ? guessTsUnit(intPart.length) : v.unit;
+        if (intPart.length > 30) return fail(t_('ts.tooLong'));
         var ns = toNs(nm[1] === '-', intPart, nm[3] || '', unit), D = BigInt(1000000);
         var q = ns / D; if (ns % D < BigInt(0)) q -= BigInt(1); // 向下取整,负数时间戳也正确
         var ms = Number(q), subNs = Number(ns - q * D);
-        if (Math.abs(ms) > MAX_MS) return fail('时间戳超出可表示范围(约公元前 271821 年到公元 275760 年)');
+        if (Math.abs(ms) > MAX_MS) return fail(t_('ts.tooBig'));
         var d = new Date(ms), digits = unit === 'ns' ? 9 : unit === 'us' ? 6 : 3;
         if (subNs && digits < 9) digits = subNs % 1000 ? 9 : 6;
-        return { ok: true, ms: ms, subNs: subNs, unit: unit, text: (auto ? '自动识别为' : '按') + TS_UNITS[unit][0] + '(整数部分 ' + intPart.length + ' 位)' +
-          '\n本地时间(' + fmtOffset(-d.getTimezoneOffset()) + '):' + fmtLocal(d, subNs, digits) +
-          '\nUTC(ISO 8601):' + fmtUtc(d, subNs, digits) +
-          '\n秒:' + Math.floor(ms / 1000) + '\n毫秒:' + ms };
+        return { ok: true, ms: ms, subNs: subNs, unit: unit, text: t_(auto ? 'ts.detected' : 'ts.asUnit', { unit: t_('ts.unit.' + unit), n: intPart.length }) +
+          '\n' + t_('ts.local', { off: fmtOffset(-d.getTimezoneOffset()), v: fmtLocal(d, subNs, digits) }) +
+          '\n' + t_('ts.utc', { v: fmtUtc(d, subNs, digits) }) +
+          '\n' + t_('ts.sec', { v: Math.floor(ms / 1000) }) + '\n' + t_('ts.msec', { v: ms }) };
       }
       var p = parseDateText(t);
       if (p.error) return fail(p.error);
       var dd = new Date(p.ms);
-      return { ok: true, ms: p.ms, text: p.zone + '\n秒:' + Math.floor(p.ms / 1000) + '\n毫秒:' + p.ms +
-        (p.digits > 3 ? '\n纳秒:' + (BigInt(p.ms) * BigInt(1000000) + BigInt(p.subNs)) : '') +
-        '\n本地时间(' + fmtOffset(-dd.getTimezoneOffset()) + '):' + fmtLocal(dd, p.subNs, p.digits) +
-        '\nUTC(ISO 8601):' + fmtUtc(dd, p.subNs, Math.max(3, p.digits)) };
+      return { ok: true, ms: p.ms, text: p.zone + '\n' + t_('ts.sec', { v: Math.floor(p.ms / 1000) }) + '\n' + t_('ts.msec', { v: p.ms }) +
+        (p.digits > 3 ? '\n' + t_('ts.nsec', { v: String(BigInt(p.ms) * BigInt(1000000) + BigInt(p.subNs)) }) : '') +
+        '\n' + t_('ts.local', { off: fmtOffset(-dd.getTimezoneOffset()), v: fmtLocal(dd, p.subNs, p.digits) }) +
+        '\n' + t_('ts.utc', { v: fmtUtc(dd, p.subNs, Math.max(3, p.digits)) }) };
     }
   };
 
   // ---------- 2 JSON ----------
   // 自带解析器:不经过 JSON.parse,数字与字符串保留原文,因此大整数、1e400、-0、\u 转义不会被改写;
-  // 重复键全部保留并提示;出错时给出中文原因与行列(列按 Unicode 字符计)。
+  // 重复键全部保留并提示;出错时给出当前语言的原因与行列(列按 Unicode 字符计)。
   var MAX_DEPTH = 2000;
   var NUM_RE = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
   function JsonErr(pos, msg) { this.pos = pos; this.msg = msg; }
@@ -2580,25 +3156,25 @@ var TOOLS = (function () {
     function ws() { for (;;) { var c = t.charCodeAt(i); if (c === 32 || c === 9 || c === 10 || c === 13) i++; else return; } }
     function bad(msg, at) { throw new JsonErr(at === undefined ? i : at, msg); }
     function unexpected(ctx) {
-      if (i >= n) bad('内容不完整,' + ctx);
+      if (i >= n) bad(t_('json.e.incomplete', { ctx: t_(ctx) }));
       var c = t[i];
-      if (c === "'") bad('字符串和键名必须用双引号,不能用单引号');
-      if (c === '/' && (t[i + 1] === '/' || t[i + 1] === '*')) bad('JSON 不支持注释');
-      if (/[\u00a0\u3000\ufeff\u2000-\u200b]/.test(c)) bad('含非法空白字符(如全角空格、不换行空格)');
-      if (/^(NaN|Infinity|-Infinity|undefined)/.test(t.substr(i, 9))) bad('JSON 不支持 NaN、Infinity、undefined');
-      bad('意外的字符 ' + JSON.stringify(c) + ',' + ctx);
+      if (c === "'") bad(t_('json.e.singleQuote'));
+      if (c === '/' && (t[i + 1] === '/' || t[i + 1] === '*')) bad(t_('json.e.comment'));
+      if (/[\u00a0\u3000\ufeff\u2000-\u200b]/.test(c)) bad(t_('json.e.badSpace'));
+      if (/^(NaN|Infinity|-Infinity|undefined)/.test(t.substr(i, 9))) bad(t_('json.e.nan'));
+      bad(t_('json.e.unexpected', { c: JSON.stringify(c), ctx: t_(ctx) }));
     }
     function str() {
       var start = i; i++;
       for (;;) {
-        if (i >= n) bad('字符串缺少结束引号', start);
+        if (i >= n) bad(t_('json.e.unterminated'), start);
         var c = t.charCodeAt(i);
         if (c === 34) { i++; return t.slice(start, i); }
-        if (c < 32) bad('字符串中含未转义的控制字符(如换行、Tab)');
+        if (c < 32) bad(t_('json.e.ctrl'));
         if (c === 92) {
           var x = t[i + 1];
-          if (x === 'u') { if (!/^[0-9a-fA-F]{4}$/.test(t.substr(i + 2, 4))) bad('\\u 后需要 4 位十六进制'); i += 6; continue; }
-          if (x === undefined || '"\\/bfnrt'.indexOf(x) < 0) bad('不合法的转义 \\' + (x || ''));
+          if (x === 'u') { if (!/^[0-9a-fA-F]{4}$/.test(t.substr(i + 2, 4))) bad(t_('json.e.badU')); i += 6; continue; }
+          if (x === undefined || '"\\/bfnrt'.indexOf(x) < 0) bad(t_('json.e.badEscape', { x: x || '' }));
           i += 2; continue;
         }
         i++;
@@ -2607,17 +3183,17 @@ var TOOLS = (function () {
     function num() {
       NUM_RE.lastIndex = i;
       var m = NUM_RE.exec(t);
-      if (!m) return unexpected('数字格式不正确');
+      if (!m) return unexpected('json.ctx.number');
       var end = i + m[0].length, nx = t[end];
-      if (nx !== undefined && /[0-9.eExX]/.test(nx)) bad('数字格式不正确(不允许前导 0、多余的小数点或不完整的指数)', i);
+      if (nx !== undefined && /[0-9.eExX]/.test(nx)) bad(t_('json.e.numFormat'), i);
       var raw = m[0], val = Number(raw);
       if (!isFinite(val) || (/^-?\d+$/.test(raw) && Math.abs(val) > 9007199254740991)) bigs.push(raw);
       i = end;
       return raw;
     }
-    function lit(w) { if (t.substr(i, w.length) === w) { i += w.length; return w; } return unexpected('期望一个值'); }
+    function lit(w) { if (t.substr(i, w.length) === w) { i += w.length; return w; } return unexpected('json.ctx.value'); }
     function val(depth) {
-      if (depth > MAX_DEPTH) bad('嵌套层级超过 ' + MAX_DEPTH + ' 层');
+      if (depth > MAX_DEPTH) bad(t_('json.e.depth', { n: MAX_DEPTH }));
       ws();
       var c = t[i];
       if (c === '{') {
@@ -2625,17 +3201,17 @@ var TOOLS = (function () {
         if (t[i] === '}') { i++; return obj; }
         for (;;) {
           ws();
-          if (t[i] !== '"') unexpected('期望双引号包围的键名');
+          if (t[i] !== '"') unexpected('json.ctx.key');
           var kpos = i, k = str(); ws();
-          if (t[i] !== ':') unexpected('键名后缺少冒号');
+          if (t[i] !== ':') unexpected('json.ctx.colon');
           i++;
           var v = val(depth + 1);
           if (keys[k]) dups.push({ key: k, pos: kpos }); else keys[k] = 1;
           obj.o.push([k, v]);
           ws();
-          if (t[i] === ',') { var cp = i; i++; ws(); if (t[i] === '}') bad('对象末尾多了逗号', cp); continue; }
+          if (t[i] === ',') { var cp = i; i++; ws(); if (t[i] === '}') bad(t_('json.e.trailObj'), cp); continue; }
           if (t[i] === '}') { i++; return obj; }
-          unexpected('期望逗号或 }');
+          unexpected('json.ctx.objEnd');
         }
       }
       if (c === '[') {
@@ -2644,9 +3220,9 @@ var TOOLS = (function () {
         for (;;) {
           arr.a.push(val(depth + 1));
           ws();
-          if (t[i] === ',') { var ap = i; i++; ws(); if (t[i] === ']') bad('数组末尾多了逗号', ap); continue; }
+          if (t[i] === ',') { var ap = i; i++; ws(); if (t[i] === ']') bad(t_('json.e.trailArr'), ap); continue; }
           if (t[i] === ']') { i++; return arr; }
-          unexpected('期望逗号或 ]');
+          unexpected('json.ctx.arrEnd');
         }
       }
       if (c === '"') return str();
@@ -2654,11 +3230,11 @@ var TOOLS = (function () {
       if (c === 'f') return lit('false');
       if (c === 'n') return lit('null');
       if (c === '-' || (c >= '0' && c <= '9')) return num();
-      return unexpected('期望一个值');
+      return unexpected('json.ctx.value');
     }
     var tree = val(0);
     ws();
-    if (i < n) unexpected('JSON 已结束,后面还有多余内容');
+    if (i < n) unexpected('json.ctx.extra');
     return { tree: tree, dups: dups, bigs: bigs };
   }
   // 树 -> 文本;indent 为 '' 表示压缩
@@ -2694,24 +3270,24 @@ var TOOLS = (function () {
     // v.mode:format/minify/check;v.indent:'2'(默认)/'4'/'tab'
     run: function (v) {
       var t = String(v.input || ''), notes = [];
-      if (t.charCodeAt(0) === 0xfeff) { t = t.slice(1); notes.push('已忽略开头的 BOM(U+FEFF)'); }
-      if (!t.trim()) return fail('请输入 JSON 文本');
+      if (t.charCodeAt(0) === 0xfeff) { t = t.slice(1); notes.push(t_('json.bom')); }
+      if (!t.trim()) return fail(t_('json.empty'));
       var r;
       try { r = parseJsonTree(t); } catch (e) {
         if (e instanceof JsonErr) {
           var lc = lineCol(t, e.pos);
-          return { ok: false, line: lc.line, col: lc.col, error: 'JSON 不合法(第 ' + lc.line + ' 行,第 ' + lc.col + ' 列):' + e.msg, detail: excerpt(t, e.pos, lc) };
+          return { ok: false, line: lc.line, col: lc.col, error: t_('json.invalid', { line: lc.line, col: lc.col, msg: e.msg }), detail: excerpt(t, e.pos, lc) };
         }
-        if (e instanceof RangeError) return fail('JSON 嵌套过深,无法处理');
+        if (e instanceof RangeError) return fail(t_('json.tooDeep'));
         throw e;
       }
       if (r.dups.length) {
-        var names = r.dups.slice(0, 5).map(function (d) { return d.key + '(第 ' + lineCol(t, d.pos).line + ' 行)'; });
-        notes.push('存在重复键 ' + names.join('、') + (r.dups.length > 5 ? ' 等 ' + r.dups.length + ' 处' : '') + ',已原样保留;多数程序解析时只取最后一个');
+        var names = r.dups.slice(0, 5).map(function (d) { return t_('json.dupItem', { key: d.key, line: lineCol(t, d.pos).line }); });
+        notes.push(t_('json.dups', { names: names.join(t_('json.dupSep')), more: r.dups.length > 5 ? t_('json.dupMore', { n: r.dups.length }) : '' }));
       }
-      if (r.bigs.length) notes.push('有 ' + r.bigs.length + ' 个数字超出 JavaScript 精度(如 ' + r.bigs[0] + '),已按原文保留');
-      var note = notes.length ? notes.join(';') : undefined;
-      if (v.mode === 'check') return { ok: true, text: 'JSON 合法', note: note, dups: r.dups.length, bigs: r.bigs.length };
+      if (r.bigs.length) notes.push(t_('json.bigs', { n: r.bigs.length, ex: r.bigs[0] }));
+      var note = notes.length ? notes.join(t_('json.noteSep')) : undefined;
+      if (v.mode === 'check') return { ok: true, text: t_('json.valid'), note: note, dups: r.dups.length, bigs: r.bigs.length };
       var ind = v.mode === 'minify' ? '' : v.indent === 'tab' ? '\t' : v.indent === '4' ? '    ' : '  ';
       return { ok: true, text: printJson(r.tree, ind), note: note, dups: r.dups.length, bigs: r.bigs.length };
     }
@@ -2760,11 +3336,9 @@ var TOOLS = (function () {
     },
     run: function (v) {
       var t = String(v.input || '');
-      if (!t) return fail('请输入要统计的文本');
+      if (!t) return fail(t_('wc.empty'));
       var c = wordcount.count(t);
-      return { ok: true, counts: c, text: '总字符数:' + c.total + '\n不含空白:' + c.nospace + '\n汉字:' + c.han +
-        '\n英文单词:' + c.words + '\n数字(0-9):' + c.digits + '\n行数:' + c.lines + '\nUTF-8 字节:' + c.bytes,
-        note: 'emoji、带声调字母按显示的一个字计;末尾单个换行不另算一行' };
+      return { ok: true, counts: c, text: t_('wc.text', c), note: t_('wc.note') };
     }
   };
 
@@ -2775,7 +3349,7 @@ var TOOLS = (function () {
     // 选项:trim 去首尾空白、dropEmpty 去空行(只含空白的行也算空行)、dedupe 去重、ignoreCase 去重时忽略大小写、sort none/asc/desc
     run: function (v) {
       var t = String(v.input || '');
-      if (!t) return fail('请输入文本,每行一条');
+      if (!t) return fail(t_('tl.empty'));
       var lines = t.split(/\r\n|\r|\n/);
       if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop(); // 末尾换行不算一行
       var before = lines.length;
@@ -2787,7 +3361,7 @@ var TOOLS = (function () {
       }
       if (v.sort === 'asc') lines.sort(cmpZh);
       else if (v.sort === 'desc') lines.sort(function (a, b) { return cmpZh(b, a); });
-      var summary = '处理前 ' + before + ' 行,处理后 ' + lines.length + ' 行';
+      var summary = t_('tl.summary', { before: before, after: lines.length });
       return { ok: true, before: before, after: lines.length, lines: lines, text: lines.join('\n'), summary: summary, note: summary };
     }
   };
@@ -2805,7 +3379,7 @@ var TOOLS = (function () {
     splitWords: splitWords,
     run: function (v) {
       var t = String(v.input || '');
-      if (!t) return fail('请输入文本');
+      if (!t) return fail(t_('err.emptyText'));
       var out, low = function (s) { return s.toLowerCase(); };
       switch (v.mode) {
         case 'lower': out = t.toLowerCase(); break;
@@ -2816,7 +3390,7 @@ var TOOLS = (function () {
         case 'kebab': out = splitWords(t).map(low).join('-'); break;
         default: out = t.toUpperCase();
       }
-      if (!out && t) return fail('没有可转换的字母或数字');
+      if (!out && t) return fail(t_('tc.noLetters'));
       return { ok: true, text: out };
     }
   };
@@ -2825,25 +3399,25 @@ var TOOLS = (function () {
   // 定位第一个解码失败的位置:% 后不是两位十六进制,或一组 %XX 不是合法 UTF-8
   function badPercentAt(t) {
     var m = /%(?![0-9A-Fa-f]{2})/.exec(t);
-    if (m) return { pos: m.index, why: '% 后应为两位十六进制' };
+    if (m) return { pos: m.index, why: t_('url.badHex') };
     var re = /(?:%[0-9A-Fa-f]{2})+/g, g;
-    while ((g = re.exec(t))) { try { decodeURIComponent(g[0]); } catch (e) { return { pos: g.index, why: '这组百分号序列不是合法的 UTF-8' }; } }
+    while ((g = re.exec(t))) { try { decodeURIComponent(g[0]); } catch (e) { return { pos: g.index, why: t_('url.badUtf8') }; } }
     return null;
   }
   var url = {
     // mode:encode(encodeURIComponent,适合参数值)/encodeURI(整条链接,保留 :/?&=#)/decode;plusSpace:解码时把 + 视为空格
     run: function (v) {
       var t = String(v.input || '');
-      if (!t) return fail('请输入要编码或解码的文本');
+      if (!t) return fail(t_('url.empty'));
       if (v.mode === 'decode') {
         var s = v.plusSpace === false ? t : t.replace(/\+/g, ' ');
         try { return { ok: true, text: decodeURIComponent(s) }; } catch (e) {
           var b = badPercentAt(s);
-          return fail('解码失败:' + (b ? '第 ' + (Array.from(s.slice(0, b.pos)).length + 1) + ' 个字符处 ' + JSON.stringify(s.substr(b.pos, 9)) + ',' + b.why : '存在不合法的百分号序列'));
+          return fail(b ? t_('url.decodeAt', { n: Array.from(s.slice(0, b.pos)).length + 1, s: JSON.stringify(s.substr(b.pos, 9)), why: b.why }) : t_('url.decodeBad'));
         }
       }
       try { return { ok: true, text: v.mode === 'encodeURI' ? encodeURI(t) : encodeURIComponent(t) }; }
-      catch (e) { return fail('编码失败:文本含不成对的代理字符(残缺的 emoji)'); }
+      catch (e) { return fail(t_('url.encodeFail')); }
     }
   };
 
@@ -2856,13 +3430,13 @@ var TOOLS = (function () {
     // mode:encode 标准/encodeUrl URL 安全无填充/decode(自动识别标准与 URL 安全、可缺填充、可带 data: 前缀)
     run: function (v) {
       var t = String(v.input || '');
-      if (!t) return fail('请输入文本');
+      if (!t) return fail(t_('err.emptyText'));
       if (v.mode === 'decode') {
         var src = t.trim().replace(/^data:[^,]*;base64,/i, '');
         var bytes = b64Decode(src);
         if (!bytes) return fail(b64Why(src));
-        try { return { ok: true, text: utf8Decode(bytes), bytes: bytes.length, note: '共 ' + bytes.length + ' 字节,按 UTF-8 解码' }; }
-        catch (e) { return { ok: true, binary: true, bytes: bytes.length, text: hexDump(bytes), note: '解码结果不是 UTF-8 文本(可能是图片等二进制),已按十六进制显示,共 ' + bytes.length + ' 字节' }; }
+        try { return { ok: true, text: utf8Decode(bytes), bytes: bytes.length, note: t_('b64.utf8Note', { n: bytes.length }) }; }
+        catch (e) { return { ok: true, binary: true, bytes: bytes.length, text: hexDump(bytes), note: t_('b64.binNote', { n: bytes.length }) }; }
       }
       var out = b64Encode(utf8Bytes(t));
       if (v.mode === 'encodeUrl') out = out.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -2872,10 +3446,10 @@ var TOOLS = (function () {
   function b64Why(src) {
     var t = src.replace(/\s+/g, '');
     var m = /[^A-Za-z0-9+/\-_=]/.exec(t);
-    if (m) return '不是合法的 Base64:含非法字符 ' + JSON.stringify(m[0]);
-    if (/=[^=]/.test(t) || /={3,}$/.test(t)) return '不是合法的 Base64:= 只能出现在末尾且最多两个';
-    if (/=/.test(t)) return '不是合法的 Base64:带填充时长度应为 4 的倍数';
-    return '不是合法的 Base64:长度不正确(去掉填充后长度除以 4 余 1)';
+    if (m) return t_('b64.badChar', { c: JSON.stringify(m[0]) });
+    if (/=[^=]/.test(t) || /={3,}$/.test(t)) return t_('b64.badPad');
+    if (/=/.test(t)) return t_('b64.padLen');
+    return t_('b64.len');
   }
 
   // ---------- 8 随机密码 ----------
@@ -2885,21 +3459,21 @@ var TOOLS = (function () {
     SETS: SETS, SIMILAR: SIMILAR,
     // rand(n) 返回 [0,n) 的均匀整数;浏览器端由 crypto.getRandomValues 拒绝采样实现
     run: function (v, rand) {
-      if (typeof rand !== 'function') return fail('缺少安全随机数来源');
+      if (typeof rand !== 'function') return fail(t_('pw.noRand'));
       var raw = String(v.length === undefined ? '' : v.length).trim();
-      if (!/^\d+$/.test(raw)) return fail('长度需为 4 到 64 之间的整数');
+      if (!/^\d+$/.test(raw)) return fail(t_('pw.notInt'));
       var len = Number(raw);
-      if (!(len >= 4 && len <= 64)) return fail('长度需在 4 到 64 之间');
+      if (!(len >= 4 && len <= 64)) return fail(t_('pw.range'));
       var sets = ['lower', 'upper', 'digit', 'symbol'].filter(function (k) { return v[k]; }).map(function (k) {
         return v.excludeSimilar ? SETS[k].split('').filter(function (c) { return SIMILAR.indexOf(c) < 0; }).join('') : SETS[k];
       });
-      if (!sets.length) return fail('请至少选择一种字符类型');
+      if (!sets.length) return fail(t_('pw.noSets'));
       var all = sets.join(''), chars = [], i, j, tmp;
       for (i = 0; i < sets.length; i++) chars.push(sets[i][rand(sets[i].length)]); // 每类至少一个
       while (chars.length < len) chars.push(all[rand(all.length)]);
       for (i = chars.length - 1; i > 0; i--) { j = rand(i + 1); tmp = chars[i]; chars[i] = chars[j]; chars[j] = tmp; }
       var bits = Math.floor(len * Math.log(all.length) / Math.LN2);
-      return { ok: true, text: chars.join(''), bits: bits, note: '字符池 ' + all.length + ' 个,约 ' + bits + ' 位熵' };
+      return { ok: true, text: chars.join(''), bits: bits, note: t_('pw.note', { pool: all.length, bits: bits }) };
     }
   };
 
@@ -2925,7 +3499,7 @@ var TOOLS = (function () {
     // inclusive:含结束日(首尾两天都算),此时年月日按"结束日的次日"计算,1 月 1 日到 1 月 31 日 = 1 个月
     diff: function (a, b, inclusive) {
       var A = parseYmd(a), B = parseYmd(b);
-      if (!A || !B) return fail('日期格式应为 YYYY-MM-DD 且为真实日期');
+      if (!A || !B) return fail(t_('dr.badDate'));
       var sign = B.t >= A.t ? 1 : -1, s = sign > 0 ? A : B, e = sign > 0 ? B : A;
       if (inclusive) e = ymdOf(e.t + 864e5);
       // 先算整月数:以开始日加整月(日期超出月末时取月末)为锚点,锚点晚于结束日则少算一个月
@@ -2941,58 +3515,59 @@ var TOOLS = (function () {
     },
     addDays: function (a, n) {
       var A = parseYmd(a);
-      if (!A) return fail('日期格式应为 YYYY-MM-DD 且为真实日期');
+      if (!A) return fail(t_('dr.badDate'));
       n = Number(String(n).trim());
-      if (!isFinite(n) || Math.floor(n) !== n) return fail('天数须为整数');
+      if (!isFinite(n) || Math.floor(n) !== n) return fail(t_('dr.notInt'));
       var r = A.t + n * 864e5;
-      if (!(r >= MIN_YMD && r <= MAX_YMD)) return fail('结果超出 0001-01-01 到 9999-12-31 的范围');
+      if (!(r >= MIN_YMD && r <= MAX_YMD)) return fail(t_('dr.range'));
       return { ok: true, date: fmtYmd(r) };
     },
     run: function (v) {
       var r = daterange.diff(v.start, v.end, v.inclusive);
       if (!r.ok) return r;
-      var text = (r.inclusive ? '共 ' + Math.abs(r.days) + ' 天(含首尾两天)' : '相差 ' + Math.abs(r.days) + ' 天') + (r.sign < 0 ? ',结束日期早于开始日期' : '') +
-        '\n即 ' + r.years + ' 年 ' + r.months + ' 个月 ' + r.remDays + ' 天' +
-        '\n其中周一至周五 ' + Math.abs(r.workdays) + ' 天';
+      var text = tn(r.inclusive ? 'dr.total' : 'dr.diff', Math.abs(r.days)) + (r.sign < 0 ? t_('dr.reversed') : '') +
+        '\n' + t_('dr.ymd', { y: r.years, m: r.months, d: r.remDays }) +
+        '\n' + tn('dr.workdays', Math.abs(r.workdays));
       if (String(v.add === undefined ? '' : v.add).trim() !== '') {
         var a = daterange.addDays(v.start, v.add);
         if (!a.ok) return a;
-        text += '\n开始日期 ' + (Number(v.add) >= 0 ? '+' : '') + Number(v.add) + ' 天 = ' + a.date;
+        text += '\n' + tn('dr.add', Number(v.add), { sign: Number(v.add) >= 0 ? '+' : '', date: a.date });
       }
-      return { ok: true, text: text, result: r, note: '工作日只排除周六周日,未扣除法定节假日,也未计入调休上班日' };
+      return { ok: true, text: text, result: r, note: t_('dr.note') };
     }
   };
 
   // ---------- 10 单位换算 ----------
   var UNITS = {
-    length: { name: '长度', units: { mm: ['毫米', 0.001], cm: ['厘米', 0.01], m: ['米', 1], km: ['千米', 1000], 'in': ['英寸', 0.0254], ft: ['英尺', 0.3048], yd: ['码', 0.9144], mi: ['英里', 1609.344] } },
-    weight: { name: '重量', units: { g: ['克', 0.001], kg: ['千克', 1], t: ['吨', 1000], jin: ['斤', 0.5], lb: ['磅', 0.45359237], oz: ['盎司', 0.028349523125] } },
-    area: { name: '面积', units: { m2: ['平方米', 1], km2: ['平方千米', 1e6], ha: ['公顷', 1e4], mu: ['亩', 10000 / 15], ft2: ['平方英尺', 0.09290304], acre: ['英亩', 4046.8564224] } },
-    volume: { name: '体积', units: { ml: ['毫升', 0.001], L: ['升', 1], m3: ['立方米', 1000], gal: ['加仑(美)', 3.785411784] } },
-    temp: { name: '温度', units: { C: ['摄氏度', 0], F: ['华氏度', 0], K: ['开尔文', 0] } }
+    // 每个单位:换算到基本单位的系数(温度另算,系数不用);类别名与单位名称见字典 unit.cat.* / unit.n.* / unit.s.*
+    length: { units: { mm: 0.001, cm: 0.01, m: 1, km: 1000, 'in': 0.0254, ft: 0.3048, yd: 0.9144, mi: 1609.344 } },
+    weight: { units: { g: 0.001, kg: 1, t: 1000, jin: 0.5, lb: 0.45359237, oz: 0.028349523125 } },
+    area: { units: { m2: 1, km2: 1e6, ha: 1e4, mu: 10000 / 15, ft2: 0.09290304, acre: 4046.8564224 } },
+    volume: { units: { ml: 0.001, L: 1, m3: 1000, gal: 3.785411784 } },
+    temp: { units: { C: 0, F: 0, K: 0 } }
   };
   var unit = {
     UNITS: UNITS,
     run: function (v) {
-      var cat = UNITS[v.category];
-      if (!cat) return fail('未知类别');
-      if (!cat.units[v.from] || !cat.units[v.to]) return fail('单位不属于该类别');
+      var cat = own(UNITS, v.category) ? UNITS[v.category] : null;
+      if (!cat) return fail(t_('unit.unknownCat'));
+      if (!own(cat.units, v.from) || !own(cat.units, v.to)) return fail(t_('unit.mismatch'));
       var raw = String(v.value === undefined ? '' : v.value).trim();
-      if (raw === '') return fail('请输入数值');
+      if (raw === '') return fail(t_('unit.empty'));
       var x = Number(raw);
-      if (!isFinite(x)) return fail('数值不合法');
+      if (!isFinite(x)) return fail(t_('unit.bad'));
       var r;
       if (v.category === 'temp') {
         // 温度是平移加缩放,不能按比例系数换算;先统一到摄氏度
         var c = v.from === 'C' ? x : v.from === 'F' ? (x - 32) * 5 / 9 : x - 273.15;
-        if (c < -273.15 - 1e-9) return fail('低于绝对零度(-273.15 摄氏度 / -459.67 华氏度 / 0 开尔文)');
+        if (c < -273.15 - 1e-9) return fail(t_('unit.belowZero'));
         r = v.to === 'C' ? c : v.to === 'F' ? c * 9 / 5 + 32 : c + 273.15;
       } else {
-        r = x * cat.units[v.from][1] / cat.units[v.to][1];
+        r = x * cat.units[v.from] / cat.units[v.to];
       }
       r = clean(r);
       if (r === 0) r = 0; // 去掉 -0
-      return { ok: true, value: r, text: raw + ' ' + cat.units[v.from][0] + ' = ' + r + ' ' + cat.units[v.to][0], note: '结果保留 12 位有效数字' };
+      return { ok: true, value: r, text: t_('unit.result', { v: raw, from: t_('unit.s.' + v.from), r: r, to: t_('unit.s.' + v.to) }), note: t_('unit.note') };
     }
   };
 
@@ -3003,11 +3578,11 @@ var TOOLS = (function () {
     // 返回布尔矩阵 matrix[row][col];依赖全局 qrcode(qrcode-generator 1.4.4)
     run: function (v) {
       var t = String(v.input === undefined ? '' : v.input);
-      if (!t) return fail('请输入要生成二维码的文本');
+      if (!t) return fail(t_('qr.empty'));
       // 库的 UTF-8 函数遇到不成对代理会吞字符,先替换为 U+FFFD
       t = t.replace(/[\ud800-\udbff](?![\udc00-\udfff])|(^|[^\ud800-\udbff])[\udc00-\udfff]/g, function (m, p) { return (p || '') + '\ufffd'; });
       var level = ['L', 'M', 'Q', 'H'].indexOf(v.level) >= 0 ? v.level : 'M', bytes = utf8Len(t);
-      if (bytes > QR_MAX[level]) return fail('内容 ' + bytes + ' 字节(UTF-8,一个汉字 3 字节),超过 ' + level + ' 级容错的最大容量 ' + QR_MAX[level] + ' 字节,请缩短内容或降低容错级别');
+      if (bytes > QR_MAX[level]) return fail(t_('qr.tooBig', { bytes: bytes, level: level, max: QR_MAX[level] }));
       try {
         qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; // 必须:否则中文乱码
         var q = qrcode(0, level);
@@ -3015,8 +3590,8 @@ var TOOLS = (function () {
         q.make();
         var n = q.getModuleCount(), matrix = [];
         for (var r = 0; r < n; r++) { var row = []; for (var c = 0; c < n; c++) row.push(q.isDark(r, c)); matrix.push(row); }
-        return { ok: true, size: n, version: (n - 17) / 4, bytes: bytes, matrix: matrix, text: '版本 ' + (n - 17) / 4 + '(' + n + '×' + n + ' 模块),容错 ' + level + ',内容 ' + bytes + ' 字节' };
-      } catch (e) { return fail(/overflow/.test(String(e)) ? '内容过长,超出二维码容量,请缩短内容或降低容错级别' : '生成失败:' + e); }
+        return { ok: true, size: n, version: (n - 17) / 4, bytes: bytes, matrix: matrix, text: t_('qr.info', { v: (n - 17) / 4, n: n, level: level, bytes: bytes }) };
+      } catch (e) { return fail(/overflow/.test(String(e)) ? t_('qr.overflow') : t_('qr.fail', { e: String(e) })); }
     }
   };
 
@@ -3029,6 +3604,7 @@ var TOOLS = (function () {
   'use strict';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var T = TOOLS;
+  var t = I18N.t; // 界面文字一律走字典(<script id="i18n">)
   var BIG = 50000;    // 超过该字符数:防抖放宽到 600ms,并先显示"处理中"再计算
   var HUGE = 300000;  // 超过该字符数:暂停输入即算,改为点击"立即计算"
 
@@ -3107,79 +3683,82 @@ var TOOLS = (function () {
     clear(sel);
     opts.forEach(function (o) { sel.appendChild(el('option', { value: o[0] }, o[1])); });
   }
-  var unitOpts = function (cat) { return Object.keys(T.unit.UNITS[cat].units).map(function (k) { return [k, T.unit.UNITS[cat].units[k][0]]; }); };
+  var unitOpts = function (cat) { return Object.keys(T.unit.UNITS[cat].units).map(function (k) { return [k, t('unit.n.' + k)]; }); };
   var p2 = function (n) { return ('0' + n).slice(-2); };
   var today = function () { var d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
   var stamp = function () { var d = new Date(); return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()); };
 
   // 工具声明:fields 为输入,run 返回 core 结果;extra 为额外按钮;auto 表示无需输入即可计算
-  var modeOpts = function (a) { return { key: 'mode', type: 'select', label: '模式', options: a }; };
-  var DEFS = [
-    { id: 'timestamp', name: '时间戳转换', fields: [
-      { key: 'input', type: 'text', label: '时间戳或日期时间', ph: '例如 1767000000、1767000000000 或 2026-12-29 08:30:00', sample: '1767000000' },
-      { key: 'unit', type: 'select', label: '时间戳单位', options: [['auto', '自动识别(按位数)'], ['s', '秒'], ['ms', '毫秒'], ['us', '微秒'], ['ns', '纳秒']] }],
+  // 文案随语言变化,所以写成函数:切换语言后重新生成一份
+  var opt = function (prefix, keys) { return keys.map(function (k) { return [k, t(prefix + k)]; }); };
+  var modeOpts = function (a) { return { key: 'mode', type: 'select', label: t('f.mode'), options: a }; };
+  function buildDefs() { return [
+    { id: 'timestamp', fields: [
+      { key: 'input', type: 'text', label: t('ts.f.input'), ph: t('ts.ph'), sample: '1767000000' },
+      { key: 'unit', type: 'select', label: t('ts.f.unit'), options: opt('ts.o.', ['auto', 's', 'ms', 'us', 'ns']) }],
       run: function (v) { return T.timestamp.run(v); },
-      extra: [{ label: '填入现在', fn: function (api) {
+      extra: [{ label: t('ts.now'), fn: function (api) {
         var ms = Date.now(), u = api.get('unit');
         api.set('input', u === 'ms' ? String(ms) : u === 'us' ? ms + '000' : u === 'ns' ? ms + '000000' : String(Math.floor(ms / 1000)));
       } }] },
-    { id: 'json', name: 'JSON 工具', fields: [
-      modeOpts([['format', '格式化'], ['minify', '压缩'], ['check', '仅校验']]),
-      { key: 'indent', type: 'select', label: '缩进(格式化时)', options: [['2', '2 个空格'], ['4', '4 个空格'], ['tab', 'Tab']] },
-      { key: 'input', type: 'textarea', label: 'JSON 文本', ph: '{"姓名":"张三","公司":"示例公司"}', sample: '{"姓名":"张三","公司":"示例公司","年龄":30,"标签":["示例","测试"]}' }],
+    { id: 'json', fields: [
+      modeOpts(opt('json.o.', ['format', 'minify', 'check'])),
+      { key: 'indent', type: 'select', label: t('json.f.indent'), options: [['2', t('json.o.i2')], ['4', t('json.o.i4')], ['tab', t('json.o.tab')]] },
+      { key: 'input', type: 'textarea', label: t('json.f.input'), ph: t('json.ph'), sample: t('json.sample') }],
       run: function (v) { return T.json.run(v); } },
-    { id: 'wordcount', name: '字数统计', allowBlank: true, fields: [{ key: 'input', type: 'textarea', label: '文本', ph: '粘贴或输入文本', sample: '示例公司 张三\nhello world' }],
+    { id: 'wordcount', allowBlank: true, fields: [{ key: 'input', type: 'textarea', label: t('f.text'), ph: t('wc.ph'), sample: t('wc.sample') }],
       run: function (v) { return T.wordcount.run(v); } },
-    { id: 'textlines', name: '去重排序', fields: [
-      { key: 'input', type: 'textarea', label: '文本(每行一条)', ph: '张三\n李四\n张三', sample: '张三\n李四\n张三\n王五' },
-      { key: 'sort', type: 'select', label: '排序(中文按拼音,数字按大小)', options: [['none', '不排序'], ['asc', '升序'], ['desc', '降序']] },
-      { key: 'dedupe', type: 'check', label: '去重', def: true },
-      { key: 'ignoreCase', type: 'check', label: '去重时忽略大小写', def: false },
-      { key: 'dropEmpty', type: 'check', label: '去空行', def: true },
-      { key: 'trim', type: 'check', label: '去首尾空白', def: true }],
+    { id: 'textlines', fields: [
+      { key: 'input', type: 'textarea', label: t('tl.f.input'), ph: t('tl.ph'), sample: t('tl.sample') },
+      { key: 'sort', type: 'select', label: t('tl.f.sort'), options: opt('tl.o.', ['none', 'asc', 'desc']) },
+      { key: 'dedupe', type: 'check', label: t('tl.dedupe'), def: true },
+      { key: 'ignoreCase', type: 'check', label: t('tl.ignoreCase'), def: false },
+      { key: 'dropEmpty', type: 'check', label: t('tl.dropEmpty'), def: true },
+      { key: 'trim', type: 'check', label: t('tl.trim'), def: true }],
       run: function (v) { return T.textlines.run(v); } },
-    { id: 'textcase', name: '大小写转换', fields: [
-      modeOpts([['upper', '大写'], ['lower', '小写'], ['title', '首字母大写'], ['camel', '小驼峰 camelCase'], ['pascal', '大驼峰 PascalCase'], ['snake', '下划线 snake_case'], ['kebab', '短横线 kebab-case']]),
-      { key: 'input', type: 'textarea', label: '文本', ph: 'hello example company', sample: 'hello example company' }],
+    { id: 'textcase', fields: [
+      modeOpts(opt('tc.o.', ['upper', 'lower', 'title', 'camel', 'pascal', 'snake', 'kebab'])),
+      { key: 'input', type: 'textarea', label: t('f.text'), ph: 'hello example company', sample: 'hello example company' }],
       run: function (v) { return T.textcase.run(v); } },
-    { id: 'url', name: 'URL 编解码', fields: [
-      modeOpts([['encode', '编码参数值(encodeURIComponent)'], ['encodeURI', '编码整条链接(encodeURI,保留 :/?&=#)'], ['decode', '解码']]),
-      { key: 'plusSpace', type: 'check', label: '解码时把 + 当作空格(表单与查询串格式)', def: true },
-      { key: 'input', type: 'textarea', label: '文本', ph: '示例公司 张三', sample: '示例公司 张三' }],
+    { id: 'url', fields: [
+      modeOpts(opt('url.o.', ['encode', 'encodeURI', 'decode'])),
+      { key: 'plusSpace', type: 'check', label: t('url.plusSpace'), def: true },
+      { key: 'input', type: 'textarea', label: t('f.text'), ph: t('url.ph'), sample: t('url.sample') }],
       run: function (v) { return T.url.run(v); } },
-    { id: 'base64', name: 'Base64', fields: [
-      modeOpts([['encode', '编码'], ['encodeUrl', '编码(URL 安全,无填充)'], ['decode', '解码(自动识别 URL 安全与缺省填充)']]),
-      { key: 'input', type: 'textarea', label: '文本(UTF-8)', ph: '你好,示例公司', sample: '你好,示例公司' }],
+    { id: 'base64', fields: [
+      modeOpts(opt('b64.o.', ['encode', 'encodeUrl', 'decode'])),
+      { key: 'input', type: 'textarea', label: t('b64.f.input'), ph: t('b64.ph'), sample: t('b64.sample') }],
       run: function (v) { return T.base64.run(v); } },
-    { id: 'password', name: '随机密码', auto: true, fields: [
-      { key: 'length', type: 'number', label: '长度(4-64)', def: 16, attrs: { min: 4, max: 64, step: 1, inputmode: 'numeric' } },
-      { key: 'lower', type: 'check', label: '小写', def: true }, { key: 'upper', type: 'check', label: '大写', def: true },
-      { key: 'digit', type: 'check', label: '数字', def: true }, { key: 'symbol', type: 'check', label: '符号', def: true },
-      { key: 'excludeSimilar', type: 'check', label: '排除易混字符 Il1O0o', def: false }],
+    { id: 'password', auto: true, fields: [
+      { key: 'length', type: 'number', label: t('pw.f.length'), def: 16, attrs: { min: 4, max: 64, step: 1, inputmode: 'numeric' } },
+      { key: 'lower', type: 'check', label: t('pw.lower'), def: true }, { key: 'upper', type: 'check', label: t('pw.upper'), def: true },
+      { key: 'digit', type: 'check', label: t('pw.digit'), def: true }, { key: 'symbol', type: 'check', label: t('pw.symbol'), def: true },
+      { key: 'excludeSimilar', type: 'check', label: t('pw.excl'), def: false }],
       run: function (v) { return T.password.run(v, rand); },
-      extra: [{ label: '重新生成', fn: function (api) { api.run(); } }] },
-    { id: 'daterange', name: '日期间隔', auto: true, fields: [
-      { key: 'start', type: 'date', label: '开始日期', def: today() }, { key: 'end', type: 'date', label: '结束日期', def: today() },
-      { key: 'inclusive', type: 'check', label: '含结束日(首尾两天都算)', def: false },
-      { key: 'add', type: 'number', label: '开始日期加减天数(可选,可为负)', ph: '例如 30', attrs: { step: 1 } }],
+      extra: [{ label: t('pw.regen'), fn: function (api) { api.run(); } }] },
+    { id: 'daterange', auto: true, fields: [
+      { key: 'start', type: 'date', label: t('dr.f.start'), def: today() }, { key: 'end', type: 'date', label: t('dr.f.end'), def: today() },
+      { key: 'inclusive', type: 'check', label: t('dr.inclusive'), def: false },
+      { key: 'add', type: 'number', label: t('dr.f.add'), ph: t('dr.ph'), attrs: { step: 1 } }],
       run: function (v) { return T.daterange.run(v); } },
-    { id: 'unit', name: '单位换算', auto: true, fields: [
-      { key: 'category', type: 'select', label: '类别', options: Object.keys(T.unit.UNITS).map(function (k) { return [k, T.unit.UNITS[k].name]; }) },
-      { key: 'value', type: 'number', label: '数值', def: 1, attrs: { step: 'any', inputmode: 'decimal' } },
-      { key: 'from', type: 'select', label: '从', options: unitOpts('length'), def: 'm' },
-      { key: 'to', type: 'select', label: '到', options: unitOpts('length'), def: 'cm' }],
+    { id: 'unit', auto: true, fields: [
+      { key: 'category', type: 'select', label: t('unit.f.category'), options: opt('unit.cat.', Object.keys(T.unit.UNITS)) },
+      { key: 'value', type: 'number', label: t('unit.f.value'), def: 1, attrs: { step: 'any', inputmode: 'decimal' } },
+      { key: 'from', type: 'select', label: t('unit.f.from'), options: unitOpts('length'), def: 'm' },
+      { key: 'to', type: 'select', label: t('unit.f.to'), options: unitOpts('length'), def: 'cm' }],
       run: function (v) { return T.unit.run(v); },
-      onChange: function (api, key) {
+      onChange: function (api, key, keep) {
         if (key !== 'category') return;
         var o = unitOpts(api.get('category'));
         setOptions(api.input('from'), o); setOptions(api.input('to'), o);
-        api.set('to', o[1][0]);
+        if (!keep) api.set('to', o[1][0]);
       } },
-    { id: 'qrcode', name: '二维码生成', qr: true, fields: [
-      { key: 'input', type: 'textarea', label: '文本或链接', ph: '示例公司 张三 13800000000', sample: '示例公司 张三 13800000000', attrs: { style: 'min-height:80px' } },
-      { key: 'level', type: 'select', label: '容错级别(越高越耐污损,容量越小)', options: [['L', 'L 低(约 7%)'], ['M', 'M 中(约 15%)'], ['Q', 'Q 较高(约 25%)'], ['H', 'H 高(约 30%)']], def: 'M' }],
+    { id: 'qrcode', qr: true, fields: [
+      { key: 'input', type: 'textarea', label: t('qr.f.input'), ph: t('qr.ph'), sample: t('qr.sample'), attrs: { style: 'min-height:80px' } },
+      { key: 'level', type: 'select', label: t('qr.f.level'), options: opt('qr.o.', ['L', 'M', 'Q', 'H']), def: 'M' }],
       run: function (v) { return T.qrcode.run(v); } }
-  ];
+  ].map(function (d) { d.name = t('tool.' + d.id); return d; }); }
+  var DEFS = buildDefs();
 
   // Toast:底部居中反色提示,3 秒消失;容器本身是 role=status
   var toastT;
@@ -3202,8 +3781,9 @@ var TOOLS = (function () {
     if (l < nav.scrollLeft || r > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = l - (nav.clientWidth - b.offsetWidth) / 2;
   }
 
-  // 渲染某个工具面板
-  function show(id) {
+  // 渲染某个工具面板;restore 为切换语言前的输入值,用于重绘后原样填回
+  var current = null;
+  function show(id, restore) {
     var def = DEFS.filter(function (d) { return d.id === id; })[0] || DEFS[0];
     try { localStorage.setItem('webtoolset.last', def.id); } catch (e) { /* 忽略 */ }
     Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) {
@@ -3226,10 +3806,10 @@ var TOOLS = (function () {
     var out = el('div', { 'aria-live': 'polite', 'class': 'result' });
     var canvasBox = el('div');
     var tools = el('div', { 'class': 'bar' });
-    var copyBtn = el('button', { 'class': 'btn', type: 'button' }, def.qr ? '复制文本' : '复制结果');
+    var copyBtn = el('button', { 'class': 'btn', type: 'button' }, t(def.qr ? 'btn.copyText' : 'btn.copy'));
     tools.appendChild(copyBtn);
     var dlBtn = null;
-    if (def.qr) { dlBtn = el('button', { 'class': 'btn secondary', type: 'button' }, '下载 PNG'); tools.appendChild(dlBtn); }
+    if (def.qr) { dlBtn = el('button', { 'class': 'btn secondary', type: 'button' }, t('btn.png')); tools.appendChild(dlBtn); }
     outCard.appendChild(out); outCard.appendChild(canvasBox); outCard.appendChild(tools);
     panel.appendChild(inCard); panel.appendChild(outCard);
 
@@ -3260,14 +3840,14 @@ var TOOLS = (function () {
     function fillSample() { if (fields.input && fields.input.sample) { api.set('input', fields.input.sample); fields.input.input.focus(); } }
     function showEmpty() {
       seq++; reset();
-      showState('empty', '结果会显示在这里,请先输入内容。', fields.input && fields.input.sample ? ['填入示例', fillSample] : null);
+      showState('empty', t('state.empty'), fields.input && fields.input.sample ? [t('btn.sample'), fillSample] : null);
     }
     // 出错后的操作:有输入框的清空输入回到空状态;自动计算的工具恢复默认选项
     function recover() { if (fields.input && !def.auto) { fields.input.set(''); showEmpty(); fields.input.input.focus(); } else show(def.id); }
     function render(r) {
       reset(); clear(out); out.removeAttribute('aria-busy');
       if (!r.ok) {
-        var box = showState('error', r.error, [fields.input && !def.auto ? '清空重来' : '恢复默认', recover]);
+        var box = showState('error', r.error, [t(fields.input && !def.auto ? 'btn.clear' : 'btn.reset'), recover]);
         box.setAttribute('role', 'alert');
         if (r.detail) box.insertBefore(el('pre', { 'class': 'out' }, r.detail), box.lastChild);
         invalid(true); return;
@@ -3280,22 +3860,22 @@ var TOOLS = (function () {
     }
     // 计算:空输入显示空状态;大文本先显示"处理中"让浏览器有机会绘制,再计算
     function run() {
-      var v = values(), t = v.input === undefined ? '' : String(v.input);
-      if (!def.auto && (def.allowBlank ? t === '' : t.trim() === '')) return showEmpty();
+      var v = values(), txt = v.input === undefined ? '' : String(v.input);
+      if (!def.auto && (def.allowBlank ? txt === '' : txt.trim() === '')) return showEmpty();
       var my = ++seq;
       var exec = function () {
         if (my !== seq) return; // 已有更新的计算
         var r;
-        try { r = def.run(v); } catch (e) { r = { ok: false, error: '处理出错:' + e.message }; }
-        if (r.ok && def.qr) r.input = t;
+        try { r = def.run(v); } catch (e) { r = { ok: false, error: t('err.crash', { msg: e.message }) }; }
+        if (r.ok && def.qr) r.input = txt;
         render(r);
       };
-      if (t.length > BIG) { reset(); showState('loading', '处理中…(' + t.length + ' 个字符)'); setTimeout(exec, 30); }
+      if (txt.length > BIG) { reset(); showState('loading', t('state.loading', { n: txt.length })); setTimeout(exec, 30); }
       else exec();
     }
     // 输入即算;超大文本暂停自动计算,避免每次按键都卡顿
     function onInput() {
-      if (size() > HUGE) { seq++; reset(); showState('empty', '文本较大(' + size() + ' 个字符),已暂停输入即算,请点「立即计算」。', ['立即计算', run]).className += ' state-paused'; return; }
+      if (size() > HUGE) { seq++; reset(); showState('empty', t('state.paused', { n: size() }), [t('btn.run'), run]).className += ' state-paused'; return; }
       run();
     }
     var api = { run: run, get: function (k) { return fields[k].get(); }, set: function (k, v) { fields[k].set(v); run(); }, input: function (k) { return fields[k].input; } };
@@ -3305,27 +3885,37 @@ var TOOLS = (function () {
       i.addEventListener('input', deb);
       i.addEventListener('change', function () { if (def.onChange) def.onChange(api, f.key); deb(); });
     });
-    if (!def.auto) { var go = el('button', { 'class': 'btn', type: 'button' }, '立即计算'); guard(go, run); bar.appendChild(go); }
+    if (!def.auto) { var go = el('button', { 'class': 'btn', type: 'button' }, t('btn.run')); guard(go, run); bar.appendChild(go); }
     (def.extra || []).forEach(function (x) { var b = el('button', { 'class': 'btn secondary', type: 'button' }, x.label); guard(b, function () { x.fn(api); }); bar.appendChild(b); });
     var flash = toast;
     guard(copyBtn, function () {
       if (!lastText) return;
-      return copyText(lastText).then(function (ok) { flash(ok ? '已复制' : '复制失败,请手动选中结果复制', !ok); });
+      return copyText(lastText).then(function (ok) { flash(t(ok ? 'toast.copied' : 'toast.copyFail'), !ok); });
     });
     if (dlBtn) guard(dlBtn, function () {
       if (!lastQr) return;
       var c = el('canvas'); drawQr(c, lastQr, true);
-      var a = el('a'); a.href = c.toDataURL('image/png'); a.download = '二维码-' + stamp() + '.png';
+      var a = el('a'); a.href = c.toDataURL('image/png'); a.download = t('qr.file') + '-' + stamp() + '.png';
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      flash('已开始下载 ' + a.download);
+      flash(t('toast.download', { name: a.download }));
     });
+    current = { id: def.id, values: values };
+    if (restore) {
+      // 按字段顺序填回(单位换算先填类别,再按新语言重建单位下拉,最后填单位)
+      def.fields.forEach(function (f) {
+        if (restore[f.key] === undefined) return;
+        fields[f.key].set(restore[f.key]);
+        if (def.onChange) def.onChange(api, f.key, true);
+      });
+      return onInput();
+    }
     if (def.auto) run(); else showEmpty();
   }
 
   // 绘制二维码:固定黑码白底(不随深色主题变化,否则扫不出)、含 4 模块静区;box 可为容器或 canvas
   function drawQr(box, matrix, isCanvas) {
     var n = matrix.length, q = 4, s = isCanvas ? 8 : Math.max(2, Math.floor(280 / (n + q * 2)));
-    var c = isCanvas ? box : el('canvas', { role: 'img', 'aria-label': '二维码' });
+    var c = isCanvas ? box : el('canvas', { role: 'img', 'aria-label': t('qr.aria') });
     c.width = c.height = (n + q * 2) * s;
     var g = c.getContext && c.getContext('2d');
     if (!g) return; // 无 canvas 支持的环境(如测试)
@@ -3336,18 +3926,18 @@ var TOOLS = (function () {
 
   // 主题三态:偏好 auto/light/dark 存 webtoolset.theme(沿用旧 key 与取值);data-theme 只写解析后的 light/dark
   // 跟随系统时监听 prefers-color-scheme 变化即时切换;localStorage 里的脏值回落到跟随系统
-  var THEMES = ['auto', 'light', 'dark'], THEME_NAME = { auto: '跟随系统', light: '浅色', dark: '深色' };
+  var THEMES = ['auto', 'light', 'dark'], THEME_NAME = function (k) { return t('theme.' + k); };
   var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   var pref = 'auto';
   try { pref = localStorage.getItem('webtoolset.theme') || 'auto'; } catch (e) { /* 忽略 */ }
   if (THEMES.indexOf(pref) < 0) pref = 'auto';
   function applyTheme() {
-    var t = pref === 'auto' ? (mq && mq.matches ? 'dark' : 'light') : pref;
-    document.documentElement.setAttribute('data-theme', t);
+    var th = pref === 'auto' ? (mq && mq.matches ? 'dark' : 'light') : pref;
+    document.documentElement.setAttribute('data-theme', th);
     var b = $('#theme'), next = THEMES[(THEMES.indexOf(pref) + 1) % 3];
-    b.textContent = '主题:' + THEME_NAME[pref];
+    b.textContent = t('theme.btn', { name: THEME_NAME(pref) });
     b.setAttribute('data-pref', pref);
-    b.setAttribute('aria-label', '主题:当前' + THEME_NAME[pref] + ',点击切换为' + THEME_NAME[next]);
+    b.setAttribute('aria-label', t('theme.aria', { name: THEME_NAME(pref), next: THEME_NAME(next) }));
   }
   if (mq) {
     var onSys = function () { if (pref === 'auto') applyTheme(); };
@@ -3359,7 +3949,7 @@ var TOOLS = (function () {
     pref = THEMES[(THEMES.indexOf(pref) + 1) % 3];
     applyTheme();
     try { if (pref === 'auto') localStorage.removeItem('webtoolset.theme'); else localStorage.setItem('webtoolset.theme', pref); }
-    catch (e) { toast('无法保存主题设置,本次仅临时生效'); }
+    catch (e) { toast(t('theme.saveFail')); }
   });
 
   // 导航
@@ -3367,6 +3957,26 @@ var TOOLS = (function () {
     var b = el('button', { type: 'button', 'data-id': d.id }, d.name);
     b.addEventListener('click', function () { show(d.id); window.scrollTo(0, 0); });
     $('#nav').appendChild(b);
+  });
+
+  // 语言:按钮显示目标语言;切换后立即重绘静态文字、导航、主题按钮和当前工具,输入原样保留,不刷新页面
+  function applyLangButton() {
+    var b = $('#lang');
+    b.textContent = t('lang.toggle');
+    b.setAttribute('aria-label', t('lang.toggleAria'));
+    b.setAttribute('lang', I18N.getLang() === 'zh' ? 'en' : 'zh-CN');
+  }
+  I18N.apply();
+  applyLangButton();
+  $('#lang').addEventListener('click', function () {
+    var ok = I18N.setLang(I18N.getLang() === 'zh' ? 'en' : 'zh'); // 存储失败时本次仍然生效
+    I18N.apply();
+    applyLangButton();
+    applyTheme();
+    DEFS = buildDefs();
+    Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) { b.textContent = t('tool.' + b.getAttribute('data-id')); });
+    if (current) show(current.id, current.values());
+    if (!ok) toast(t('lang.saveFail'));
   });
   var last = null;
   try { last = localStorage.getItem('webtoolset.last'); } catch (e) { /* 忽略 */ }

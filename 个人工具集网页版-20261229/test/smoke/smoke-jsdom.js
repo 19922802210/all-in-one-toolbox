@@ -13,7 +13,7 @@ try { ({ JSDOM, VirtualConsole } = require('jsdom')); } catch (e) { /* 未安装
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// 打开页面;opts.clipboard: 'ok' | 'fail' | 'none';opts.exec: execCommand 返回值;opts.theme: 预置主题;opts.sysDark: 模拟系统深色(提供 matchMedia 桩)
+// 打开页面;opts.lang / opts.navLang / opts.storage 见 beforeParse;opts.clipboard: 'ok' | 'fail' | 'none';opts.exec: execCommand 返回值;opts.theme: 预置主题;opts.sysDark: 模拟系统深色(提供 matchMedia 桩)
 function open(opts = {}) {
   const errors = [], fills = [], downloads = [], copied = [];
   const vc = new VirtualConsole();
@@ -22,6 +22,10 @@ function open(opts = {}) {
   const dom = new JSDOM(html, {
     url: 'http://localhost/index.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
+      // 语言:默认预置中文,下面的中文断言不变;opts.lang 为 'en'/'zh' 时预置该值,为 null 时不预置(按 navigator.language)
+      if (opts.lang !== null) w.localStorage.setItem('webtoolset.lang', opts.lang || 'zh');
+      if (opts.navLang) Object.defineProperty(w.navigator, 'language', { configurable: true, value: opts.navLang });
+      if (opts.storage) for (const k of Object.keys(opts.storage)) w.localStorage.setItem(k, opts.storage[k]);
       if (opts.theme !== undefined) w.localStorage.setItem('webtoolset.theme', opts.theme);
       if (opts.last) w.localStorage.setItem('webtoolset.last', opts.last);
       // canvas 桩:记录填充颜色

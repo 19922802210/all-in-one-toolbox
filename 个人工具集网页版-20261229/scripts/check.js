@@ -49,5 +49,20 @@ for (const m of style.matchAll(/--primary:\s*([^;}]+)/g)) {
   if (!['#FF7A1A', '#FF8A33'].includes(m[1].trim().toUpperCase())) errors.push('--primary 取值不是规范色:' + m[1].trim());
 }
 
+// 中英双语:字典在 <script id="i18n">,zh 与 en 的 key 必须完全一致;boot 脚本要在样式表前设置 <html lang>
+const i18nSrc = (/<script id="i18n">([\s\S]*?)<\/script>/.exec(html) || [])[1] || '';
+if (!i18nSrc) errors.push('缺少 i18n 字典脚本块');
+else {
+  try {
+    const I18N = vm.runInNewContext(i18nSrc + ';I18N', {});
+    const zk = Object.keys(I18N.dict.zh), ek = Object.keys(I18N.dict.en);
+    const onlyZh = zk.filter((k) => !(k in I18N.dict.en)), onlyEn = ek.filter((k) => !(k in I18N.dict.zh));
+    if (onlyZh.length) errors.push('en 字典缺少 key:' + onlyZh.join(', '));
+    if (onlyEn.length) errors.push('zh 字典缺少 key:' + onlyEn.join(', '));
+  } catch (e) { errors.push('i18n 字典无法运行:' + e.message); }
+}
+const boot = (/<script id="boot">([\s\S]*?)<\/script>/.exec(html) || [])[1] || '';
+if (!/webtoolset\.lang/.test(boot) || !/setAttribute\('lang'/.test(boot)) errors.push('boot 脚本没有按语言设置 <html lang>');
+
 if (errors.length) { console.error('检查失败:\n- ' + errors.join('\n- ')); process.exit(1); }
-console.log('check 通过:无外链,11 个工具齐全,二维码库来源完整,ui 无 innerHTML,深色主题与二维码配色正确,主色为规范色');
+console.log('check 通过:无外链,11 个工具齐全,二维码库来源完整,ui 无 innerHTML,深色主题与二维码配色正确,主色为规范色,中英字典 key 一致');
