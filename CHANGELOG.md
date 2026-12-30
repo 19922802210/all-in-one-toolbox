@@ -6,7 +6,9 @@
 
 ## 未发布
 
-- 收尾终版（#38）：#35、#36 已合并，项目地图、验收清单、截图说明更新为最终状态；根 README.en 链接到办公工具台和个人工具集的英文 README；已合并的 35 个远程分支已删除，不留半成品分支。 / Final wrap-up (#38): #35 and #36 merged; project map, checklist and screenshot notes updated to the final state; root README.en links the Office Toolbox and Personal Toolkit English READMEs; the 35 merged remote branches were deleted, leaving no half-finished branches.
+- 展示名中性化：仓库总览「工具箱中枢 / Toolbox Hub」，小程序与网页工具集「综合工具箱 / All-in-One Toolbox」，办公台「物业办公工具台 / Property Office Toolbox」；README、界面标题、文档、截图说明同步，截图重新生成；仓库 slug 与文件夹名待确认后再改。 / Neutral display names: Toolbox Hub, All-in-One Toolbox, Property Office Toolbox; READMEs, UI titles, docs and screenshots updated; repo slug and folder names await confirmation.
+
+- 收尾终版（#38）：#35、#36 已合并，项目地图、验收清单、截图说明更新为最终状态；根 README.en 链接到办公工具台和综合工具箱（网页版）的英文 README；已合并的 35 个远程分支已删除，不留半成品分支。 / Final wrap-up (#38): #35 and #36 merged; project map, checklist and screenshot notes updated to the final state; root README.en links the Office Toolbox and All-in-One Toolbox (Web) English READMEs; the 35 merged remote branches were deleted, leaving no half-finished branches.
 
 - 新增 24 张英文界面截图（`-en` 后缀），README.en.md 画廊改用英文截图。 / Added 24 English UI screenshots (`-en` suffix); the README.en.md gallery now uses them.
 
@@ -14,8 +16,8 @@
 - AI 订阅与额度看板（#32）：界面可在中文 / English 间切换，默认按浏览器语言，首屏不闪烁；字典 `i18n.js`，英文演示数据，新增双语单测与冒烟断言；README.en.md，需求 / 设计 / 任务改为中英对照。 / AI Subscriptions & Quotas (#32): the interface switches between Chinese and English, defaults to the browser language and doesn't flash on load; `i18n.js` dictionary, English demo data, new bilingual unit tests and smoke assertions; README.en.md, and requirements / design / tasks now Chinese and English side by side.
 - 域名与云资源台账看板（#33）：同上；另外修正英文窄屏的搜索框占位文字、日期断行和汇总表列宽，以及桌面端提示条对齐。 / Domain & Cloud Ledger (#33): the same; also fixes the English search placeholder, date wrapping and the summary column width on narrow screens, and aligns the desktop banner.
 - 接单作品集与报价工具（#34）：同上；分类和订单状态只在显示时翻译，存储的数据格式不变；修正窄屏报价明细断行。 / Freelance Portfolio & Quote Kit (#34): the same; categories and order statuses are translated only for display, so the stored data format is unchanged; fixes line breaks in the quote breakdown on narrow screens.
-- 个人工具集网页版（#35）：中英双语界面与 README.en.md。 / Personal Toolkit (#35): Chinese & English interface and README.en.md.
-- 商场物业办公工具台（#36）：中英双语界面与 README.en.md；旧的中文班次、状态、点位在英文界面里按内置词表显示，姓名原样。 / Mall Property Office Toolbox (#36): Chinese & English interface and README.en.md; older Chinese shift, status and checkpoint names are shown through a built-in glossary in the English interface, and people's names stay as entered.
+- 综合工具箱（网页版）（#35）：中英双语界面与 README.en.md。 / All-in-One Toolbox (Web) (#35): Chinese & English interface and README.en.md.
+- 物业办公工具台（#36）：中英双语界面与 README.en.md；旧的中文班次、状态、点位在英文界面里按内置词表显示，姓名原样。 / Property Office Toolbox (#36): Chinese & English interface and README.en.md; older Chinese shift, status and checkpoint names are shown through a built-in glossary in the English interface, and people's names stay as entered.
 
 ### 开源模板 / Open-source template
 - 第三轮（#31）：补齐社区标配文件；JSON、Base64、时间戳、大小写、字数、去重排序、二维码与自用版对齐；写入画廊失败后清理本机图片文件（R17）；备份恢复后演示图照常显示（R18）。 / Round three (#31): community files completed; JSON, Base64, timestamp, letter case, character count, dedupe / sort and QR code aligned with the personal edition; local image files are cleaned up when saving to the gallery fails (R17); demo images still show after restoring a backup (R18).
@@ -37,20 +39,20 @@
 
 ### 评审修复（独立语义评审，每个项目都有 `docs/review-2026-12.md`）
 - **Xiaoding Studio 网站**（#11）：42 个问题。CSP 收紧并去掉 `unsafe-inline`；脚本失败时内容仍可见；首屏语言不闪烁；弹窗焦点；对比度达标；SEO 地址与 Cloudflare Pages 路由一致；去掉失实或暗示客户数据的文案。补测 Lighthouse：性能 / 无障碍 / 最佳实践 100，SEO 83（占位符所致，替换后 100）。
-- **商场物业办公工具台**（#12）：33 个问题。CSV / xlsx 导入保留编号前导 0；导入与清空写盘失败回滚；备份深层校验；触屏长按误切班次；凌晨抽查归属前一晚；Excel 公式注入防护；深色主题打印白底。
+- **物业办公工具台**（#12）：33 个问题。CSV / xlsx 导入保留编号前导 0；导入与清空写盘失败回滚；备份深层校验；触屏长按误切班次；凌晨抽查归属前一晚；Excel 公式注入防护；深色主题打印白底。
 - **综合工具箱小程序**（#13）：流式请求不再降级重发（避免重复计费）；生图超时防误重试并接收晚到结果；画廊写入失败仍显示图片；30 秒空闲超时；备份逐条校验与回滚核对；JSON 大数保留；时间戳识别微秒 / 纳秒。
 - **开源模板**（#14）：同上几类问题独立修复；envId 格式错误或 `config.js` 加载失败时进入演示模式；语言切换后导航栏标题正确刷新；打包排除开发文件。
 - **AI 订阅与额度看板**（#15）：读取数据逐条校验并拦截 `javascript:` 链接；多标签页同步；金额按分累加；价格排序按币种分组；跨午夜刷新倒计时；防重复点击在重渲染后仍有效。
 
 ### 新项目（任务 3–7）
-- Xiaoding Studio 网站新版（#6）、AI 订阅与额度看板（#7）、接单作品集与报价工具（#8）、个人工具集网页版（#9）、域名与云资源台账看板（#10）。
+- Xiaoding Studio 网站新版（#6）、AI 订阅与额度看板（#7）、接单作品集与报价工具（#8）、综合工具箱（网页版）（#9）、域名与云资源台账看板（#10）。
 
 ### 任务 1 开源版与任务 2
 - 小程序开源模板 `cloudbase-miniapp-ai-starter`（#4）：脱敏、演示模式、中英双语、MIT 许可证、CI。
-- 商场物业办公工具台（#5）。
+- 物业办公工具台（#5）。
 
 ## 2026-12-29
 
 - 上传任务 1 半成品：说明书与底座（#1）。
 - 完成任务 1 微信小程序（#2）。
-- 文件夹与对外名称由「丁老板工具箱」改为「综合工具箱」（#3）。
+- 文件夹与对外名称由旧名改为「综合工具箱」（#3）。

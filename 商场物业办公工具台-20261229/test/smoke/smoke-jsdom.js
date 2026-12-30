@@ -503,7 +503,7 @@ async function bilingualChecks() {
   // 1. 浏览器是英文、没有保存设置:默认英文,防闪烁脚本先设好 lang
   assert.equal(W.__headLang, 'en', '防闪烁脚本按浏览器语言设 lang');
   assert.equal(W.document.documentElement.lang, 'en');
-  assert.equal(W.document.title, 'Mall Property Office Toolbox');
+  assert.equal(W.document.title, 'Property Office Toolbox');
   assert.equal(q('#lang-btn').textContent, '中文'); assert.equal(q('#lang-btn').getAttribute('aria-label'), 'Switch to Chinese');
   assert.equal(q('#theme-btn').textContent, 'Theme: System');
   assert.deepEqual(visibleCjk(W).filter(x => x !== '中文'), [], '空数据首页无中文');
@@ -592,7 +592,7 @@ async function bilingualChecks() {
   assert.equal(W.document.documentElement.lang, 'zh-CN');
   assert.equal(W.localStorage.getItem('pm_toolbox:lang'), 'zh');
   assert.equal(q('#lang-btn').textContent, 'EN'); assert.equal(q('#lang-btn').getAttribute('lang'), 'en');
-  assert.equal(q('#nav a').textContent, '首页'); assert.equal(W.document.title, '商场物业办公工具台');
+  assert.equal(q('#nav a').textContent, '首页'); assert.equal(W.document.title, '物业办公工具台');
   assert.ok(q('#view h2').textContent === '夜间抽查表' && q('#view textarea').value === 'All clear', '不刷新页面,当前页立即重绘');
   assert.ok(q('#view').textContent.includes('Rooftop'), '用户数据(英文点位)原样显示');
   assert.equal(q('#theme-btn').textContent, '主题:跟随系统');

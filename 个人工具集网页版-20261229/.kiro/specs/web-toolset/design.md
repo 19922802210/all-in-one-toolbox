@@ -1,4 +1,4 @@
-# 设计:个人工具集网页版
+# 设计:综合工具箱（网页版）
 
 ## 文件结构
 - `index.html`:唯一产物。依次包含 `<style>`、页面骨架、`<script id="qrlib">`(二维码库原样)、`<script id="core">`(纯函数)、`<script id="ui">`(DOM 与事件)。

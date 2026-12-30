@@ -393,7 +393,7 @@ test('二维码页：生成并绘制到 canvas、保存到相册、权限被拒�
   s.tap('onSave');
   assert.match(s.log.toasts.pop(), /请先生成/);
 
-  s.input('onInput', '丁老板工具箱 张三');
+  s.input('onInput', '综合工具箱 张三');
   await s.inst.onMake();
   assert.strictEqual(s.inst.data.hasQr, true);
   assert.strictEqual(fc.canvas.width, 600);
@@ -422,7 +422,7 @@ test('二维码页：生成并绘制到 canvas、保存到相册、权限被拒�
   assert.match(s.log.toasts.pop(), /保存失败/);
 
   await s.inst.onCopy();
-  assert.strictEqual(s.log.clip, '丁老板工具箱 张三');
+  assert.strictEqual(s.log.clip, '综合工具箱 张三');
   await s.inst.onClear();
   assert.strictEqual(s.inst.data.hasQr, false);
 });

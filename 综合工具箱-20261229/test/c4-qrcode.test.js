@@ -50,7 +50,7 @@ test('固定文本的矩阵尺寸与三个定位图案', () => {
 });
 
 test('纠错等级越高，同样内容的版本不会更小', () => {
-  const text = '丁老板工具箱：张三 13800000000';
+  const text = '综合工具箱：张三 13800000000';
   const sizes = ['L', 'M', 'Q', 'H'].map((l) => Q.makeMatrix(text, l).size);
   for (let i = 1; i < sizes.length; i += 1) assert.ok(sizes[i] >= sizes[i - 1], sizes.join());
   assert.strictEqual(Q.makeMatrix('x', 'Z').ok, true); // 未知等级按 M 处理
@@ -76,7 +76,7 @@ test('布局：4 格白边、整数格宽、居中；矩形不越界且还原出
   assert.strictEqual(l.cell, Math.floor(640 / 29));
   assert.strictEqual(l.offset, Math.floor((640 - l.cell * 21) / 2));
   assert.ok(l.offset >= l.cell * 4 - 1);
-  const m = Q.makeMatrix('丁老板', 'Q');
+  const m = Q.makeMatrix('综合工具箱', 'Q');
   const rects = Q.darkRects(m.modules, 640);
   const lay = Q.layout(m.size, 640);
   rects.forEach(([x, y, w, h]) => {

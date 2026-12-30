@@ -13,7 +13,7 @@
   var LANG_KEY = 'pm_toolbox:lang';
   var E = [
     // ---- 应用、导航、主题、语言 ----
-    ['app.title', '商场物业办公工具台', 'Mall Property Office Toolbox'],
+    ['app.title', '物业办公工具台', 'Property Office Toolbox'],
     ['app.noscript', '本工具需要启用 JavaScript。', 'This tool needs JavaScript to be enabled.'],
     ['app.notFound', '没有这个页面', 'Page not found'],
     ['app.otherTabMemory', '其他标签页修改了数据,但本页处于内存模式,未自动刷新。请先导出备份再刷新页面。', "Another tab changed the data, but this tab is in memory-only mode and didn't refresh. Export a backup before reloading."],
@@ -421,7 +421,7 @@
     ['data.clearWord', '清空', 'CLEAR'],
     ['data.cleared', '已清空', 'All data cleared'],
     ['data.about', '关于', 'About'],
-    ['data.aboutText', '商场物业办公工具台:本地网页,断网可用。', 'Mall Property Office Toolbox: a local web page that works offline.'],
+    ['data.aboutText', '物业办公工具台:本地网页,断网可用。', 'Property Office Toolbox: a local web page that works offline.'],
     ['data.aboutLib', 'Excel 读写使用 SheetJS(xlsx 0.18.5,Apache-2.0 许可证),随工具放在 lib/ 目录。', 'Excel files are read and written with SheetJS (xlsx 0.18.5, Apache-2.0 license), bundled in the lib/ folder.'],
     // ---- 备份校验 ----
     ['bk.notObj', '文件内容不是有效的数据对象', "The file doesn't contain a valid data object"],
