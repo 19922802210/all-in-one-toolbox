@@ -5,20 +5,29 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>域名与云资源台账看板</title>
+<script>
+  /* 防闪烁：样式表加载前按已保存的主题设置 data-theme；没有保存或选了“跟随系统”就按系统 */
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('domain-cloud-ledger:theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') { try { t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (e) { t = 'light'; } }
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="top">
   <h1>域名与云资源台账看板</h1>
   <div class="actions">
-    <button id="btnAdd" class="primary">+ 新增</button>
-    <button id="btnDemo">载入演示数据</button>
-    <button id="btnImport">导入 JSON</button>
-    <button id="btnExport">导出 JSON</button>
-    <button id="btnTheme">切换主题</button>
+    <button type="button" id="btnAdd" class="primary">+ 新增</button>
+    <button type="button" id="btnDemo">载入演示数据</button>
+    <button type="button" id="btnImport">导入 JSON</button>
+    <button type="button" id="btnExport">导出 JSON</button>
+    <button type="button" id="btnTheme" aria-label="切换主题，当前：跟随系统">主题：跟随系统</button>
   </div>
 </header>
-<nav class="tabs" role="tablist">
+<nav class="tabs" role="tablist" aria-label="台账分类">
   <button type="button" role="tab" aria-selected="true" data-tab="domain" class="on">域名</button>
   <button type="button" role="tab" aria-selected="false" data-tab="cloud">云资源</button>
   <button type="button" role="tab" aria-selected="false" data-tab="sum">汇总</button>
@@ -27,11 +36,11 @@
 <main>
   <section id="toolbar" class="toolbar">
     <input id="q" type="search" placeholder="搜索名称、注册商、DNS、用途、规格、备注" aria-label="搜索">
-    <select id="sort" aria-label="排序"><option value="expire">按到期日(未设置的排最后)</option><option value="name">按名称</option></select>
+    <select id="sort" aria-label="排序"><option value="expire">按到期日（未设置的排最后）</option><option value="name">按名称</option></select>
   </section>
-  <div id="loading" class="state">加载中…</div>
+  <div id="loading" class="state state-loading" aria-busy="true"><span class="spinner" aria-hidden="true"></span><span>加载中…</span></div>
   <div id="list" class="grid" hidden></div>
-  <div id="empty" class="state" hidden></div>
+  <div id="empty" class="state state-empty" hidden></div>
   <div id="summary" hidden></div>
 </main>
 
@@ -45,7 +54,7 @@
 <dialog id="dlgImport"><form method="dialog">
   <h2>导入 JSON</h2>
   <input type="file" id="file" accept="application/json,.json">
-  <p class="meta">追加合并:不覆盖现有数据;已存在的同名域名、完全相同的条目会跳过。上限 2MB / 2000 条。</p>
+  <p class="meta">追加合并：不覆盖现有数据；已存在的同名域名、完全相同的条目会跳过。上限 2MB / 2000 条。</p>
   <textarea id="importText" rows="8" placeholder="或在此粘贴 JSON" aria-label="JSON 内容"></textarea>
   <p id="importErr" class="err" role="alert" hidden></p>
   <div class="row"><button type="button" id="importCancel">取消</button><button type="button" id="importOk" class="primary">导入</button></div>

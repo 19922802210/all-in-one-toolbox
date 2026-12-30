@@ -83,7 +83,7 @@
       if (s === 'true' || s === '1') return true;
       if (s === 'false' || s === '0') return false;
     }
-    errors.push(label + '应为是/否(true/false)');
+    errors.push(label + '应为是/否（true/false）');
     return false;
   }
 
@@ -94,19 +94,19 @@
     if (typeof input !== 'string') return { ok: false, error: '域名应为文本' };
     var s = nfkc(input).replace(/[\u3002\uff61]/g, '.').trim().toLowerCase();
     if (!s) return { ok: false, error: '域名必填' };
-    if (/[\/\\?#@:\s*_,]/.test(s)) return { ok: false, error: '域名格式无效:只填域名本身(如 example.com),不要带 http://、路径、端口、空格或通配符' };
+    if (/[\/\\?#@:\s*_,]/.test(s)) return { ok: false, error: '域名格式无效：只填域名本身（如 example.com），不要带 http://、路径、端口、空格或通配符' };
     if (s.slice(-1) === '.') s = s.slice(0, -1);
     if (s.length > 253) return { ok: false, error: '域名不能超过 253 个字符' };
     var labels = s.split('.');
-    if (labels.length < 2) return { ok: false, error: '域名至少包含两级,如 example.com' };
+    if (labels.length < 2) return { ok: false, error: '域名至少包含两级，如 example.com' };
     for (var i = 0; i < labels.length; i++) {
-      if (!LABEL_RE.test(labels[i])) return { ok: false, error: '域名第 ' + (i + 1) + ' 段"' + labels[i] + '"无效:每段 1–63 个字符,只能含字母、数字、连字符或中文等文字,不能以连字符开头或结尾' };
+      if (!LABEL_RE.test(labels[i])) return { ok: false, error: '域名第 ' + (i + 1) + ' 段「' + labels[i] + '」无效：每段 1–63 个字符，只能含字母、数字、连字符或中文等文字，不能以连字符开头或结尾' };
     }
-    if (/^\d+$/.test(labels[labels.length - 1])) return { ok: false, error: '顶级域不能全是数字(不支持 IP 地址)' };
+    if (/^\d+$/.test(labels[labels.length - 1])) return { ok: false, error: '顶级域不能全是数字（不支持 IP 地址）' };
     var ascii = s;
     if (/[^\x00-\x7f]/.test(s)) {
       if (typeof URL !== 'function') return { ok: true, name: s, ascii: s };
-      try { ascii = new URL('http://' + s + '/').hostname; } catch (e) { return { ok: false, error: '域名无效:无法转换为 punycode' }; }
+      try { ascii = new URL('http://' + s + '/').hostname; } catch (e) { return { ok: false, error: '域名无效：无法转换为 punycode' }; }
       if (ascii.length > 253 || ascii.split('.').some(function (l) { return !l || l.length > 63; })) return { ok: false, error: '域名转换为 punycode 后过长' };
     }
     return { ok: true, name: s, ascii: ascii };
@@ -120,9 +120,9 @@
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, errors: ['记录应为对象'], warnings: [] };
     var r = raw, errors = [], warnings = [], loose = !!(opt && opt.loose);
     var kind = r.kind;
-    if (!has(KINDS, kind)) return { ok: false, errors: ['记录类型(kind)无效,应为 domain 或 cloud'], warnings: [] };
+    if (!has(KINDS, kind)) return { ok: false, errors: ['记录类型（kind）无效，应为 domain 或 cloud'], warnings: [] };
     var expire = text(r.expireDate, 10, '到期日', errors);
-    if (expire && !parseYmd(expire)) errors.push('到期日应为 yyyy-mm-dd 格式的有效日期(' + YEAR_MIN + '–' + YEAR_MAX + ' 年)');
+    if (expire && !parseYmd(expire)) errors.push('到期日应为 yyyy-mm-dd 格式的有效日期（' + YEAR_MIN + '–' + YEAR_MAX + ' 年）');
     var priceLabel = kind === 'domain' ? '年费' : '费用', price = 0;
     if (!blank(r.price)) {
       var n = num(r.price);
@@ -130,7 +130,7 @@
       else price = toCents(n) / 100;
     }
     var cur = blank(r.currency) ? 'CNY' : typeof r.currency === 'string' ? nfkc(r.currency).trim().toUpperCase() : '';
-    if (!/^[A-Z]{3}$/.test(cur)) errors.push('币种应为 3 个英文字母,如 CNY、USD');
+    if (!/^[A-Z]{3}$/.test(cur)) errors.push('币种应为 3 个英文字母，如 CNY、USD');
     var autoRenew = bool(r.autoRenew, '自动续费', errors);
     var note = text(r.note, 200, '备注', errors);
     var id = (typeof r.id === 'string' || typeof r.id === 'number') && /^[\w-]{1,64}$/.test(String(r.id)) ? String(r.id) : newId();
@@ -141,7 +141,7 @@
       else if (loose && typeof r.name === 'string' && r.name.trim() && r.name.trim().length <= 253) { base.name = r.name.trim(); warnings.push(d.error); }
       else errors.push(d.error);
       var reg = text(r.regDate, 10, '注册日', errors);
-      if (reg && !parseYmd(reg)) errors.push('注册日应为 yyyy-mm-dd 格式的有效日期(' + YEAR_MIN + '–' + YEAR_MAX + ' 年)');
+      if (reg && !parseYmd(reg)) errors.push('注册日应为 yyyy-mm-dd 格式的有效日期（' + YEAR_MIN + '–' + YEAR_MAX + ' 年）');
       else if (reg && parseYmd(expire) && diffDays(reg, expire) < 0) errors.push('注册日不能晚于到期日');
       base.registrar = text(r.registrar, 40, '注册商', errors); base.regDate = reg;
       base.dns = text(r.dns, 40, 'DNS 托管', errors); base.purpose = text(r.purpose, 60, '用途', errors); base.cycle = 'year';
@@ -149,9 +149,9 @@
       var platform = text(blank(r.name) ? r.platform : r.name, 40, '平台', errors);
       if (!platform && !errors.some(function (e) { return e.indexOf('平台') === 0; })) errors.push('平台必填');
       var type = blank(r.type) ? 'vps' : r.type;
-      if (!has(CLOUD_TYPES, type)) errors.push('类型无效,应为 vps、desktop 或 free');
+      if (!has(CLOUD_TYPES, type)) errors.push('类型无效，应为 vps、desktop 或 free');
       var cycle = blank(r.cycle) ? 'month' : r.cycle;
-      if (!has(CYCLES, cycle)) errors.push('计费周期无效,应为 month 或 year');
+      if (!has(CYCLES, cycle)) errors.push('计费周期无效，应为 month 或 year');
       base.name = platform; base.type = type; base.spec = text(r.spec, 60, '规格', errors); base.cycle = cycle;
     }
     if (errors.length) return { ok: false, errors: errors, warnings: warnings };
@@ -200,14 +200,14 @@
   function parseImport(input) {
     var fail = function (msg) { return { ok: false, error: msg, items: [], skipped: [] }; };
     if (typeof input !== 'string') return fail('导入内容应为文本');
-    if (input.length > MAX_IMPORT_CHARS) return fail('导入内容超过 2MB 上限,请拆分后分批导入');
+    if (input.length > MAX_IMPORT_CHARS) return fail('导入内容超过 2MB 上限，请拆分后分批导入');
     var t = input.replace(/^\uFEFF/, '');
     if (!t.trim()) return fail('导入内容为空');
     var data;
-    try { data = JSON.parse(t); } catch (e) { return fail('JSON 格式错误:' + e.message); }
+    try { data = JSON.parse(t); } catch (e) { return fail('JSON 格式错误：' + e.message); }
     var arr = Array.isArray(data) ? data : (data && typeof data === 'object' && Array.isArray(data.items) ? data.items : null);
-    if (!arr) return fail('未找到记录数组(应为数组或含 items 的对象)');
-    if (arr.length > MAX_IMPORT_ITEMS) return fail('单次最多导入 ' + MAX_IMPORT_ITEMS + ' 条,当前 ' + arr.length + ' 条');
+    if (!arr) return fail('未找到记录数组（应为数组或含 items 的对象）');
+    if (arr.length > MAX_IMPORT_ITEMS) return fail('单次最多导入 ' + MAX_IMPORT_ITEMS + ' 条，当前 ' + arr.length + ' 条');
     var items = [], skipped = [];
     arr.forEach(function (r, i) {
       var res = normalize(r);
