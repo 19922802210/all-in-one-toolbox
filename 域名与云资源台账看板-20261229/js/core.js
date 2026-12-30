@@ -1,12 +1,14 @@
 /* 核心纯逻辑:日期、倒计时、校验、导入导出、排序筛选、汇总 */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.Core = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./i18n.js'));
+  else root.Core = factory(root.I18N);
+})(typeof self !== 'undefined' ? self : this, function (I18N) {
+  var t = I18N.t, tn = I18N.tn;
   var APP_TAG = 'domain-cloud-ledger';
-  var KINDS = { domain: '域名', cloud: '云资源' };
-  var CLOUD_TYPES = { vps: 'VPS', desktop: '云电脑', free: '免费额度' };
-  var CYCLES = { month: '月付', year: '年付' };
+  // 数据里存代码（domain/cloud、vps/desktop/free、month/year），值是显示文字的字典 key；显示用 label(...)
+  var KINDS = { domain: 'tab.domain', cloud: 'tab.cloud' };
+  var CLOUD_TYPES = { vps: 'type.vps', desktop: 'type.desktop', free: 'type.free' };
+  var CYCLES = { month: 'cycle.month', year: 'cycle.year' };
   var MAX_PRICE = 1e9;                    // 单条费用上限
   var MAX_IMPORT_CHARS = 2 * 1024 * 1024; // 导入文本上限(约 2MB)
   var MAX_IMPORT_ITEMS = 2000;            // 单次导入条数上限
@@ -43,10 +45,10 @@
   // 倒计时等级:expired / red ≤3 / yellow ≤7 / notice ≤30 / normal / none
   function countdown(expire, now) {
     var n = diffDays(now || today(), expire);
-    if (n === null) return { days: null, level: 'none', text: '未设置到期日' };
-    if (n < 0) return { days: n, level: 'expired', text: '已过期 ' + (-n) + ' 天' };
+    if (n === null) return { days: null, level: 'none', text: t('cd.none') };
+    if (n < 0) return { days: n, level: 'expired', text: tn('cd.expired', -n) };
     var level = n <= 3 ? 'red' : n <= 7 ? 'yellow' : n <= 30 ? 'notice' : 'normal';
-    return { days: n, level: level, text: n === 0 ? '今天到期' : '还剩 ' + n + ' 天' };
+    return { days: n, level: level, text: n === 0 ? t('cd.today') : tn('cd.left', n) };
   }
 
   function blank(v) { return v === undefined || v === null || (typeof v === 'string' && v.trim() === ''); }
@@ -66,12 +68,12 @@
   }
   var seq = 0;
   function newId() { seq++; return 'r' + Date.now().toString(36) + seq.toString(36) + Math.random().toString(36).slice(2, 5); }
-  // 文本字段:只接受字符串或数字,超长报错(不静默截断)
+  // 文本字段:只接受字符串或数字,超长报错(不静默截断);label 为字段名的字典 key
   function text(v, max, label, errors) {
     if (v === undefined || v === null) return '';
-    if (typeof v !== 'string' && typeof v !== 'number') { errors.push(label + '应为文本'); return ''; }
+    if (typeof v !== 'string' && typeof v !== 'number') { errors.push(t('err.text', { field: t(label) })); return ''; }
     var s = String(v).trim();
-    if (s.length > max) errors.push(label + '不能超过 ' + max + ' 字');
+    if (s.length > max) errors.push(t('err.tooLong', { field: t(label), max: max }));
     return s;
   }
   // 布尔字段:只接受 true/false、1/0、"true"/"false"、"1"/"0";留空视为否
@@ -83,7 +85,7 @@
       if (s === 'true' || s === '1') return true;
       if (s === 'false' || s === '0') return false;
     }
-    errors.push(label + '应为是/否（true/false）');
+    errors.push(t('err.bool', { field: t(label) }));
     return false;
   }
 
@@ -91,23 +93,23 @@
   // 全角句点(。.)视为点。返回 {ok,name,ascii,error};ascii 为 punycode 形式,用于判重。
   var LABEL_RE = /^[a-z0-9\u00a1-\uffff](?:[a-z0-9\u00a1-\uffff-]{0,61}[a-z0-9\u00a1-\uffff])?$/;
   function domainInfo(input) {
-    if (typeof input !== 'string') return { ok: false, error: '域名应为文本' };
+    if (typeof input !== 'string') return { ok: false, error: t('err.domainText') };
     var s = nfkc(input).replace(/[\u3002\uff61]/g, '.').trim().toLowerCase();
-    if (!s) return { ok: false, error: '域名必填' };
-    if (/[\/\\?#@:\s*_,]/.test(s)) return { ok: false, error: '域名格式无效：只填域名本身（如 example.com），不要带 http://、路径、端口、空格或通配符' };
+    if (!s) return { ok: false, error: t('err.domainRequired') };
+    if (/[\/\\?#@:\s*_,]/.test(s)) return { ok: false, error: t('err.domainFormat') };
     if (s.slice(-1) === '.') s = s.slice(0, -1);
-    if (s.length > 253) return { ok: false, error: '域名不能超过 253 个字符' };
+    if (s.length > 253) return { ok: false, error: t('err.domainLong') };
     var labels = s.split('.');
-    if (labels.length < 2) return { ok: false, error: '域名至少包含两级，如 example.com' };
+    if (labels.length < 2) return { ok: false, error: t('err.domainLevels') };
     for (var i = 0; i < labels.length; i++) {
-      if (!LABEL_RE.test(labels[i])) return { ok: false, error: '域名第 ' + (i + 1) + ' 段「' + labels[i] + '」无效：每段 1–63 个字符，只能含字母、数字、连字符或中文等文字，不能以连字符开头或结尾' };
+      if (!LABEL_RE.test(labels[i])) return { ok: false, error: t('err.domainLabel', { i: i + 1, label: labels[i] }) };
     }
-    if (/^\d+$/.test(labels[labels.length - 1])) return { ok: false, error: '顶级域不能全是数字（不支持 IP 地址）' };
+    if (/^\d+$/.test(labels[labels.length - 1])) return { ok: false, error: t('err.domainTld') };
     var ascii = s;
     if (/[^\x00-\x7f]/.test(s)) {
       if (typeof URL !== 'function') return { ok: true, name: s, ascii: s };
-      try { ascii = new URL('http://' + s + '/').hostname; } catch (e) { return { ok: false, error: '域名无效：无法转换为 punycode' }; }
-      if (ascii.length > 253 || ascii.split('.').some(function (l) { return !l || l.length > 63; })) return { ok: false, error: '域名转换为 punycode 后过长' };
+      try { ascii = new URL('http://' + s + '/').hostname; } catch (e) { return { ok: false, error: t('err.punycode') }; }
+      if (ascii.length > 253 || ascii.split('.').some(function (l) { return !l || l.length > 63; })) return { ok: false, error: t('err.punycodeLong') };
     }
     return { ok: true, name: s, ascii: ascii };
   }
@@ -117,22 +119,22 @@
   // 校验并规范化一条记录;返回 {ok,item,errors,warnings}
   // opt.loose:读取本地旧数据时使用,域名格式不规范只给警告、保留原文,其他错误照常拒绝
   function normalize(raw, opt) {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, errors: ['记录应为对象'], warnings: [] };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, errors: [t('err.notObject')], warnings: [] };
     var r = raw, errors = [], warnings = [], loose = !!(opt && opt.loose);
     var kind = r.kind;
-    if (!has(KINDS, kind)) return { ok: false, errors: ['记录类型（kind）无效，应为 domain 或 cloud'], warnings: [] };
-    var expire = text(r.expireDate, 10, '到期日', errors);
-    if (expire && !parseYmd(expire)) errors.push('到期日应为 yyyy-mm-dd 格式的有效日期（' + YEAR_MIN + '–' + YEAR_MAX + ' 年）');
-    var priceLabel = kind === 'domain' ? '年费' : '费用', price = 0;
+    if (!has(KINDS, kind)) return { ok: false, errors: [t('err.kind')], warnings: [] };
+    var expire = text(r.expireDate, 10, 'field.expire', errors);
+    if (expire && !parseYmd(expire)) errors.push(t('err.date', { field: t('field.expire'), min: YEAR_MIN, max: YEAR_MAX }));
+    var priceLabel = kind === 'domain' ? 'field.annualFee' : 'field.cost', price = 0;
     if (!blank(r.price)) {
       var n = num(r.price);
-      if (isNaN(n) || n < 0 || n > MAX_PRICE) errors.push(priceLabel + '需为 0 到 ' + MAX_PRICE + ' 之间的数字');
+      if (isNaN(n) || n < 0 || n > MAX_PRICE) errors.push(t('err.price', { field: t(priceLabel), max: MAX_PRICE }));
       else price = toCents(n) / 100;
     }
     var cur = blank(r.currency) ? 'CNY' : typeof r.currency === 'string' ? nfkc(r.currency).trim().toUpperCase() : '';
-    if (!/^[A-Z]{3}$/.test(cur)) errors.push('币种应为 3 个英文字母，如 CNY、USD');
-    var autoRenew = bool(r.autoRenew, '自动续费', errors);
-    var note = text(r.note, 200, '备注', errors);
+    if (!/^[A-Z]{3}$/.test(cur)) errors.push(t('err.currency'));
+    var autoRenew = bool(r.autoRenew, 'field.autoRenew', errors);
+    var note = text(r.note, 200, 'field.note', errors);
     var id = (typeof r.id === 'string' || typeof r.id === 'number') && /^[\w-]{1,64}$/.test(String(r.id)) ? String(r.id) : newId();
     var base = { id: id, kind: kind, name: '', expireDate: expire, price: price, currency: cur, autoRenew: autoRenew, note: note };
     if (kind === 'domain') {
@@ -140,19 +142,19 @@
       if (d.ok) base.name = d.name;
       else if (loose && typeof r.name === 'string' && r.name.trim() && r.name.trim().length <= 253) { base.name = r.name.trim(); warnings.push(d.error); }
       else errors.push(d.error);
-      var reg = text(r.regDate, 10, '注册日', errors);
-      if (reg && !parseYmd(reg)) errors.push('注册日应为 yyyy-mm-dd 格式的有效日期（' + YEAR_MIN + '–' + YEAR_MAX + ' 年）');
-      else if (reg && parseYmd(expire) && diffDays(reg, expire) < 0) errors.push('注册日不能晚于到期日');
-      base.registrar = text(r.registrar, 40, '注册商', errors); base.regDate = reg;
-      base.dns = text(r.dns, 40, 'DNS 托管', errors); base.purpose = text(r.purpose, 60, '用途', errors); base.cycle = 'year';
+      var reg = text(r.regDate, 10, 'field.regDate', errors);
+      if (reg && !parseYmd(reg)) errors.push(t('err.date', { field: t('field.regDate'), min: YEAR_MIN, max: YEAR_MAX }));
+      else if (reg && parseYmd(expire) && diffDays(reg, expire) < 0) errors.push(t('err.regAfter'));
+      base.registrar = text(r.registrar, 40, 'field.registrar', errors); base.regDate = reg;
+      base.dns = text(r.dns, 40, 'field.dns', errors); base.purpose = text(r.purpose, 60, 'field.purpose', errors); base.cycle = 'year';
     } else {
-      var platform = text(blank(r.name) ? r.platform : r.name, 40, '平台', errors);
-      if (!platform && !errors.some(function (e) { return e.indexOf('平台') === 0; })) errors.push('平台必填');
+      var nErr = errors.length, platform = text(blank(r.name) ? r.platform : r.name, 40, 'field.platform', errors);
+      if (!platform && errors.length === nErr) errors.push(t('err.platformRequired')); // 平台字段本身已报错时不再重复报必填
       var type = blank(r.type) ? 'vps' : r.type;
-      if (!has(CLOUD_TYPES, type)) errors.push('类型无效，应为 vps、desktop 或 free');
+      if (!has(CLOUD_TYPES, type)) errors.push(t('err.type'));
       var cycle = blank(r.cycle) ? 'month' : r.cycle;
-      if (!has(CYCLES, cycle)) errors.push('计费周期无效，应为 month 或 year');
-      base.name = platform; base.type = type; base.spec = text(r.spec, 60, '规格', errors); base.cycle = cycle;
+      if (!has(CYCLES, cycle)) errors.push(t('err.cycle'));
+      base.name = platform; base.type = type; base.spec = text(r.spec, 60, 'field.spec', errors); base.cycle = cycle;
     }
     if (errors.length) return { ok: false, errors: errors, warnings: warnings };
     return { ok: true, errors: [], warnings: warnings, item: base };
@@ -163,7 +165,7 @@
     var items = [], dropped = [], warned = [], ids = Object.create(null), reIds = 0;
     (Array.isArray(arr) ? arr : []).forEach(function (r, i) {
       var res = normalize(r, { loose: true });
-      if (!res.ok) { dropped.push({ index: i + 1, errors: res.errors }); return; }
+      if (!res.ok) { dropped.push({ index: i + 1, errors: res.errors, raw: r, loose: true }); return; }
       if (ids[res.item.id]) { res.item.id = newId(); reIds++; }
       ids[res.item.id] = 1; items.push(res.item);
       if (res.warnings.length) warned.push({ name: res.item.name, warnings: res.warnings });
@@ -199,19 +201,19 @@
   // 解析导入文本;返回 {ok,error,items,skipped}
   function parseImport(input) {
     var fail = function (msg) { return { ok: false, error: msg, items: [], skipped: [] }; };
-    if (typeof input !== 'string') return fail('导入内容应为文本');
-    if (input.length > MAX_IMPORT_CHARS) return fail('导入内容超过 2MB 上限，请拆分后分批导入');
-    var t = input.replace(/^\uFEFF/, '');
-    if (!t.trim()) return fail('导入内容为空');
+    if (typeof input !== 'string') return fail(t('err.importText'));
+    if (input.length > MAX_IMPORT_CHARS) return fail(t('err.importTooBig'));
+    var src = input.replace(/^\uFEFF/, '');
+    if (!src.trim()) return fail(t('err.importEmpty'));
     var data;
-    try { data = JSON.parse(t); } catch (e) { return fail('JSON 格式错误：' + e.message); }
+    try { data = JSON.parse(src); } catch (e) { return fail(t('err.json', { msg: e.message })); }
     var arr = Array.isArray(data) ? data : (data && typeof data === 'object' && Array.isArray(data.items) ? data.items : null);
-    if (!arr) return fail('未找到记录数组（应为数组或含 items 的对象）');
-    if (arr.length > MAX_IMPORT_ITEMS) return fail('单次最多导入 ' + MAX_IMPORT_ITEMS + ' 条，当前 ' + arr.length + ' 条');
+    if (!arr) return fail(t('err.noArray'));
+    if (arr.length > MAX_IMPORT_ITEMS) return fail(t('err.tooMany', { max: MAX_IMPORT_ITEMS, n: arr.length }));
     var items = [], skipped = [];
     arr.forEach(function (r, i) {
       var res = normalize(r);
-      if (res.ok) items.push(res.item); else skipped.push({ index: i + 1, errors: res.errors });
+      if (res.ok) items.push(res.item); else skipped.push({ index: i + 1, errors: res.errors, raw: r });
     });
     return { ok: true, items: items, skipped: skipped };
   }
@@ -288,7 +290,12 @@
       expired: expired, counted: counted, zeroPrice: zeroPrice, free: free, noDate: noDate };
   }
 
-  return { KINDS: KINDS, CLOUD_TYPES: CLOUD_TYPES, CYCLES: CYCLES, MAX_IMPORT_CHARS: MAX_IMPORT_CHARS, MAX_IMPORT_ITEMS: MAX_IMPORT_ITEMS,
+  // 枚举显示文字：已知代码按当前语言翻译，未知值原样显示
+  function label(map, k) { return has(map, k) ? t(map[k]) : String(k === undefined || k === null ? '' : k); }
+  // 重新按当前语言生成某条无效记录的错误信息（切换语言后重绘提示用）
+  function errorsOf(entry) { return entry && 'raw' in entry ? normalize(entry.raw, { loose: !!entry.loose }).errors : (entry && entry.errors) || []; }
+
+  return { KINDS: KINDS, label: label, errorsOf: errorsOf, CLOUD_TYPES: CLOUD_TYPES, CYCLES: CYCLES, MAX_IMPORT_CHARS: MAX_IMPORT_CHARS, MAX_IMPORT_ITEMS: MAX_IMPORT_ITEMS,
     toYmd: toYmd, today: today, parseYmd: parseYmd, diffDays: diffDays, countdown: countdown, num: num, toCents: toCents,
     domainInfo: domainInfo, domainKey: domainKey, normalize: normalize, sanitizeList: sanitizeList, duplicateDomains: duplicateDomains,
     findDomain: findDomain, sameContent: sameContent, exportJson: exportJson, parseImport: parseImport, mergeImport: mergeImport,

@@ -7,64 +7,70 @@
 <title>域名与云资源台账看板</title>
 <script>
   /* 防闪烁：样式表加载前按已保存的主题设置 data-theme；没有保存或选了“跟随系统”就按系统 */
+  /* 同时按已保存的语言（没有就按 navigator.language，zh* 为中文）设置 <html lang> */
   (function () {
-    var t = null;
+    var t = null, l = null;
     try { t = localStorage.getItem('domain-cloud-ledger:theme'); } catch (e) {}
     if (t !== 'light' && t !== 'dark') { try { t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (e) { t = 'light'; } }
     document.documentElement.setAttribute('data-theme', t);
+    try { l = localStorage.getItem('domain-cloud-ledger:lang'); } catch (e) {}
+    if (l !== 'zh' && l !== 'en') { try { l = /^zh/i.test(navigator.language || '') ? 'zh' : 'en'; } catch (e) { l = 'zh'; } }
+    document.documentElement.setAttribute('lang', l === 'en' ? 'en' : 'zh-CN');
   })();
 </script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="top">
-  <h1>域名与云资源台账看板</h1>
+  <h1 data-i18n="app.title">域名与云资源台账看板</h1>
   <div class="actions">
-    <button type="button" id="btnAdd" class="primary">+ 新增</button>
-    <button type="button" id="btnDemo">载入演示数据</button>
-    <button type="button" id="btnImport">导入 JSON</button>
-    <button type="button" id="btnExport">导出 JSON</button>
-    <button type="button" id="btnTheme" aria-label="切换主题，当前：跟随系统">主题：跟随系统</button>
+    <button type="button" id="btnAdd" class="primary" data-i18n="btn.add">+ 新增</button>
+    <button type="button" id="btnDemo" data-i18n="btn.demo">载入演示数据</button>
+    <button type="button" id="btnImport" data-i18n="btn.import">导入 JSON</button>
+    <button type="button" id="btnExport" data-i18n="btn.export">导出 JSON</button>
+    <button type="button" id="btnTheme" data-i18n-js aria-label="切换主题，当前：跟随系统">主题：跟随系统</button>
+    <button type="button" id="btnLang" lang="en" data-i18n="lang.toggle" data-i18n-aria="lang.toggleAria" aria-label="切换到英文">EN</button>
   </div>
 </header>
-<nav class="tabs" role="tablist" aria-label="台账分类">
-  <button type="button" role="tab" aria-selected="true" data-tab="domain" class="on">域名</button>
-  <button type="button" role="tab" aria-selected="false" data-tab="cloud">云资源</button>
-  <button type="button" role="tab" aria-selected="false" data-tab="sum">汇总</button>
+<nav class="tabs" role="tablist" aria-label="台账分类" data-i18n-aria="aria.tabs">
+  <button type="button" role="tab" aria-selected="true" data-tab="domain" class="on" data-i18n="tab.domain">域名</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="cloud" data-i18n="tab.cloud">云资源</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="sum" data-i18n="tab.sum">汇总</button>
 </nav>
 <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
 <main>
   <section id="toolbar" class="toolbar">
-    <input id="q" type="search" placeholder="搜索名称、注册商、DNS、用途、规格、备注" aria-label="搜索">
-    <select id="sort" aria-label="排序"><option value="expire">按到期日（未设置的排最后）</option><option value="name">按名称</option></select>
+    <input id="q" type="search" placeholder="搜索名称、注册商、DNS、用途、规格、备注" aria-label="搜索" data-i18n-ph="ph.search" data-i18n-aria="aria.search">
+    <select id="sort" aria-label="排序" data-i18n-aria="aria.sort"><option value="expire" data-i18n="sort.expire">按到期日（未设置的排最后）</option><option value="name" data-i18n="sort.name">按名称</option></select>
   </section>
-  <div id="loading" class="state state-loading" aria-busy="true"><span class="spinner" aria-hidden="true"></span><span>加载中…</span></div>
+  <div id="loading" class="state state-loading" aria-busy="true"><span class="spinner" aria-hidden="true"></span><span data-i18n="state.loading">加载中…</span></div>
   <div id="list" class="grid" hidden></div>
   <div id="empty" class="state state-empty" hidden></div>
   <div id="summary" hidden></div>
 </main>
 
 <dialog id="dlgForm"><form id="form" method="dialog">
-  <h2 id="formTitle">新增</h2>
+  <h2 id="formTitle" data-i18n-js>新增</h2>
   <div id="fields"></div>
   <p id="formErr" class="err" role="alert" hidden></p>
-  <div class="row"><button type="button" id="formCancel">取消</button><button id="formSave" class="primary" type="submit">保存</button></div>
+  <div class="row"><button type="button" id="formCancel" data-i18n="btn.cancel">取消</button><button id="formSave" class="primary" type="submit" data-i18n="btn.save">保存</button></div>
 </form></dialog>
 
 <dialog id="dlgImport"><form method="dialog">
-  <h2>导入 JSON</h2>
-  <input type="file" id="file" accept="application/json,.json">
-  <p class="meta">追加合并：不覆盖现有数据；已存在的同名域名、完全相同的条目会跳过。上限 2MB / 2000 条。</p>
-  <textarea id="importText" rows="8" placeholder="或在此粘贴 JSON" aria-label="JSON 内容"></textarea>
+  <h2 data-i18n="imp.title">导入 JSON</h2>
+  <input type="file" id="file" accept="application/json,.json" aria-label="选择 JSON 文件" data-i18n-aria="aria.impFile">
+  <p class="meta" data-i18n="imp.hint">追加合并：不覆盖现有数据；已存在的同名域名、完全相同的条目会跳过。上限 2MB / 2000 条。</p>
+  <textarea id="importText" rows="8" placeholder="或在此粘贴 JSON" aria-label="JSON 内容" data-i18n-ph="ph.import" data-i18n-aria="aria.importText"></textarea>
   <p id="importErr" class="err" role="alert" hidden></p>
-  <div class="row"><button type="button" id="importCancel">取消</button><button type="button" id="importOk" class="primary">导入</button></div>
+  <div class="row"><button type="button" id="importCancel" data-i18n="btn.cancel">取消</button><button type="button" id="importOk" class="primary" data-i18n="btn.doImport">导入</button></div>
 </form></dialog>
 
 <dialog id="dlgExport"><form method="dialog">
-  <h2>导出 JSON</h2>
-  <textarea id="exportText" rows="10" readonly aria-label="导出内容"></textarea>
-  <div class="row"><button type="button" id="exportDl">下载文件</button><button type="button" id="exportCopy">复制</button><button type="button" id="exportClose">关闭</button></div>
+  <h2 data-i18n="exp.title">导出 JSON</h2>
+  <textarea id="exportText" rows="10" readonly aria-label="导出内容" data-i18n-aria="aria.exportText"></textarea>
+  <div class="row"><button type="button" id="exportDl" data-i18n="btn.download">下载文件</button><button type="button" id="exportCopy" data-i18n-js>复制</button><button type="button" id="exportClose" data-i18n="btn.close">关闭</button></div>
 </form></dialog>
+<script src="js/i18n.js"></script>
 <script src="js/core.js"></script>
 <script src="js/store.js"></script>
 <script src="js/app.js"></script>

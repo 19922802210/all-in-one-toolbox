@@ -72,9 +72,10 @@ input[type=checkbox] { min-height: 0; width: 18px; height: 18px; accent-color: v
 .tabs button.on { background: var(--primary-soft); border-color: var(--primary); color: var(--accent-text); font-weight: 600; }
 
 main { max-width: 1200px; margin: 0 auto; padding: var(--sp-4) var(--gutter) var(--sp-6); }
-.banner { max-width: 1200px; margin: var(--sp-3) auto 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn); font-size: 13px; overflow-wrap: anywhere; }
+/* 提示条与 main 的内容区左右对齐：main 最宽 1200px 且左右各有 --gutter 内边距，提示条左右外边距取同样的值
+   （窄屏时为 --gutter；宽屏时为 (视口 - 1200px) / 2 + --gutter） */
+.banner { margin: var(--sp-3) max(var(--gutter), calc((100% - 1200px) / 2 + var(--gutter))) 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn); font-size: 13px; overflow-wrap: anywhere; }
 .banner.error { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
-@media (max-width: 1224px) { .banner { margin-left: var(--gutter); margin-right: var(--gutter); } }
 
 /* 工具栏 */
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3); }

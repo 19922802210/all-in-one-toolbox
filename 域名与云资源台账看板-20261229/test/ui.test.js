@@ -150,15 +150,18 @@ function htmlTexts(html) {
 }
 const CJK = /[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/;
 const HALF = /[,:;?()]/;
-test('中文文案不混用半角逗号、冒号、分号、问号、括号（评审 L11）', () => {
+// 双语改造后：界面文案都在 js/i18n.js 的字典里。这条只检查中文字典（和 HTML 里的中文兜底文字），英文字典用正常的英文标点。
+test('中文文案不混用半角逗号、冒号、分号、问号、括号（评审 L11，只查中文字典）', () => {
+  const zh = require('../js/i18n.js').dict.zh;
   const bad = [];
   const check = (f, s) => { if (CJK.test(s) && HALF.test(s.replace(/[a-z]+:\/\//gi, ''))) bad.push(f + ': ' + s); };
-  for (const f of ['js/app.js', 'js/core.js']) jsStrings(fs.readFileSync(path.join(root, f), 'utf8')).forEach((s) => check(f, s));
+  for (const [k, v] of Object.entries(zh)) {
+    check('zh.' + k, v);
+    // 不含汉字的条目：标签后直接接半角冒号（如 'DNS:'、'Punycode:'）或只有半角标点也算
+    if (!CJK.test(v) && (/[A-Za-z]:(\s|$)/.test(v.replace(/[a-z]+:\/\//gi, '')) || /^\s*[,:;?()]+\s*$/.test(v))) bad.push('zh.' + k + ': ' + v);
+  }
   htmlTexts(fs.readFileSync(path.join(root, 'index.html'), 'utf8')).forEach((s) => check('index.html', s));
-  // 不含汉字的拼接片段：标签后直接接冒号（如 'DNS:'、'Punycode:'）也算
-  // 只有标点的拼接片段（如 ';'、')'）也算
-  jsStrings(fs.readFileSync(path.join(root, 'js/app.js'), 'utf8')).forEach((s) => {
-    if ((/[A-Za-z]:\s*$/.test(s) && !/^[a-z-]+:$/.test(s)) || /^\s*[,:;?()]+\s*$/.test(s)) bad.push('js/app.js: ' + s);
-  });
+  // JS 源码里不应再有中文文案；万一有，也照样检查
+  for (const f of ['js/app.js', 'js/core.js']) jsStrings(fs.readFileSync(path.join(root, f), 'utf8')).forEach((s) => check(f, s));
   assert.deepStrictEqual(bad, []);
 });
