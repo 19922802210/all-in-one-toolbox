@@ -30,7 +30,7 @@
         </view>
 
         <button class="btn press" disabled="{{!canGenerate || generating || locks.generate}}" loading="{{generating}}" bindtap="onGenerate">{{generating ? '生成中…' : genError ? '重试生成' : '生成图片'}}</button>
-        <view class="hint pad-top" wx:if="{{generating}}">通常需要十几秒到一分钟，请不要离开页面</view>
+        <view class="hint pad-top" wx:if="{{generating}}">通常需要十几秒到一分钟。切到别的页面也会继续，生成好会放进画廊</view>
         <view class="hint pad-top warn" wx:if="{{slow}}">已经等了一会儿，模型有点忙，还在继续等待…</view>
         <view class="gen-err" wx:if="{{genError}}">{{genError.text}}{{genError.retryable ? '，点上面的按钮重试' : ''}}</view>
       </view>

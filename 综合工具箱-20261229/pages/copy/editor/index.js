@@ -121,6 +121,7 @@ createPage({
           model: storage.getSettings().model,
           template: this.tpl,
           values: this.values,
+          idleMs: this.streamIdleMs, // 默认 30 秒；测试里可调小
           onText: (delta, full) => { text = full; if (!this._dead) this.setData({ result: full, hasResult: true }); },
           onModelReplaced: () => this.$toast('所选模型已下线，已换成混元 4 Flash', 'warn', 3000)
         });
@@ -130,6 +131,7 @@ createPage({
         const notes = [];
         if (res.stopped) notes.push('已停止，下面是已生成的部分');
         if (res.degraded) notes.push('当前环境不支持流式，已整段返回');
+        if (res.interrupted) notes.push('已中断：长时间没有收到新内容');
         this.setData({
           result: text,
           hasResult: !!text,

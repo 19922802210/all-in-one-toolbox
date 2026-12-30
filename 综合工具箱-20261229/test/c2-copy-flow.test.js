@@ -175,3 +175,21 @@ test('列表页与编辑页：wxml 事件都有对应方法', () => {
     } finally { cleanup(); }
   });
 });
+
+// ---- 2026-12 评审补充 ----
+
+test('编辑页：收到部分内容后长时间无新内容，保留结果并标注已中断', async () => {
+  const env = setup('copy/editor/index', { query: { id: 'minutes' } });
+  try {
+    let i = 0;
+    ai.setMock({ stream: () => ({ textStream: { [Symbol.asyncIterator]: () => ({ next: () => (i++ < 1 ? Promise.resolve({ value: '会议纪要开头', done: false }) : new Promise(() => {})), return: async () => ({ done: true }) }) } }) });
+    env.inst.streamIdleMs = 40;
+    ['topic', 'time', 'people', 'notes'].forEach((k) => env.inst.onFieldInput(ev({ key: k }, { value: '内容' })));
+    await env.inst.onGenerate();
+    assert.strictEqual(env.inst.data.result, '会议纪要开头');
+    assert.strictEqual(env.inst.data.hasResult, true);
+    assert.match(env.inst.data.notice, /已中断/);
+    assert.match(env.inst.data.genError, /E_IDLE/);
+    assert.strictEqual(env.inst.data.generating, false);
+  } finally { cleanup(); }
+});
