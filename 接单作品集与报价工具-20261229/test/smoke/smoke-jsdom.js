@@ -1,0 +1,429 @@
+/* jsdom 冒烟测试：覆盖主要交互。jsdom 不随仓库提供，需自行指定：
+   NODE_PATH=/opt/kiro-agent/node_modules node --test test/smoke/smoke-jsdom.js
+   jsdom 没有 canvas / createImageBitmap / IntersectionObserver / 剪贴板，这里用桩模拟，只验证本工具的流程与分支。 */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('jsdom');
+
+const root = path.join(__dirname, '../..');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const LOCK = 450; // app.js 的防重复点击锁 400ms
+
+function boot(storage, opts) {
+  opts = opts || {};
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<script src="[^"]+"><\/script>/g, '');
+  const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/', pretendToBeVisual: true });
+  const w = dom.window;
+  const ctx = { confirmAnswer: true, confirms: [], objectUrls: 0, observed: [], copied: null, drawThrows: false, decodeFails: false };
+  w.confirm = msg => { ctx.confirms.push(msg); return ctx.confirmAnswer; };
+  w.scrollTo = () => {};
+  w.URL.createObjectURL = () => { ctx.objectUrls++; return 'blob:x'; };
+  w.URL.revokeObjectURL = () => {};
+  w.HTMLAnchorElement.prototype.click = function () {}; // 不真的触发下载
+  // 图片解码/压缩桩
+  w.createImageBitmap = () => ctx.decodeFails ? Promise.reject(new Error('decode')) :
+    new Promise(r => setTimeout(() => r({ width: 4000, height: 3000, close() { ctx.closed = true; } }), 20));
+  // jsdom 的 <img> 不会真正解码，这里模拟 img.decode()：decodeFails 时失败（如非 Safari 打开 HEIC）
+  w.HTMLImageElement.prototype.decode = function () { return ctx.decodeFails ? Promise.reject(new Error('EncodingError')) : Promise.resolve(); };
+  w.HTMLCanvasElement.prototype.getContext = function () {
+    return { fillRect() {}, set fillStyle(v) {}, drawImage() { if (ctx.drawThrows) { const e = new Error('The canvas has been tainted'); e.name = 'SecurityError'; throw e; } } };
+  };
+  w.HTMLCanvasElement.prototype.toBlob = function (cb) { ctx.canvasSize = [this.width, this.height]; cb(new w.Blob([new Uint8Array([255, 216, 255, 224])], { type: 'image/jpeg' })); };
+  if (opts.io !== false) {
+    w.IntersectionObserver = class { constructor(cb) { this.cb = cb; ctx.io = this; } observe(el) { ctx.observed.push(el); } unobserve() {} fire() { this.cb(ctx.observed.map(target => ({ target, isIntersecting: true }))); } };
+  }
+  if (opts.clipboard) {
+    Object.defineProperty(w, 'isSecureContext', { value: true });
+    Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: t => opts.clipboard === 'reject' ? Promise.reject(new Error('denied')) : (ctx.copied = t, Promise.resolve()) } });
+  }
+  // execCommand 桩：记录实际被选中的文字，用来验证回退复制是否完整（含换行）
+  w.document.execCommand = cmd => {
+    if (opts.execFails) return false;
+    const el = w.document.activeElement;
+    ctx.copied = el.value.slice(el.selectionStart, el.selectionEnd);
+    return cmd === 'copy';
+  };
+  if (storage) Object.keys(storage).forEach(k => w.localStorage.setItem(k, storage[k]));
+  if (opts.quota) { // 模拟存储写满：指定 key 写入时抛 QuotaExceededError
+    const orig = w.Storage.prototype.setItem;
+    w.Storage.prototype.setItem = function (k, v) {
+      if (opts.quota(k, v)) { const e = new w.DOMException('full', 'QuotaExceededError'); throw e; }
+      return orig.call(this, k, v);
+    };
+  }
+  ['lib.js', 'app.js'].forEach(f => w.eval(fs.readFileSync(path.join(root, f), 'utf8')));
+  const $ = id => w.document.getElementById(id);
+  const fire = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true, cancelable: true }));
+  const submit = id => fire($(id), 'submit');
+  const setFiles = (inp, files) => { Object.defineProperty(inp, 'files', { value: files, configurable: true }); fire(inp, 'change'); };
+  const toast = () => $('toast').textContent;
+  const dump = () => { const o = {}; for (let i = 0; i < w.localStorage.length; i++) { const k = w.localStorage.key(i); o[k] = w.localStorage.getItem(k); } return o; };
+  return { w, $, ctx, fire, submit, setFiles, toast, dump, doc: w.document };
+}
+function setVal(t, id, v) { t.$(id).value = v; t.fire(t.$(id), 'input'); }
+function addOrder(t, o) {
+  t.$('oName').value = o.name; t.$('oProject').value = o.project; t.$('oAmount').value = String(o.amount);
+  t.$('oCur').value = o.cur || 'USD'; t.$('oStatus').value = o.status || '进行中'; t.$('oDue').value = o.due || '';
+  t.submit('oForm');
+}
+function ymd(offset) { const d = new Date(); d.setDate(d.getDate() + offset); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+test('启动：空状态、默认报价、8 个模板、Alex 占位', () => {
+  const t = boot();
+  assert.ok(t.$('loading').hidden);
+  assert.match(t.$('wList').textContent, /还没有作品/);
+  assert.match(t.$('oList').textContent, /还没有订单/);
+  assert.match(t.$('qResult').textContent, /^USD 135 - 180/);
+  assert.match(t.$('qText').value, /^Hi there,/);
+  assert.strictEqual(t.doc.querySelectorAll('#tList textarea').length, 8);
+  assert.match(t.$('tList').textContent, /邀请反馈/);
+  assert.ok(!/催评价/.test(t.doc.body.innerHTML));
+  assert.strictEqual(t.$('qName').placeholder, 'Alex');
+});
+
+test('标签页与主题切换；导入按钮是真按钮', () => {
+  const t = boot();
+  t.doc.querySelector('[data-tab=quote]').click();
+  assert.ok(t.$('works').hidden && !t.$('quote').hidden);
+  const before = t.doc.documentElement.dataset.theme;
+  t.$('btnTheme').click();
+  assert.notStrictEqual(t.doc.documentElement.dataset.theme, before);
+  assert.strictEqual(t.w.localStorage.getItem('fk_theme'), t.doc.documentElement.dataset.theme);
+  let clicked = false; t.$('fileImport').click = () => { clicked = true; };
+  t.$('btnImport').click(); assert.ok(clicked);
+});
+
+test('报价：非法数量/天数提示、自动加急提示、千分位与客户昵称', () => {
+  const t = boot();
+  setVal(t, 'qQty', '0');
+  assert.ok(!t.$('qWarn').hidden); assert.match(t.$('qWarn').textContent, /至少为 1/);
+  setVal(t, 'qQty', '1'); assert.ok(t.$('qWarn').hidden);
+  setVal(t, 'qDays', '');
+  assert.match(t.$('qResult').textContent, /^USD 135 - 180/, '天数清空不应触发加急');
+  setVal(t, 'qDays', '2');
+  assert.ok(!t.$('qRushHint').hidden); assert.match(t.$('qRushHint').textContent, /自动按加急/);
+  t.$('qRush').checked = true; t.fire(t.$('qRush'), 'change');
+  assert.match(t.$('qRushHint').textContent, /不叠加/);
+  assert.match(t.$('qResult').textContent, /^USD 175 - 235/);
+  t.$('qService').value = '品牌识别'; t.fire(t.$('qService'), 'change');
+  assert.strictEqual(t.$('qDays').value, '10');
+  setVal(t, 'qQty', '3');
+  assert.match(t.$('qResult').textContent, /^USD 2,105 - 2,810/);
+  setVal(t, 'qName', 'Alex');
+  assert.match(t.$('qText').value, /^Hi Alex,/);
+  assert.match(t.$('qText').value, /Estimated price: USD 2,105 - 2,810/);
+});
+
+test('单价设置：空值/非法值不保存并标红，合法值保存并同步币种', async () => {
+  const t = boot();
+  const unit = t.$('pItems').querySelector('[data-f=unit]');
+  unit.value = '';
+  t.submit('pForm');
+  assert.strictEqual(unit.getAttribute('aria-invalid'), 'true');
+  assert.match(t.toast(), /未保存/);
+  assert.strictEqual(t.w.localStorage.getItem('fk_prices'), null);
+  assert.match(t.$('qResult').textContent, /^USD 135 - 180/, '报价仍用旧设置');
+  await sleep(LOCK);
+  unit.value = '200'; t.$('pCur').value = '$$';
+  t.submit('pForm');
+  assert.strictEqual(t.$('pCur').getAttribute('aria-invalid'), 'true');
+  assert.strictEqual(t.w.localStorage.getItem('fk_prices'), null);
+  await sleep(LOCK);
+  t.$('pCur').value = 'eur'; t.$('pInc').value = '1.5';
+  t.submit('pForm');
+  assert.strictEqual(t.$('pInc').getAttribute('aria-invalid'), 'true', '含修改次数须为整数');
+  await sleep(LOCK);
+  t.$('pInc').value = '2'; t.submit('pForm');
+  assert.match(t.toast(), /设置已保存/);
+  const saved = JSON.parse(t.w.localStorage.getItem('fk_prices'));
+  assert.strictEqual(saved.currency, 'EUR'); assert.strictEqual(saved.items.Logo.unit, 200);
+  assert.match(t.$('qResult').textContent, /^EUR 180 - 240/);
+  assert.match(t.$('qText').value, /EUR 180 - 240/);
+  assert.strictEqual(t.$('oCur').value, 'USD', '订单表单在下一次重置时才带出新币种');
+  t.ctx.confirmAnswer = false; t.$('pReset').click();
+  assert.strictEqual(JSON.parse(t.w.localStorage.getItem('fk_prices')).currency, 'EUR', '取消确认不恢复');
+  t.ctx.confirmAnswer = true; t.$('pReset').click();
+  assert.strictEqual(JSON.parse(t.w.localStorage.getItem('fk_prices')).currency, 'USD');
+});
+
+test('复制：Clipboard API、execCommand 回退保留换行、失败弹出手动复制框', async () => {
+  let t = boot(null, { clipboard: true });
+  t.$('qCopy').click(); await sleep(10);
+  assert.strictEqual(t.ctx.copied, t.$('qText').value);
+  assert.match(t.toast(), /已复制/);
+
+  t = boot(); // 无 Clipboard API -> execCommand
+  setVal(t, 'tName', 'Alex'); setVal(t, 'tProject', '示例公司 Logo');
+  t.doc.querySelector('[data-act=copy][data-id=brief]').click(); await sleep(10);
+  assert.ok(t.ctx.copied.includes('\n\n1. Preferred style'), '换行完整');
+  assert.ok(t.ctx.copied.startsWith('Hi Alex,') && t.ctx.copied.endsWith('Best regards'), '首尾完整');
+  assert.ok(t.ctx.copied.includes('"示例公司 Logo"'));
+  assert.strictEqual(t.doc.querySelectorAll('body > textarea').length, 0, '临时 textarea 已移除');
+
+  t = boot(null, { clipboard: 'reject', execFails: true });
+  t.$('qCopy').click(); await sleep(10);
+  assert.ok(!t.$('copyBox').hidden);
+  assert.strictEqual(t.$('copyBoxText').value, t.$('qText').value);
+  t.$('copyBoxClose').click(); assert.ok(t.$('copyBox').hidden);
+});
+
+test('模板：特殊字符变量、多次出现全部替换、保存与恢复默认需确认', async () => {
+  const t = boot();
+  const ta = t.$('tb_confirm');
+  ta.value = '{name} / {name} / {project}';
+  t.doc.querySelector('[data-act=save][data-id=confirm]').click();
+  assert.strictEqual(JSON.parse(t.w.localStorage.getItem('fk_tpls')).confirm, '{name} / {name} / {project}');
+  setVal(t, 'tName', '$&{project}'); setVal(t, 'tProject', '$1');
+  t.doc.querySelector('[data-act=copy][data-id=confirm]').click(); await sleep(10);
+  assert.strictEqual(t.ctx.copied, '$&{project} / $&{project} / $1');
+  t.ctx.confirmAnswer = false;
+  t.doc.querySelector('[data-act=reset][data-id=confirm]').click();
+  assert.strictEqual(ta.value, '{name} / {name} / {project}');
+  assert.match(t.ctx.confirms.pop(), /恢复该模板默认/);
+  t.ctx.confirmAnswer = true;
+  t.doc.querySelector('[data-act=reset][data-id=confirm]').click();
+  assert.match(ta.value, /^Hi \{name\},/);
+  assert.ok(!('confirm' in JSON.parse(t.w.localStorage.getItem('fk_tpls'))));
+});
+
+test('防重复点击：连点导出只下载一次、连按保存订单只存一条', async () => {
+  const t = boot();
+  t.$('btnExport').click(); t.$('btnExport').click(); t.$('btnExport').click();
+  assert.strictEqual(t.ctx.objectUrls, 1);
+  await sleep(LOCK);
+  t.$('btnExport').click(); assert.strictEqual(t.ctx.objectUrls, 2, '锁会释放');
+  t.$('oName').value = 'Alex'; t.$('oProject').value = '示例公司海报'; t.$('oAmount').value = '100';
+  t.submit('oForm');
+  t.$('oName').value = 'Alex'; t.$('oProject').value = '示例公司海报'; t.$('oAmount').value = '100';
+  t.submit('oForm');
+  assert.strictEqual(JSON.parse(t.w.localStorage.getItem('fk_orders')).length, 1);
+});
+
+test('作品：新增无图作品、搜索筛选、编辑、删除', async () => {
+  const t = boot();
+  t.$('wAdd').click(); t.$('wTitle').value = '示例公司 Logo'; t.$('wCatSel').value = 'Logo'; t.$('wNote').value = '极简';
+  t.submit('wForm');
+  assert.ok(t.$('wForm').hidden);
+  assert.strictEqual(t.doc.querySelectorAll('.work').length, 1);
+  await sleep(LOCK);
+  t.$('wAdd').click(); t.$('wTitle').value = '音乐节海报'; t.$('wCatSel').value = '海报'; t.submit('wForm');
+  assert.strictEqual(t.doc.querySelectorAll('.work').length, 2);
+  setVal(t, 'wSearch', '极简'); assert.strictEqual(t.doc.querySelectorAll('.work').length, 1);
+  setVal(t, 'wSearch', ''); t.$('wCat').value = '海报'; t.fire(t.$('wCat'), 'change');
+  assert.strictEqual(t.doc.querySelectorAll('.work').length, 1);
+  t.$('wCat').value = 'Logo'; t.fire(t.$('wCat'), 'change');
+  t.doc.querySelector('.work [data-act=edit]').click();
+  assert.strictEqual(t.$('wTitle').value, '示例公司 Logo');
+  await sleep(LOCK);
+  t.$('wTitle').value = '示例公司 Logo v2'; t.submit('wForm');
+  assert.match(t.$('wList').textContent, /v2/);
+  t.doc.querySelector('.work [data-act=del]').click();
+  t.$('wCat').value = ''; t.fire(t.$('wCat'), 'change');
+  assert.strictEqual(t.doc.querySelectorAll('.work').length, 1);
+});
+
+test('图片：压缩到 ≤1024、异步解码、懒加载生效', async () => {
+  const t = boot();
+  t.$('wAdd').click(); t.$('wTitle').value = '示例公司 VI';
+  t.setFiles(t.$('wFile'), [new t.w.File([new Uint8Array(10)], 'a.jpg', { type: 'image/jpeg' })]);
+  assert.match(t.$('wPreview').textContent, /压缩中/);
+  assert.ok(t.$('wSave').disabled, '压缩期间禁止保存');
+  await sleep(60);
+  assert.deepStrictEqual(t.ctx.canvasSize, [1024, 768]);
+  assert.ok(t.ctx.closed, 'ImageBitmap 已释放');
+  assert.ok(!t.$('wSave').disabled);
+  assert.match(t.$('wPreview').querySelector('img').src, /^data:image\/jpeg;base64,/);
+  t.submit('wForm');
+  const img = t.doc.querySelector('.work img');
+  assert.ok(!img.hasAttribute('src'), '进入视口前不加载');
+  assert.ok(!t.$('wList').innerHTML.includes('data:image'), 'dataURL 不拼进列表 HTML');
+  t.ctx.io.fire();
+  assert.match(img.src, /^data:image\/jpeg/);
+  // 无 IntersectionObserver 时直接加载
+  const t2 = boot(t.dump(), { io: false });
+  assert.match(t2.doc.querySelector('.work img').src, /^data:image\/jpeg/);
+});
+
+test('图片：拒绝 SVG/非图片/超大文件；canvas 污染与 HEIC 解码失败不会卡住', async () => {
+  const t = boot();
+  t.$('wAdd').click();
+  t.setFiles(t.$('wFile'), [new t.w.File(['<svg onload="alert(1)"/>'], 'x.svg', { type: 'image/svg+xml' })]);
+  assert.match(t.toast(), /不支持 SVG/);
+  t.setFiles(t.$('wFile'), [new t.w.File(['hi'], 'a.txt', { type: 'text/plain' })]);
+  assert.match(t.toast(), /请选择图片文件/);
+  t.setFiles(t.$('wFile'), [{ name: 'big.jpg', type: 'image/jpeg', size: 45 * 1024 * 1024 }]);
+  assert.match(t.toast(), /超过 20MB（当前 45.0MB）/);
+  t.ctx.drawThrows = true;
+  t.setFiles(t.$('wFile'), [new t.w.File([new Uint8Array(10)], 'a.png', { type: 'image/png' })]);
+  await sleep(60);
+  assert.match(t.toast(), /tainted/);
+  assert.ok(!t.$('wSave').disabled, '出错后可继续保存');
+  assert.ok(!/压缩中/.test(t.$('wPreview').textContent));
+  t.ctx.drawThrows = false; t.ctx.decodeFails = true; // jsdom 的 Image 也无法解码，走完整失败链
+  t.setFiles(t.$('wFile'), [new t.w.File([new Uint8Array(10)], 'IMG_0001.HEIC', { type: '' })]);
+  await sleep(100);
+  assert.match(t.toast(), /HEIC/);
+  assert.ok(!t.$('wSave').disabled);
+});
+
+test('图片：压缩中取消并打开另一张表单，旧结果不会串进新表单', async () => {
+  const t = boot();
+  t.$('wAdd').click(); t.$('wTitle').value = 'A';
+  t.setFiles(t.$('wFile'), [new t.w.File([new Uint8Array(10)], 'a.jpg', { type: 'image/jpeg' })]);
+  t.$('wCancel').click(); t.$('wAdd').click(); t.$('wTitle').value = 'B';
+  await sleep(60);
+  assert.strictEqual(t.$('wPreview').innerHTML, '');
+  t.submit('wForm');
+  assert.strictEqual(JSON.parse(t.w.localStorage.getItem('fk_works'))[0].img, '');
+});
+
+test('存储写满：新图片降级为只存文字；编辑旧作品写入失败不会删掉旧图', async () => {
+  const img = 'data:image/jpeg;base64,' + 'A'.repeat(400);
+  const seed = { fk_works: JSON.stringify([{ id: 'w1', title: '示例公司 Logo', cat: 'Logo', note: '', img, t: 1 }]) };
+  let full = true;
+  const t = boot(seed, { quota: (k, v) => k === 'fk_works' && full && v.length > 300 });
+  t.$('wAdd').click(); t.$('wTitle').value = '新作品';
+  t.setFiles(t.$('wFile'), [new t.w.File([new Uint8Array(10)], 'a.jpg', { type: 'image/jpeg' })]);
+  await sleep(60);
+  t.submit('wForm');
+  assert.match(t.toast(), /保存失败：浏览器存储已满/);
+  let saved = JSON.parse(t.w.localStorage.getItem('fk_works'));
+  assert.strictEqual(saved.length, 1, '整体放不下（旧图本身已超限）时回滚，不写半截');
+  assert.strictEqual(saved[0].img, img);
+  await sleep(LOCK);
+  t.doc.querySelector('.work [data-act=edit]').click();
+  t.$('wTitle').value = '改个名'; t.submit('wForm');
+  assert.match(t.toast(), /保存失败/);
+  saved = JSON.parse(t.w.localStorage.getItem('fk_works'));
+  assert.strictEqual(saved[0].img, img); assert.strictEqual(saved[0].title, '示例公司 Logo');
+  assert.ok(!t.$('wForm').hidden, '失败时表单保持打开，内容不丢');
+});
+
+test('存储写满：只有新图片放不下时保留文字', async () => {
+  const t = boot(null, { quota: (k, v) => k === 'fk_works' && v.includes('data:image') });
+  t.$('wAdd').click(); t.$('wTitle').value = '示例公司海报';
+  t.setFiles(t.$('wFile'), [new t.w.File([new Uint8Array(10)], 'a.jpg', { type: 'image/jpeg' })]);
+  await sleep(60);
+  t.submit('wForm');
+  assert.match(t.toast(), /新图片未保存，其余内容已保存/);
+  const saved = JSON.parse(t.w.localStorage.getItem('fk_works'));
+  assert.strictEqual(saved[0].title, '示例公司海报'); assert.strictEqual(saved[0].img, '');
+});
+
+test('订单：逾期提醒、今天截止、已完成不提醒、排序、币种与千分位', async () => {
+  const t = boot();
+  const orders = [
+    { name: 'Alex', project: '已完成旧单', amount: 50, status: '已完成', due: ymd(-10) },
+    { name: 'Alex', project: '今天交', amount: 1234.5, status: '进行中', due: ymd(0), cur: 'EUR' },
+    { name: 'Alex', project: '逾期单', amount: 2000, status: '待交付', due: ymd(-1) },
+    { name: 'Alex', project: '下周', amount: 80, status: '进行中', due: ymd(7) },
+    { name: 'Alex', project: '已取消逾期', amount: 10, status: '已取消', due: ymd(-3) }
+  ];
+  for (const o of orders) { addOrder(t, o); await sleep(LOCK); }
+  assert.ok(!t.$('alertBar').hidden);
+  assert.strictEqual(t.$('alertBar').textContent, '有 1 个订单已逾期：Alex/逾期单');
+  const cards = [...t.doc.querySelectorAll('#oList .order')].map(c => c.textContent);
+  assert.match(cards[0], /逾期单.*USD 2,000.*已逾期/);
+  assert.match(cards[1], /今天交.*EUR 1,234.50.*今天截止/);
+  assert.ok(!/已逾期/.test(cards[1]), '截止日当天不算逾期');
+  assert.match(cards[2], /下周/);
+  assert.ok(/已完成旧单|已取消逾期/.test(cards[3]) && /已完成旧单|已取消逾期/.test(cards[4]));
+  assert.strictEqual(t.doc.querySelectorAll('#oList .order.over').length, 1);
+  // 编辑为已完成后提醒消失
+  t.doc.querySelector('#oList .order [data-act=edit]').click();
+  assert.strictEqual(t.$('oProject').value, '逾期单');
+  t.$('oStatus').value = '已完成'; t.submit('oForm');
+  assert.ok(t.$('alertBar').hidden);
+  await sleep(LOCK);
+  t.$('oName').value = 'Alex'; t.$('oProject').value = 'x'; t.$('oAmount').value = '10'; t.$('oCur').value = '元';
+  t.submit('oForm');
+  assert.match(t.toast(), /币种须为 3 位字母/);
+});
+
+test('导入：恶意备份被清洗，不产生可执行属性，页面不崩溃', async () => {
+  const t = boot();
+  const bad = {
+    app: 'freelance-kit', version: 1,
+    works: [{ id: 'x" onmouseover="alert(1)', title: '<img src=x onerror=alert(1)>', img: '" onerror="alert(1)' }, null, 42],
+    orders: [{ id: '1"><script>alert(1)</script>', name: '<b>Alex</b>', project: '示例公司', amount: 1, status: '进行中' }],
+    tpls: { review: '</textarea><img src=x onerror=alert(1)>' },
+    prices: { currency: '<img src=x onerror=alert(1)>', items: { Logo: { unit: '"><svg onload=alert(1)>' } } }
+  };
+  t.setFiles(t.$('fileImport'), [new t.w.File([JSON.stringify(bad)], 'b.json', { type: 'application/json' })]);
+  await sleep(50);
+  assert.match(t.ctx.confirms.pop(), /另有 2 条无效记录/);
+  assert.match(t.toast(), /导入成功，跳过 2 条/);
+  assert.strictEqual(t.doc.querySelectorAll('[onerror],[onmouseover],[onload],script,svg').length, 0);
+  assert.strictEqual(t.doc.querySelectorAll('#wList img').length, 0);
+  assert.match(t.$('wList').textContent, /<img src=x onerror=alert\(1\)>/, '标题按文本显示');
+  assert.strictEqual(t.$('tb_review').value, '</textarea><img src=x onerror=alert(1)>');
+  assert.match(t.$('qResult').textContent, /^USD 135 - 180/);
+  assert.strictEqual(t.$('fileImport').value, '');
+  // 刷新后仍能正常启动
+  const t2 = boot(t.dump());
+  assert.ok(t2.$('loading').hidden); assert.strictEqual(t2.doc.querySelectorAll('.work').length, 1);
+});
+
+test('导入：版本校验、坏 JSON、写入失败整体回滚、重复导入结果一致、取消不改数据', async () => {
+  const good = { app: 'freelance-kit', version: 1, works: [{ id: 'a', title: '示例公司 Logo', cat: 'Logo' }], orders: [{ id: 'o', name: 'Alex', project: '示例公司', amount: 99 }], tpls: {}, prices: {} };
+  const file = (t, obj) => new t.w.File([typeof obj === 'string' ? obj : JSON.stringify(obj)], 'b.json', { type: 'application/json' });
+  let t = boot();
+  t.setFiles(t.$('fileImport'), [file(t, Object.assign({}, good, { version: 9 }))]); await sleep(LOCK + 50);
+  assert.match(t.toast(), /更新版本/);
+  t.setFiles(t.$('fileImport'), [file(t, '{坏')]); await sleep(LOCK + 50);
+  assert.match(t.toast(), /不是有效的 JSON/);
+  t.ctx.confirmAnswer = false;
+  t.setFiles(t.$('fileImport'), [file(t, good)]); await sleep(LOCK + 50);
+  assert.strictEqual(t.w.localStorage.getItem('fk_works'), null, '取消确认不写入');
+  t.ctx.confirmAnswer = true;
+  t.setFiles(t.$('fileImport'), [file(t, good)]); await sleep(LOCK + 50);
+  const first = t.dump();
+  t.setFiles(t.$('fileImport'), [file(t, good)]); await sleep(LOCK + 50);
+  assert.deepStrictEqual(t.dump(), first, '重复导入结果一致');
+  assert.strictEqual(t.doc.querySelectorAll('.work').length, 1);
+
+  // 写 fk_orders 时失败：fk_works 必须还原为导入前
+  const seed = { fk_works: JSON.stringify([{ id: 'keep', title: '原有作品', cat: 'Logo' }]) };
+  let armed = false;
+  t = boot(seed, { quota: k => armed && k === 'fk_orders' });
+  armed = true;
+  t.setFiles(t.$('fileImport'), [file(t, good)]); await sleep(50);
+  assert.match(t.toast(), /已还原/);
+  assert.strictEqual(JSON.parse(t.w.localStorage.getItem('fk_works'))[0].id, 'keep');
+  assert.strictEqual(t.w.localStorage.getItem('fk_orders'), null);
+  assert.match(t.$('wList').textContent, /原有作品/);
+});
+
+test('坏的本地数据不会让页面启动失败', () => {
+  const t = boot({ fk_prices: '{"items":{}}', fk_works: '[null,{"title":"x","img":"\\" onerror=alert(1)"}]', fk_orders: '{"a":1}', fk_tpls: '"str"' });
+  assert.ok(t.$('loading').hidden, '没有进入加载出错状态');
+  assert.match(t.$('qResult').textContent, /^USD 135 - 180/);
+  assert.strictEqual(t.doc.querySelectorAll('.work').length, 1);
+  assert.strictEqual(t.doc.querySelectorAll('[onerror]').length, 0);
+  const t2 = boot({ fk_works: '{坏' });
+  assert.ok(t2.$('loading').hidden); assert.match(t2.toast(), /部分数据读取失败/);
+});
+
+test('多标签页：其他标签页写入后本页同步，不会用旧数据覆盖', async () => {
+  const t = boot();
+  addOrder(t, { name: 'Alex', project: '本页订单', amount: 1 });
+  await sleep(LOCK);
+  // 模拟另一个标签页追加了一条订单
+  const other = JSON.parse(t.w.localStorage.getItem('fk_orders'));
+  other.unshift({ id: 'other1', name: 'Alex', project: '另一页订单', amount: 2, status: '进行中', due: '', t: Date.now() });
+  t.w.localStorage.setItem('fk_orders', JSON.stringify(other));
+  t.w.dispatchEvent(new t.w.StorageEvent('storage', { key: 'fk_orders', newValue: JSON.stringify(other) }));
+  assert.match(t.$('oList').textContent, /另一页订单/);
+  assert.match(t.toast(), /已同步/);
+  addOrder(t, { name: 'Alex', project: '本页第二单', amount: 3 });
+  const saved = JSON.parse(t.w.localStorage.getItem('fk_orders')).map(o => o.project);
+  assert.deepStrictEqual(saved.sort(), ['另一页订单', '本页第二单', '本页订单'].sort());
+  // 本页有未保存修改的模板不被覆盖
+  t.$('tb_draft').value = '本页未保存';
+  t.w.localStorage.setItem('fk_tpls', JSON.stringify({ draft: '别处改的', final: '别处改的 final' }));
+  t.w.dispatchEvent(new t.w.StorageEvent('storage', { key: 'fk_tpls' }));
+  assert.strictEqual(t.$('tb_draft').value, '本页未保存');
+  assert.strictEqual(t.$('tb_final').value, '别处改的 final');
+});

@@ -11,7 +11,8 @@
   <h1>接单作品集与报价工具</h1>
   <div class="top-actions">
     <button id="btnExport" class="btn sm">导出备份</button>
-    <label class="btn sm">导入备份<input id="fileImport" type="file" accept="application/json" hidden></label>
+    <button id="btnImport" class="btn sm" type="button">导入备份</button>
+    <input id="fileImport" type="file" accept="application/json,.json" hidden>
     <button id="btnTheme" class="btn sm" aria-label="切换深浅主题">主题</button>
   </div>
 </header>
@@ -36,7 +37,7 @@
       <label>标题<input id="wTitle" maxlength="40" required></label>
       <label>分类<select id="wCatSel"></select></label>
       <label>备注<textarea id="wNote" rows="2" maxlength="200"></textarea></label>
-      <label>图片（仅本地预览，不上传）<input id="wFile" type="file" accept="image/*"></label>
+      <label>图片（仅本地预览，不上传；支持 JPG/PNG/WebP/GIF，≤20MB）<input id="wFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif"></label>
       <div id="wPreview" class="preview"></div>
       <div class="row"><button class="btn pri" id="wSave">保存</button><button type="button" class="btn" id="wCancel">取消</button></div>
     </form>
@@ -52,11 +53,13 @@
         <label>修改次数<input id="qRev" type="number" min="0" value="2"></label>
         <label>交付天数<input id="qDays" type="number" min="1" value="5"></label>
         <label class="inline"><input id="qRush" type="checkbox"> 加急</label>
-        <label>客户昵称（可选，用于文案）<input id="qName" maxlength="30" placeholder="示例客户"></label>
+        <p id="qRushHint" class="sub" hidden></p>
+        <label>客户昵称（可选，用于文案）<input id="qName" maxlength="30" placeholder="Alex"></label>
       </form>
       <div class="card">
         <h2>报价结果</h2>
         <div id="qResult" class="result"></div>
+        <ul id="qWarn" class="warn" hidden></ul>
         <textarea id="qText" rows="14" readonly></textarea>
         <button id="qCopy" class="btn pri">复制英文报价</button>
       </div>
@@ -64,7 +67,7 @@
     <details class="card">
       <summary>单价与规则设置</summary>
       <form id="pForm" class="form">
-        <label>币种<input id="pCur" maxlength="5"></label>
+        <label>币种（3 位字母代码，如 USD、EUR、CNY）<input id="pCur" maxlength="3" pattern="[A-Za-z]{3}" autocomplete="off"></label>
         <label>含修改次数<input id="pInc" type="number" min="0"></label>
         <label>额外修改费率（% / 次）<input id="pRevRate" type="number" min="0"></label>
         <label>加急加价（%）<input id="pRush" type="number" min="0"></label>
@@ -77,10 +80,11 @@
   <section id="tpl" class="panel" hidden>
     <div class="card form">
       <div class="two">
-        <label>客户昵称 {name}<input id="tName" placeholder="示例客户"></label>
-        <label>项目名 {project}<input id="tProject" placeholder="示例 Logo 项目"></label>
+        <label>客户昵称 {name}<input id="tName" maxlength="30" placeholder="Alex"></label>
+        <label>项目名 {project}<input id="tProject" maxlength="40" placeholder="示例公司 Logo"></label>
       </div>
     </div>
+    <p class="sub">编辑区保留 {name}、{project} 占位符；点「复制」时替换为上面填写的内容，未填写的保留原样。</p>
     <div id="tList"></div>
   </section>
 
@@ -91,6 +95,7 @@
         <label>客户昵称<input id="oName" maxlength="30" required></label>
         <label>项目<input id="oProject" maxlength="40" required></label>
         <label>金额<input id="oAmount" type="number" min="0" step="0.01" required></label>
+        <label>币种<input id="oCur" maxlength="3" pattern="[A-Za-z]{3}" autocomplete="off"></label>
         <label>状态<select id="oStatus"></select></label>
         <label>截止日<input id="oDue" type="date"></label>
       </div>
@@ -99,6 +104,14 @@
     <div id="oList"></div>
   </section>
 </main>
+<div id="copyBox" class="copybox" hidden role="dialog" aria-labelledby="copyBoxTitle">
+  <div class="card">
+    <h2 id="copyBoxTitle">自动复制失败，请手动复制</h2>
+    <p class="sub">文本已全选，按 Ctrl+C（Mac 为 ⌘+C）或长按复制。</p>
+    <textarea id="copyBoxText" rows="12" readonly></textarea>
+    <div class="row" style="margin-top:8px"><button type="button" class="btn pri" id="copyBoxClose">关闭</button></div>
+  </div>
+</div>
 <div id="toast" class="toast" role="status"></div>
 <script src="lib.js"></script>
 <script src="app.js"></script>
