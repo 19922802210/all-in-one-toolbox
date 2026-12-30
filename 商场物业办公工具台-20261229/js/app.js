@@ -33,6 +33,7 @@
   PMUI.guard(document.getElementById('theme-btn'), function () {
     var order = ['auto', 'light', 'dark']; var t = store.get().meta.theme || 'auto';
     App.setTheme(order[(order.indexOf(t) + 1) % 3]);
+    if (current === 'data') App.refresh(); // 让设置页的主题下拉框同步
   });
 
   /* ---------- 顶部提示条 ---------- */
@@ -72,6 +73,16 @@
   App.today = function () { return Core.fmtDate(new Date()); };
 
   store.subscribe(function () { applyTheme(); renderNotice(); });
+
+  /* ---------- 多标签页 ---------- */
+  // 同一浏览器开两个标签页时,原来各自在内存里改、各自整份写盘,后写的会覆盖先写的。
+  // 收到其他标签页的写入后重新读取并重绘;本页处于内存模式(写盘失败)时不自动读取,以免丢掉本页未保存的改动。
+  window.addEventListener('storage', function (e) {
+    if (e.key !== store.KEY || e.storageArea !== storage) return;
+    if (store.state().mode !== 'local') { PMUI.toast('其他标签页修改了数据,但本页处于内存模式,未自动刷新。请先导出备份再刷新页面。', 'error'); return; }
+    store.reload(); App.refresh();
+    PMUI.toast('数据已在其他标签页修改,本页已同步为最新内容', 'info');
+  });
   window.addEventListener('hashchange', goto);
   applyTheme(); renderNotice(); goto();
 })(window);

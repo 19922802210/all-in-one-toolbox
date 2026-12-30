@@ -204,3 +204,173 @@ test('备份提醒', () => {
   assert.equal(C.needBackupReminder({ lastChangeAt: now - D, lastBackupAt: now - 8 * D }, now), true);
   assert.equal(C.needBackupReminder({ lastChangeAt: now - 9 * D, lastBackupAt: now - 8 * D }, now), false);
 });
+
+/* ---------- 2026-12 评审补充 ---------- */
+test('评审:月份天数与闰年', () => {
+  assert.equal(C.daysInMonth('2028-02'), 29);
+  assert.equal(C.daysInMonth('2100-02'), 28); // 整百年非 400 倍数不是闰年
+  assert.equal(C.daysInMonth('2000-02'), 29);
+  assert.equal(C.daysInMonth('2026-04'), 30);
+  assert.equal(C.weekName('2028-02', 29), '二');
+});
+
+test('评审:Excel 日期序列号带时刻不跨天;带时刻的文本可识别', () => {
+  assert.equal(C.normDate(46385.8), '2026-12-29'); // 当天 19:12,原来四舍五入会变成 12-30
+  assert.equal(C.normDate(46385.0000001), '2026-12-29');
+  assert.equal(C.normDate(46385.9999999999), '2026-12-30'); // 浮点误差视为次日 0 点
+  assert.equal(C.normDate('2026/12/29 19:12'), '2026-12-29');
+  assert.equal(C.normDate('2026-12-29T08:00:00'), '2026-12-29');
+  assert.equal(C.normDate('  '), '');
+});
+
+test('评审:夜间抽查默认日期按"当晚"计算', () => {
+  assert.equal(C.nightDate(new Date(2027, 0, 1, 2, 30)), '2026-12-31'); // 元旦凌晨属于跨年夜
+  assert.equal(C.nightDate(new Date(2026, 11, 29, 7, 59)), '2026-12-28');
+  assert.equal(C.nightDate(new Date(2026, 11, 29, 8, 0)), '2026-12-29');
+  assert.equal(C.nightDate(new Date(2026, 11, 29, 23, 0)), '2026-12-29');
+  assert.equal(C.nightDate(new Date(2028, 2, 1, 1, 0)), '2028-02-29');
+});
+
+test('评审:复制上月 31 天到 30 天,报告舍弃格数', () => {
+  const src = { s1: {}, s2: {} };
+  for (let i = 1; i <= 31; i++) { src.s1[i] = 'sw'; src.s2[i] = 'sn'; }
+  const r = C.copyMonthSchedule(src, ['s1', 's2'], '2027-04', C.defaultShiftTypes(), '2027-03');
+  assert.equal(r.cells, 60); assert.equal(r.dropped, 2); assert.deepEqual(r.droppedDays, [31]);
+  assert.deepEqual(r.blankDays, []);
+  assert.equal(r.month.s1[30], 'sw'); assert.equal(r.month.s1[31], undefined);
+});
+
+test('评审:复制上月 28/29 天到 31 天,报告留空日号;悬空班次不复制', () => {
+  const src = { s1: {} };
+  for (let i = 1; i <= 28; i++) src.s1[i] = 'sw';
+  src.s1[5] = 'deleted-shift';
+  const r = C.copyMonthSchedule(src, ['s1'], '2027-03', C.defaultShiftTypes(), '2027-02');
+  assert.deepEqual(r.blankDays, [29, 30, 31]);
+  assert.equal(r.cells, 27); assert.equal(r.invalid, 1); assert.equal(r.month.s1[5], undefined);
+  const leap = C.copyMonthSchedule({ s1: { 29: 'sn' } }, ['s1'], '2028-03', C.defaultShiftTypes(), '2028-02');
+  assert.equal(leap.month.s1[29], 'sn'); assert.deepEqual(leap.blankDays, [30, 31]);
+  // 闰年 2 月 29 日复制到平年的下一个 2 月不会发生(上月必然是 1 月),但 1 月 29-31 日复制到 2 月要丢弃
+  const feb = C.copyMonthSchedule({ s1: { 29: 'sw', 30: 'sw', 31: 'sw', 1: 'sw' } }, ['s1'], '2027-02', C.defaultShiftTypes(), '2027-01');
+  assert.equal(feb.cells, 1); assert.equal(feb.dropped, 3); assert.deepEqual(feb.droppedDays, [29, 30, 31]);
+});
+
+test('评审:删除班次清掉所有月份的引用;删除人员清掉排班和微调', () => {
+  const d = sample();
+  d.schedule['2026-11'] = { s1: { 1: 'sl', 2: 'sw' } };
+  d.adjustments['2026-12'] = { s1: { work: 1, note: 'x' }, s2: { rest: 1, note: 'y' } };
+  assert.deepEqual(C.shiftUsage(d, 'sl'), { cells: 3, months: ['2026-11', '2026-12'] });
+  assert.equal(C.removeShiftType(d, 'sl'), 3);
+  assert.equal(d.shiftTypes.some(t => t.id === 'sl'), false);
+  assert.equal(d.schedule['2026-11'].s1[1], undefined); assert.equal(d.schedule['2026-11'].s1[2], 'sw');
+  const c = C.countShifts(d.schedule['2026-12'], 's1', d.shiftTypes, '2026-12');
+  assert.equal(c.empty, 11); assert.equal(c.leave, 0); // 21-22 日原为请假,变为未排
+  C.removeStaff(d, 's1');
+  assert.equal(d.staff.length, 1); assert.equal(d.schedule['2026-12'].s1, undefined); assert.equal(d.schedule['2026-11'].s1, undefined);
+  assert.equal(d.adjustments['2026-12'].s1, undefined); assert.ok(d.adjustments['2026-12'].s2);
+});
+
+test('评审:导入数据中的悬空引用会被清理,monthHasData 不把悬空格子当数据', () => {
+  const d = sample();
+  d.schedule['2026-12'].s1[23] = 'ghost';     // 不存在的班次
+  d.schedule['2026-12'].s1[32] = 'sw';        // 超出天数
+  d.schedule['2026-12'].gone = { 1: 'sw' };   // 不存在的人员
+  d.schedule['2027-02'] = { s1: { 29: 'sw', 30: 'sn' } };
+  d.adjustments['2026-12'] = { gone: { work: 1, note: 'x' } };
+  d.shiftTypes[0].color = 'red;background-image:url(x)';
+  assert.equal(C.monthHasData({ s1: { 1: 'ghost' } }, d.shiftTypes), false);
+  assert.equal(C.monthHasData({ s1: { 1: 'sw' } }, d.shiftTypes), true);
+  const r = C.normalizeData(C.clone(d));
+  assert.equal(r.schedule['2026-12'].s1[23], undefined);
+  assert.equal(r.schedule['2026-12'].s1[32], undefined);
+  assert.equal(r.schedule['2026-12'].gone, undefined);
+  assert.deepEqual(r.schedule['2027-02'].s1, {});
+  assert.equal(r.adjustments['2026-12'].gone, undefined);
+  assert.equal(r.shiftTypes[0].color, C.DEFAULT_COLOR);
+  // 张三统计不变
+  const c = C.countShifts(r.schedule['2026-12'], 's1', r.shiftTypes, '2026-12');
+  assert.equal(c.attend, 15); assert.equal(c.empty, 9);
+});
+
+test('评审:微调后排班又改,标记需要核对', () => {
+  const d = sample();
+  const auto = C.attendanceRow(d, '2026-12', d.staff[0]).auto;
+  d.adjustments['2026-12'] = { s1: C.makeAdjustment({ work: 1, note: '补记 23 日白班' }, auto) };
+  let z = C.attendanceRow(d, '2026-12', d.staff[0]);
+  assert.equal(z.stale, false); assert.deepEqual(z.warnings, []); assert.equal(z.final.attend, 16);
+  d.schedule['2026-12'].s1[23] = 'sw'; // 之后又在排班表里补上了 23 日白班
+  z = C.attendanceRow(d, '2026-12', d.staff[0]);
+  assert.equal(z.stale, true); assert.equal(z.final.attend, 17); // 不自动改数,只提醒
+  assert.match(z.warnings[0], /核对/);
+  // 旧数据没有 base,不报过时
+  d.adjustments['2026-12'].s1 = { work: 1, note: 'x' };
+  assert.equal(C.attendanceRow(d, '2026-12', d.staff[0]).stale, false);
+  // 合计超过当月天数、出现负数被截断都提示
+  d.adjustments['2026-12'].s1 = { work: 20, rest: -9, note: 'x' };
+  const w = C.attendanceRow(d, '2026-12', d.staff[0]).warnings.join('|');
+  assert.match(w, /超过当月 31 天/); assert.match(w, /小于 0/);
+  assert.match(C.validateAdjustment({ night: 1.5, note: 'a' }).errors[0], /夜班类天数/);
+});
+
+test('评审:档案盒非借出状态清空借出人和日期', () => {
+  const b = C.normalizeBox({ code: ' A1 ', name: 'n', status: '在库', borrower: '张三', borrowDate: '2026-12-01' });
+  assert.equal(b.code, 'A1'); assert.equal(b.borrower, ''); assert.equal(b.borrowDate, '');
+  const k = C.normalizeBox({ code: 'A1', name: 'n', status: '借出', borrower: '张三', borrowDate: '2026-12-01' });
+  assert.equal(k.borrower, '张三');
+  const r = C.parseBoxText('DA-1,合同,A区,在库,李四,2026-12-01,');
+  assert.equal(r.valid.length, 1); assert.equal(r.valid[0].borrower, ''); assert.equal(r.valid[0].borrowDate, '');
+  const m = C.mergeBoxes([], [{ code: 'X', name: 'n', status: '已整改', borrower: '张三', borrowDate: '2026-12-01' }], 'skip');
+  assert.equal(m.boxes[0].borrower, '');
+});
+
+test('评审:批量导入行号对应原文(含空行)、BOM、引号字段、中文逗号、表头带星号', () => {
+  const txt = '\uFEFF编号*,名称*,状态\n\nDA-1,"示例公司,合同",在库\n\n\nDA-2,,在库\r\nDA-3,"带""引号""的名称",借出\n';
+  const r = C.parseBoxText(txt);
+  assert.equal(r.header, true);
+  assert.equal(r.valid.length, 1);
+  assert.equal(r.valid[0].name, '示例公司,合同');
+  assert.equal(r.errors.length, 2);
+  assert.equal(r.errors[0].line, 6); assert.match(r.errors[0].reason, /名称不能为空/);
+  assert.equal(r.errors[1].line, 7); assert.match(r.errors[1].reason, /借出人/);
+  assert.deepEqual(C.splitLine('a,"b,c",d', /,/), ['a', 'b,c', 'd']);
+  const cn = C.parseBoxText('DA-5,示例公司台账,B区,需整改');
+  assert.equal(cn.valid[0].status, '待整改');
+  const cn2 = C.parseBoxText('DA-6，示例公司台账，B区，在库');
+  assert.equal(cn2.valid[0].code, 'DA-6');
+});
+
+test('评审:导入时去掉防公式注入的前导单引号', () => {
+  const r = C.parseBoxRows([['编号', '名称', '备注'], ['A1', "'=示例", "'-备注"]]);
+  assert.equal(r.valid[0].name, '=示例'); assert.equal(r.valid[0].remark, '-备注');
+  assert.equal(C.unescapeCell("'abc"), "'abc"); // 普通单引号开头不动
+});
+
+test('评审:抽查点位重名不会把同一条记录复制成两行', () => {
+  const pts = [{ id: 'p1', name: '东门' }, { id: 'p2', name: '东门' }];
+  const old = [{ slot: '22:00-23:00', point: '东门', situation: '正常', action: '', inspector: '张三' }];
+  const rows = C.buildInspectionRows(['22:00-23:00', '22:00-23:00'], pts, old);
+  assert.equal(rows.length, 1); assert.equal(rows[0].situation, '正常');
+});
+
+test('评审:备份深层结构校验', () => {
+  const ok = C.demoData('2026-12');
+  const cases = [
+    [o => { o.version = 0.5; }, /版本号无效/],
+    [o => { o.staff.push({ id: 's1', name: '重复' }); }, /人员 id 重复/],
+    [o => { o.shiftTypes.push(C.clone(o.shiftTypes[0])); }, /班次 id 重复/],
+    [o => { o.schedule['2026-12'].s1 = 'abc'; }, /数据类型不对/],
+    [o => { o.schedule['2026-12'].s1[1] = 5; }, /班次值类型不对/],
+    [o => { o.adjustments = { '2026-12': { s1: { work: '1' } } }; }, /不是数字/],
+    [o => { o.adjustments = { bad: {} }; }, /月份键无效/],
+    [o => { o.boxes.push(C.clone(o.boxes[0])); }, /档案盒编号重复/],
+    [o => { o.inspection.records['2026-12-01'] = { rows: 'x' }; }, /结构不对/],
+    [o => { o.inspection.points.push({ id: 'x' }); }, /缺少名称/],
+    [o => { o.inspection.slots.push(''); }, /时间段/],
+    [o => { o.meta = 'x'; }, /meta/]
+  ];
+  for (const [mut, re] of cases) {
+    const o = C.clone(ok); mut(o);
+    const v = C.validateBackup(o);
+    assert.equal(v.ok, false, String(mut)); assert.match(v.errors.join('|'), re);
+  }
+  assert.equal(C.validateBackup(ok).ok, true);
+});

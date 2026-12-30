@@ -87,6 +87,7 @@ table.tbl { border-collapse: collapse; width: 100%; }
 .sched th.wk, .sched td.wk-empty { background: var(--weekend); }
 .sched td.cell:hover { outline: 2px solid var(--primary); outline-offset: -2px; }
 .sched .stat { min-width: 52px; font-variant-numeric: tabular-nums; }
+.warn-text { color: var(--danger); font-size: 13px; }
 .tbl tr.adjusted td { background: color-mix(in srgb, var(--warn) 12%, var(--card)); }
 .tbl textarea { width: 100%; min-width: 120px; border: 1px solid var(--border); border-radius: 4px; background: var(--card); color: var(--text); font: inherit; padding: 4px; resize: none; overflow: hidden; }
 

@@ -11,6 +11,9 @@
   var KIND_NAME = { work: '白班类', night: '夜班类', rest: '休息', leave: '请假' };
   var STAT_KEYS = ['work', 'night', 'rest', 'leave'];
   var BACKUP_DAYS = 7;
+  var NIGHT_CUTOFF_HOUR = 8; // 夜间抽查:凌晨 0 点到 8 点前打开,默认算作前一天晚上的夜班
+  var DEFAULT_COLOR = '#b0bec5';
+  var STAT_LABEL = { work: '白班类天数', night: '夜班类天数', rest: '休息天数', leave: '请假天数' };
 
   /* ---------- 通用 ---------- */
   var idSeq = 0;
@@ -48,18 +51,30 @@
     var m = +s.slice(5, 7), d = +s.slice(8, 10);
     return m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(ym);
   }
+  // 夜间抽查的"当晚"日期:凌晨(0 点到 cutoff 点前)属于前一天开始的夜班
+  function nightDate(now, cutoff) {
+    var c = cutoff === undefined ? NIGHT_CUTOFF_HOUR : cutoff;
+    var d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (now.getHours() < c) d.setDate(d.getDate() - 1);
+    return fmtDate(d);
+  }
+  function isColor(c) { return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c); }
   function isYm(s) { return typeof s === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s); }
   // 把多种日期写法规范为 YYYY-MM-DD,失败返回 null;支持 Excel 序列号
+  // Excel 序列号带小数表示当天的时刻(如 46385.8 = 当天 19:12),取整数部分才是日期;
+  // 用四舍五入会把下午的时间算到第二天。加一个极小量抵消浮点误差。
   function normDate(v) {
     if (v === null || v === undefined || v === '') return '';
     if (typeof v === 'number' && isFinite(v)) {
       if (v < 20000 || v > 80000) return null;
-      var t = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000);
+      var t = new Date(Date.UTC(1899, 11, 30) + Math.floor(v + 1e-6) * 86400000);
       return t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate());
     }
     var s = String(v).trim();
+    if (s === '') return '';
     if (/^\d{5}$/.test(s)) return normDate(+s);
-    var m = s.match(/^(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})日?$/);
+    // 允许带时刻的写法(从 Excel 复制日期时间单元格),时刻部分忽略
+    var m = s.match(/^(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})日?(?:[\sT]+\d{1,2}:\d{2}(?::\d{2})?)?$/);
     if (!m) return null;
     var r = m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]);
     return isDateStr(r) ? r : null;
@@ -140,19 +155,82 @@
     return r;
   }
 
-  // 复制上月:按日号对应,目标月没有的日号丢弃;只复制 staffIds 里的人
-  function copyMonthSchedule(fromMonth, staffIds, toYm) {
-    var n = daysInMonth(toYm); var out = {}; var cells = 0;
+  // 复制上月:按日号对应;只复制 staffIds 里的人。
+  // - 源月有、目标月没有的日号(如 31 日复制到 30 天的月)丢弃,计入 dropped(格数)与 droppedDays;
+  // - 目标月有、源月没有的日号(如 28 天的 2 月复制到 3 月的 29-31 日)留空,列在 blankDays;
+  // - 传入 types 时,引用了不存在班次的格子不复制,计入 invalid。
+  function copyMonthSchedule(fromMonth, staffIds, toYm, types, fromYm) {
+    var n = daysInMonth(toYm); var out = {}; var cells = 0, dropped = 0, invalid = 0; var droppedDays = {};
     staffIds.forEach(function (id) {
       var src = (fromMonth && fromMonth[id]) || {}; var row = {};
-      for (var d = 1; d <= n; d++) if (src[d]) { row[d] = src[d]; cells += 1; }
+      Object.keys(src).forEach(function (k) {
+        var d = +k, v = src[k];
+        if (!v) return;
+        if (types && !shiftById(types, v)) { invalid += 1; return; }
+        if (!(d >= 1 && d <= n)) { dropped += 1; droppedDays[d] = true; return; }
+        row[d] = v; cells += 1;
+      });
       out[id] = row;
     });
-    return { month: out, cells: cells };
+    var blankDays = [];
+    if (fromYm) for (var d = daysInMonth(fromYm) + 1; d <= n; d++) blankDays.push(d);
+    return { month: out, cells: cells, dropped: dropped, droppedDays: Object.keys(droppedDays).map(Number).sort(function (a, b) { return a - b; }), blankDays: blankDays, invalid: invalid };
   }
-  function monthHasData(monthSched) {
+  // 传入 types 时只算引用了现有班次的格子(悬空引用不算"有数据")
+  function monthHasData(monthSched, types) {
     if (!monthSched) return false;
-    return Object.keys(monthSched).some(function (id) { return Object.keys(monthSched[id] || {}).length > 0; });
+    return Object.keys(monthSched).some(function (id) {
+      var row = monthSched[id] || {};
+      return Object.keys(row).some(function (k) { return row[k] && (!types || shiftById(types, row[k])); });
+    });
+  }
+  // 统计某班次在所有月份被引用的格数
+  function shiftUsage(data, shiftId) {
+    var used = 0, months = {};
+    Object.keys(data.schedule || {}).forEach(function (ym) {
+      var m = data.schedule[ym] || {};
+      Object.keys(m).forEach(function (sid) { var r = m[sid] || {}; Object.keys(r).forEach(function (k) { if (r[k] === shiftId) { used += 1; months[ym] = true; } }); });
+    });
+    return { cells: used, months: Object.keys(months).sort() };
+  }
+  // 删除班次:同时清掉所有月份引用它的格子,避免留下悬空引用
+  function removeShiftType(data, shiftId) {
+    data.shiftTypes = data.shiftTypes.filter(function (t) { return t.id !== shiftId; });
+    var n = 0;
+    Object.keys(data.schedule || {}).forEach(function (ym) {
+      var m = data.schedule[ym] || {};
+      Object.keys(m).forEach(function (sid) { var r = m[sid] || {}; Object.keys(r).forEach(function (k) { if (r[k] === shiftId) { delete r[k]; n += 1; } }); });
+    });
+    return n;
+  }
+  // 删除人员:同时删除其各月排班与考勤微调
+  function removeStaff(data, staffId) {
+    data.staff = data.staff.filter(function (s) { return s.id !== staffId; });
+    Object.keys(data.schedule || {}).forEach(function (k) { if (data.schedule[k]) delete data.schedule[k][staffId]; });
+    Object.keys(data.adjustments || {}).forEach(function (k) { if (data.adjustments[k]) delete data.adjustments[k][staffId]; });
+  }
+  // 清理悬空数据:不存在的人员/班次、超出当月天数的日号、非法颜色。返回清理掉的条目数。
+  function cleanData(data) {
+    var removed = 0;
+    var staffIds = {}; (data.staff || []).forEach(function (s) { staffIds[s.id] = true; });
+    (data.shiftTypes || []).forEach(function (t) { if (!isColor(t.color)) { t.color = DEFAULT_COLOR; } });
+    Object.keys(data.schedule || {}).forEach(function (ym) {
+      var m = data.schedule[ym]; if (!isObj(m)) { delete data.schedule[ym]; return; }
+      var n = daysInMonth(ym);
+      Object.keys(m).forEach(function (sid) {
+        if (!staffIds[sid] || !isObj(m[sid])) { removed += isObj(m[sid]) ? Object.keys(m[sid]).length : 1; delete m[sid]; return; }
+        var r = m[sid];
+        Object.keys(r).forEach(function (k) {
+          var d = +k;
+          if (!(String(d) === k && d >= 1 && d <= n) || !shiftById(data.shiftTypes, r[k])) { delete r[k]; removed += 1; }
+        });
+      });
+    });
+    Object.keys(data.adjustments || {}).forEach(function (ym) {
+      var a = data.adjustments[ym]; if (!isObj(a)) { delete data.adjustments[ym]; return; }
+      Object.keys(a).forEach(function (sid) { if (!staffIds[sid]) { delete a[sid]; removed += 1; } });
+    });
+    return removed;
   }
 
   /* ---------- 考勤 ---------- */
@@ -161,26 +239,41 @@
     STAT_KEYS.forEach(function (k) {
       var v = adj[k];
       if (v === undefined || v === null || v === '' || v === 0) return;
-      if (typeof v !== 'number' || !isFinite(v) || Math.floor(v) !== v) errs.push(k + ' 必须是整数');
-      else if (Math.abs(v) > 31) errs.push(k + ' 超出范围(-31 到 31)');
+      if (typeof v !== 'number' || !isFinite(v) || Math.floor(v) !== v) errs.push(STAT_LABEL[k] + '必须是整数');
+      else if (Math.abs(v) > 31) errs.push(STAT_LABEL[k] + '超出范围(-31 到 31)');
       else any = true;
     });
     if (any && !String(adj.note || '').trim()) errs.push('有微调时必须填写标注');
     return { ok: errs.length === 0, errors: errs, hasAdjust: any };
   }
+  // 保存微调时一并记下当时的排班自动值(base),之后排班再改时可以发现"微调可能已过时"
+  function makeAdjustment(input, auto) {
+    var adj = { note: String(input.note || '').trim() };
+    STAT_KEYS.forEach(function (k) { adj[k] = +input[k] || 0; });
+    adj.base = {}; STAT_KEYS.forEach(function (k) { adj.base[k] = auto[k]; });
+    return adj;
+  }
   function attendanceRow(data, ym, staff) {
     var auto = countShifts(data.schedule[ym], staff.id, data.shiftTypes, ym);
     var adj = ((data.adjustments || {})[ym] || {})[staff.id] || {};
-    var fin = {};
-    STAT_KEYS.forEach(function (k) { fin[k] = Math.max(0, auto[k] + (+adj[k] || 0)); });
+    var fin = {}; var clamped = false;
+    STAT_KEYS.forEach(function (k) { var v = auto[k] + (+adj[k] || 0); if (v < 0) clamped = true; fin[k] = Math.max(0, v); });
     fin.attend = fin.work + fin.night;
     var adjOut = {};
     STAT_KEYS.forEach(function (k) { adjOut[k] = +adj[k] || 0; });
+    var adjusted = STAT_KEYS.some(function (k) { return adjOut[k] !== 0; });
+    // 微调后排班又改过:自动值与保存微调时的 base 不同(旧数据没有 base,无法判断,视为未变)
+    var stale = adjusted && isObj(adj.base) && STAT_KEYS.some(function (k) { return +adj.base[k] !== auto[k]; });
+    var total = fin.work + fin.night + fin.rest + fin.leave;
+    var warnings = [];
+    if (stale) warnings.push('微调保存后排班又有改动,请核对微调是否仍需要');
+    if (total > daysInMonth(ym)) warnings.push('最终天数合计 ' + total + ' 天,超过当月 ' + daysInMonth(ym) + ' 天');
+    if (adjusted && clamped) warnings.push('微调后有项目小于 0,已按 0 计');
     return {
       staffId: staff.id, name: staff.name,
       auto: { work: auto.work, night: auto.night, rest: auto.rest, leave: auto.leave, attend: auto.attend, empty: auto.empty },
       adj: adjOut, note: adj.note || '', final: fin,
-      adjusted: STAT_KEYS.some(function (k) { return adjOut[k] !== 0; })
+      adjusted: adjusted, stale: stale, warnings: warnings
     };
   }
   function attendance(data, ym) { return data.staff.map(function (s) { return attendanceRow(data, ym, s); }); }
@@ -209,6 +302,14 @@
   }
 
   /* ---------- 档案盒 ---------- */
+  // 规范化:去首尾空格;非"借出"状态不保留借出人和借出日期(否则会出现"在库但有借出人"的矛盾记录)
+  function normalizeBox(b) {
+    var r = {};
+    ['code', 'name', 'location', 'status', 'borrower', 'borrowDate', 'remark'].forEach(function (k) { r[k] = String(b[k] === undefined || b[k] === null ? '' : b[k]).trim(); });
+    if (b.id) r.id = b.id;
+    if (r.status !== '借出') { r.borrower = ''; r.borrowDate = ''; }
+    return r;
+  }
   function validateBox(b) {
     var errs = [];
     if (!String(b.code || '').trim()) errs.push('编号不能为空');
@@ -233,33 +334,43 @@
   var FIELD_ORDER = ['code', 'name', 'location', 'status', 'borrower', 'borrowDate', 'remark'];
   var STATUS_ALIAS = { '在库': '在库', '入库': '在库', '借出': '借出', '已借出': '借出', '待整改': '待整改', '需整改': '待整改', '已整改': '已整改', '整改完成': '已整改' };
 
+  // 去掉导出时为防公式注入加的前导单引号(见 xlsx-export.js safeText)
+  function unescapeCell(v) {
+    if (typeof v !== 'string') return v;
+    return /^'[=+\-@]/.test(v) ? v.slice(1) : v;
+  }
+  function cellStr(c) { return String(c === undefined || c === null ? '' : c).replace(/^\uFEFF/, '').trim(); }
   function headerMap(row) {
     var map = {}; var hit = 0;
     row.forEach(function (c, i) {
-      var s = String(c === undefined || c === null ? '' : c).trim();
+      var s = cellStr(c).replace(/[\s*]/g, '');
       FIELD_ORDER.forEach(function (f) { if (HEADER_ALIAS[f].indexOf(s) >= 0 && map[f] === undefined) { map[f] = i; hit += 1; } });
     });
     return hit >= 2 ? map : null; // 至少命中两列才认为是表头
   }
   // rows: 二维数组(文本解析或 Excel 读出)。返回 {valid, errors:[{line, reason}], total}
+  // line 为原始行号(从 1 起,空行也计数),便于对照粘贴内容或 Excel 行号
   function parseBoxRows(rows) {
-    var out = { valid: [], errors: [], total: 0 };
-    var list = (rows || []).filter(function (r) { return Array.isArray(r) && r.some(function (c) { return String(c === undefined || c === null ? '' : c).trim() !== ''; }); });
+    var out = { valid: [], errors: [], total: 0, header: false };
+    var list = [];
+    (rows || []).forEach(function (r, i) {
+      if (Array.isArray(r) && r.some(function (c) { return cellStr(c) !== ''; })) list.push({ r: r, line: i + 1 });
+    });
     if (!list.length) return out;
-    var map = headerMap(list[0]); var start = 0;
-    if (map) start = 1; else { map = {}; FIELD_ORDER.forEach(function (f, i) { map[f] = i; }); }
+    var map = headerMap(list[0].r); var start = 0;
+    if (map) { start = 1; out.header = true; } else { map = {}; FIELD_ORDER.forEach(function (f, i) { map[f] = i; }); }
     var seen = {};
     for (var i = start; i < list.length; i++) {
-      var r = list[i]; var line = i + 1; out.total += 1;
-      var get = function (f) { var v = map[f] === undefined ? '' : r[map[f]]; return v === undefined || v === null ? '' : v; };
+      var r = list[i].r; var line = list[i].line; out.total += 1;
+      var get = function (f) { var v = map[f] === undefined ? '' : r[map[f]]; v = v === undefined || v === null ? '' : unescapeCell(v); return typeof v === 'string' ? v.replace(/^\uFEFF/, '') : v; };
       var statusRaw = String(get('status')).trim();
       var status = statusRaw === '' ? '在库' : STATUS_ALIAS[statusRaw];
       var dateRaw = get('borrowDate'); var date = normDate(dateRaw);
-      var box = {
-        code: String(get('code')).trim(), name: String(get('name')).trim(), location: String(get('location')).trim(),
-        status: status || statusRaw, borrower: String(get('borrower')).trim(), borrowDate: date === null ? String(dateRaw) : date,
-        remark: String(get('remark')).trim()
-      };
+      var box = normalizeBox({
+        code: get('code'), name: get('name'), location: get('location'),
+        status: status || statusRaw, borrower: get('borrower'), borrowDate: date === null ? String(dateRaw) : date,
+        remark: get('remark')
+      });
       var errs = validateBox(box);
       if (box.code && seen[box.code]) errs.push('编号与第 ' + seen[box.code] + ' 行重复');
       if (errs.length) out.errors.push({ line: line, reason: errs.join(';'), raw: r.join(' | ') });
@@ -267,10 +378,27 @@
     }
     return out;
   }
+  // 按 CSV 规则拆一行:支持英文双引号包裹(字段内可含分隔符,"" 表示一个引号)
+  function splitLine(line, sep) {
+    var out = [], cur = '', q = false;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line[i];
+      if (q) {
+        if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+        else cur += ch;
+      } else if (ch === '"' && cur.trim() === '') { q = true; cur = ''; }
+      else if (sep.test(ch)) { out.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out;
+  }
+  // 制表符(从 Excel 复制)优先;没有制表符时按英文/中文逗号分隔(CSV)
   function parseBoxText(text) {
-    var lines = String(text || '').replace(/\r/g, '').split('\n');
+    var lines = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
     var hasTab = lines.some(function (l) { return l.indexOf('\t') >= 0; });
-    var rows = lines.map(function (l) { return hasTab ? l.split('\t') : l.split(/[,\uFF0C]/); });
+    var sep = hasTab ? /\t/ : /[,\uFF0C]/;
+    var rows = lines.map(function (l) { return splitLine(l, sep); });
     return parseBoxRows(rows);
   }
   // mode: 'skip' | 'overwrite'(按编号)
@@ -279,8 +407,8 @@
     incoming.forEach(function (b) {
       var idx = -1;
       for (var i = 0; i < boxes.length; i++) if (boxes[i].code === b.code) { idx = i; break; }
-      if (idx < 0) { boxes.push(Object.assign({ id: genId('b') }, b)); added += 1; }
-      else if (mode === 'overwrite') { boxes[idx] = Object.assign({}, b, { id: boxes[idx].id }); overwritten += 1; }
+      if (idx < 0) { boxes.push(Object.assign({ id: genId('b') }, normalizeBox(b))); added += 1; }
+      else if (mode === 'overwrite') { boxes[idx] = Object.assign({}, normalizeBox(b), { id: boxes[idx].id }); overwritten += 1; }
       else skipped += 1;
     });
     return { boxes: boxes, added: added, skipped: skipped, overwritten: overwritten };
@@ -306,9 +434,12 @@
   function buildInspectionRows(slots, points, existing) {
     var old = existing || []; var used = {}; var rows = [];
     var key = function (s, p) { return s + '\u0001' + p; };
-    var map = {}; old.forEach(function (r, i) { map[key(r.slot, r.point)] = i; });
-    slots.forEach(function (s) {
-      points.forEach(function (p) {
+    var map = {}; old.forEach(function (r, i) { if (map[key(r.slot, r.point)] === undefined) map[key(r.slot, r.point)] = i; });
+    var seenPt = {}, seenSlot = {};
+    // 重名点位/时间段只生成一行,避免同一条已填内容被复制到两行
+    var pts = points.filter(function (p) { if (seenPt[p.name]) return false; seenPt[p.name] = true; return true; });
+    slots.filter(function (s) { if (seenSlot[s]) return false; seenSlot[s] = true; return true; }).forEach(function (s) {
+      pts.forEach(function (p) {
         var i = map[key(s, p.name)];
         if (i !== undefined) { rows.push(Object.assign(emptyRow(s, p.name), old[i])); used[i] = true; }
         else rows.push(emptyRow(s, p.name));
@@ -333,33 +464,75 @@
     var e = [];
     if (!isObj(o)) return { ok: false, errors: ['文件内容不是有效的数据对象'] };
     if (typeof o.version !== 'number') e.push('缺少版本号 version');
-    else if (o.version > DATA_VERSION) e.push('数据版本 ' + o.version + ' 高于当前支持的版本 ' + DATA_VERSION);
-    else if (o.version < 1) e.push('版本号无效');
+    else if (o.version > DATA_VERSION) e.push('数据版本 ' + o.version + ' 高于当前支持的版本 ' + DATA_VERSION + ',请升级工具后再导入');
+    else if (o.version < 1 || Math.floor(o.version) !== o.version) e.push('版本号无效');
     var chk = function (name, isArr) { if (isArr ? !Array.isArray(o[name]) : !isObj(o[name])) e.push('字段 ' + name + ' 缺失或类型不对'); };
     chk('staff', true); chk('shiftTypes', true); chk('schedule'); chk('boxes', true); chk('inspection');
     if (isObj(o.adjustments) === false && o.adjustments !== undefined) e.push('字段 adjustments 类型不对');
-    if (Array.isArray(o.staff)) o.staff.forEach(function (s, i) { if (!isObj(s) || !s.id || !String(s.name || '').trim()) e.push('人员第 ' + (i + 1) + ' 项缺少 id 或姓名'); });
+    var isStrId = function (x) { return (typeof x === 'string' && x !== '') || (typeof x === 'number' && isFinite(x)); };
+    var dupCheck = function (list, keyFn, label) {
+      var seen = {}; list.forEach(function (x) { var k = isObj(x) ? keyFn(x) : undefined; if (k === undefined || k === '') return; if (seen[k]) e.push(label + '重复:' + k); seen[k] = true; });
+    };
+    if (Array.isArray(o.staff)) {
+      o.staff.forEach(function (s, i) { if (!isObj(s) || !isStrId(s.id) || !String(s.name || '').trim()) e.push('人员第 ' + (i + 1) + ' 项缺少 id 或姓名'); });
+      dupCheck(o.staff, function (s) { return s.id; }, '人员 id ');
+    }
     if (Array.isArray(o.shiftTypes)) {
       if (!o.shiftTypes.length) e.push('班次类型不能为空');
       o.shiftTypes.forEach(function (t, i) {
-        if (!isObj(t) || !t.id || !String(t.name || '').trim() || KINDS.indexOf(t.kind) < 0) e.push('班次第 ' + (i + 1) + ' 项缺少 id/名称或统计类别无效');
+        if (!isObj(t) || !isStrId(t.id) || !String(t.name || '').trim() || KINDS.indexOf(t.kind) < 0) e.push('班次第 ' + (i + 1) + ' 项缺少 id/名称或统计类别无效');
       });
+      dupCheck(o.shiftTypes, function (t) { return t.id; }, '班次 id ');
     }
-    if (isObj(o.schedule)) Object.keys(o.schedule).forEach(function (ym) { if (!isYm(ym) || !isObj(o.schedule[ym])) e.push('排班月份键无效:' + ym); });
-    if (Array.isArray(o.boxes)) o.boxes.forEach(function (b, i) { if (!isObj(b) || BOX_STATUS.indexOf(b.status) < 0 || !b.code) e.push('档案盒第 ' + (i + 1) + ' 项编号缺失或状态无效'); });
+    if (isObj(o.schedule)) Object.keys(o.schedule).forEach(function (ym) {
+      var m = o.schedule[ym];
+      if (!isYm(ym) || !isObj(m)) { e.push('排班月份键无效:' + ym); return; }
+      Object.keys(m).forEach(function (sid) {
+        if (!isObj(m[sid])) { e.push('排班 ' + ym + ' 中人员 ' + sid + ' 的数据类型不对'); return; }
+        Object.keys(m[sid]).forEach(function (d) { if (typeof m[sid][d] !== 'string') e.push('排班 ' + ym + ' 第 ' + d + ' 日的班次值类型不对'); });
+      });
+    });
+    if (isObj(o.adjustments)) Object.keys(o.adjustments).forEach(function (ym) {
+      var a = o.adjustments[ym];
+      if (!isYm(ym) || !isObj(a)) { e.push('考勤微调月份键无效:' + ym); return; }
+      Object.keys(a).forEach(function (sid) {
+        if (!isObj(a[sid])) { e.push('考勤微调 ' + ym + ' 中人员 ' + sid + ' 的数据类型不对'); return; }
+        STAT_KEYS.forEach(function (k) { var v = a[sid][k]; if (v !== undefined && (typeof v !== 'number' || !isFinite(v))) e.push('考勤微调 ' + ym + ' 的 ' + STAT_LABEL[k] + ' 不是数字'); });
+      });
+    });
+    if (Array.isArray(o.boxes)) {
+      o.boxes.forEach(function (b, i) { if (!isObj(b) || BOX_STATUS.indexOf(b.status) < 0 || !String(b.code || '').trim()) e.push('档案盒第 ' + (i + 1) + ' 项编号缺失或状态无效'); });
+      dupCheck(o.boxes, function (b) { return String(b.code || '').trim(); }, '档案盒编号');
+    }
     if (isObj(o.inspection)) {
-      if (!Array.isArray(o.inspection.points) || !Array.isArray(o.inspection.slots) || !isObj(o.inspection.records)) e.push('抽查数据结构不完整');
-      else Object.keys(o.inspection.records).forEach(function (d) { if (!isDateStr(d)) e.push('抽查日期键无效:' + d); });
+      var ins = o.inspection;
+      if (!Array.isArray(ins.points) || !Array.isArray(ins.slots) || !isObj(ins.records)) e.push('抽查数据结构不完整');
+      else {
+        ins.points.forEach(function (p, i) { if (!isObj(p) || !String(p.name || '').trim()) e.push('抽查点位第 ' + (i + 1) + ' 项缺少名称'); });
+        ins.slots.forEach(function (s, i) { if (typeof s !== 'string' || !s.trim()) e.push('时间段第 ' + (i + 1) + ' 项无效'); });
+        Object.keys(ins.records).forEach(function (d) {
+          if (!isDateStr(d)) { e.push('抽查日期键无效:' + d); return; }
+          var rec = ins.records[d];
+          if (!isObj(rec) || !Array.isArray(rec.rows) || rec.rows.some(function (r) { return !isObj(r); })) e.push('抽查记录 ' + d + ' 的结构不对');
+        });
+      }
     }
-    return { ok: e.length === 0, errors: e.slice(0, 20) };
+    if (o.meta !== undefined && !isObj(o.meta)) e.push('字段 meta 类型不对');
+    return { ok: e.length === 0, errors: e.slice(0, 20), total: e.length };
   }
-  // 补全缺省字段,返回可用数据
+  // 补全缺省字段并清理悬空引用,返回可用数据
   function normalizeData(o) {
     var base = emptyData();
     var r = Object.assign({}, base, o);
     r.adjustments = o.adjustments || {};
     r.meta = Object.assign({}, base.meta, o.meta || {});
+    if (['auto', 'light', 'dark'].indexOf(r.meta.theme) < 0) r.meta.theme = 'auto';
     r.version = DATA_VERSION;
+    r.staff.forEach(function (s) { s.id = String(s.id); });
+    r.shiftTypes.forEach(function (t) { t.id = String(t.id); });
+    if (r.inspection && Array.isArray(r.inspection.points)) r.inspection.points.forEach(function (p) { p.id = p.id ? String(p.id) : genId('p'); p.name = String(p.name).trim(); });
+    r.boxes = r.boxes.map(function (b) { var n = normalizeBox(b); n.id = b.id ? String(b.id) : genId('b'); return n; });
+    cleanData(r);
     return r;
   }
   function needBackupReminder(meta, now) {
@@ -370,14 +543,17 @@
   }
 
   return {
-    DATA_VERSION: DATA_VERSION, BOX_STATUS: BOX_STATUS, KINDS: KINDS, KIND_NAME: KIND_NAME, STAT_KEYS: STAT_KEYS, BACKUP_DAYS: BACKUP_DAYS,
-    genId: genId, pad: pad, clone: clone, isObj: isObj,
+    DATA_VERSION: DATA_VERSION, BOX_STATUS: BOX_STATUS, KINDS: KINDS, KIND_NAME: KIND_NAME, STAT_KEYS: STAT_KEYS, STAT_LABEL: STAT_LABEL, BACKUP_DAYS: BACKUP_DAYS,
+    NIGHT_CUTOFF_HOUR: NIGHT_CUTOFF_HOUR, DEFAULT_COLOR: DEFAULT_COLOR,
+    genId: genId, pad: pad, clone: clone, isObj: isObj, isColor: isColor,
     daysInMonth: daysInMonth, weekday: weekday, weekName: weekName, shiftMonth: shiftMonth, prevMonth: prevMonth, ymOf: ymOf, dayOf: dayOf,
-    fmtDate: fmtDate, isDateStr: isDateStr, isYm: isYm, normDate: normDate,
+    fmtDate: fmtDate, isDateStr: isDateStr, isYm: isYm, normDate: normDate, nightDate: nightDate,
     defaultShiftTypes: defaultShiftTypes, defaultPoints: defaultPoints, defaultSlots: defaultSlots, emptyData: emptyData, demoData: demoData,
     shiftById: shiftById, nextShiftId: nextShiftId, countShifts: countShifts, copyMonthSchedule: copyMonthSchedule, monthHasData: monthHasData,
-    validateAdjustment: validateAdjustment, attendanceRow: attendanceRow, attendance: attendance, dutyOn: dutyOn, monthOverview: monthOverview,
-    validateBox: validateBox, parseBoxRows: parseBoxRows, parseBoxText: parseBoxText, mergeBoxes: mergeBoxes, filterBoxes: filterBoxes, boxStats: boxStats,
+    shiftUsage: shiftUsage, removeShiftType: removeShiftType, removeStaff: removeStaff, cleanData: cleanData,
+    validateAdjustment: validateAdjustment, makeAdjustment: makeAdjustment, attendanceRow: attendanceRow, attendance: attendance, dutyOn: dutyOn, monthOverview: monthOverview,
+    normalizeBox: normalizeBox, validateBox: validateBox, parseBoxRows: parseBoxRows, parseBoxText: parseBoxText, splitLine: splitLine, unescapeCell: unescapeCell,
+    mergeBoxes: mergeBoxes, filterBoxes: filterBoxes, boxStats: boxStats,
     buildInspectionRows: buildInspectionRows, inspectionDone: inspectionDone, recentInspections: recentInspections,
     validateBackup: validateBackup, normalizeData: normalizeData, needBackupReminder: needBackupReminder
   };

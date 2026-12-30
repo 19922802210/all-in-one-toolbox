@@ -43,11 +43,14 @@
     guard(b, handler);
     return b;
   }
+  // 同步处理函数执行完立即恢复按钮的话,双击的第二下仍会再执行一次(如重复导出、重复下载),
+  // 所以完成后再冷却一小段时间才恢复。
+  var COOLDOWN_MS = 400;
   function guard(b, handler) {
     b.addEventListener('click', function (e) {
-      if (b.disabled || b.dataset.busy) return;
+      if (b.disabled || b.dataset.busy) { e.stopImmediatePropagation(); return; }
       b.dataset.busy = '1'; b.disabled = true;
-      var done = function () { delete b.dataset.busy; b.disabled = false; };
+      var done = function () { setTimeout(function () { delete b.dataset.busy; b.disabled = false; }, COOLDOWN_MS); };
       var fail = function (err) { console.error(err); toast('操作失败:' + (err && err.message || err), 'error'); done(); };
       try {
         var r = handler(e);
@@ -155,5 +158,5 @@
   }
 
   root.PMUI = { h: h, clear: clear, toast: toast, button: button, guard: guard, loadingBlock: loadingBlock, emptyBlock: emptyBlock, errorBlock: errorBlock,
-    modal: modal, confirm: confirmBox, download: download, downloadXlsx: downloadXlsx, readFile: readFile, monthBar: monthBar, field: field, shiftChip: shiftChip, moveItem: moveItem };
+    COOLDOWN_MS: COOLDOWN_MS, modal: modal, confirm: confirmBox, download: download, downloadXlsx: downloadXlsx, readFile: readFile, monthBar: monthBar, field: field, shiftChip: shiftChip, moveItem: moveItem };
 })(window);
