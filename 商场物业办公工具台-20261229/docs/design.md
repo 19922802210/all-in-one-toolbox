@@ -23,7 +23,7 @@ UMD:`(function(root,f){ if(typeof module==='object'&&module.exports) module.expo
 {
   version: 1,
   staff: [{id, name}],                      // 数组顺序即显示顺序
-  shiftTypes: [{id, name, color, kind}],    // kind: work|night|rest|leave;数组顺序即点击循环顺序
+  shiftTypes: [{id, name, color, kind, abbr?}],    // kind: work|night|rest|leave;数组顺序即点击循环顺序;abbr 可选,格子显示的 1-2 个字(第二轮新增,缺省取名称首字,数据版本仍为 1)
   schedule: { "2026-12": { <staffId>: { "1": <shiftId>, "2": ... } } },
   adjustments: { "2026-12": { <staffId>: { work, night, rest, leave, note, base } } }, // 数值为天数增减;base 为保存时的自动值快照(2026-12 评审新增,用于"请核对"提示)
   boxes: [{id, code, name, location, status, borrower, borrowDate, remark}],
