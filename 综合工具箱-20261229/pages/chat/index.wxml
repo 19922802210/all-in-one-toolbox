@@ -35,15 +35,16 @@
             <view class="thinking" wx:elif="{{item.streaming}}">思考中…</view>
           </block>
         </view>
-        <view class="note" wx:if="{{item.degraded}}">已降级整段</view>
+        <view class="note" wx:if="{{item.degraded}}">当前环境不支持流式，已整段返回</view>
+        <view class="note" wx:if="{{item.interrupted}}">已中断：长时间没有收到新内容，已保留收到的部分</view>
         <view class="note" wx:if="{{item.stopped}}">已停止（服务端可能仍在生成）{{item.content ? '' : '，没有生成内容'}}</view>
         <view class="err" wx:if="{{item.error}}">
           <text class="err-text">{{item.errText}}</text>
           <view class="retry press" wx:if="{{item.error && index === messages.length - 1 && !generating}}" data-id="{{item.id}}" bindtap="onRegen">重试</view>
         </view>
-        <view class="acts" wx:if="{{item.role === 'assistant' && !item.streaming && !item.error}}">
+        <view class="acts" wx:if="{{item.role === 'assistant' && !item.streaming && (!item.error || item.content)}}">
           <view class="act press" wx:if="{{item.content}}" data-id="{{item.id}}" bindtap="onCopy"><dl-icon name="copy" size="30" color="text-2" theme="{{theme}}" /><text>复制</text></view>
-          <view class="act press" wx:if="{{index === messages.length - 1 && !generating}}" data-id="{{item.id}}" bindtap="onRegen"><dl-icon name="refresh" size="30" color="text-2" theme="{{theme}}" /><text>重新生成</text></view>
+          <view class="act press" wx:if="{{index === messages.length - 1 && !generating && !item.error}}" data-id="{{item.id}}" bindtap="onRegen"><dl-icon name="refresh" size="30" color="text-2" theme="{{theme}}" /><text>重新生成</text></view>
           <view class="act press" wx:if="{{item.content}}" data-id="{{item.id}}" bindtap="onFav"><dl-icon name="{{item.fav ? 'star-fill' : 'star'}}" size="30" color="{{item.fav ? 'primary' : 'text-2'}}" theme="{{theme}}" /><text>{{item.fav ? '已收藏' : '收藏'}}</text></view>
         </view>
       </view>
@@ -103,11 +104,11 @@
         <view class="hint" wx:else>已有 5 个自定义提示词，删掉一个才能再加。</view>
 
         <view class="group">上下文轮数：{{rounds}} 轮</view>
-        <slider min="1" max="20" step="1" value="{{rounds}}" activeColor="#FF7A1A" block-size="20" bindchanging="onRoundsChanging" bindchange="onRoundsChange" />
+        <slider min="1" max="20" step="1" value="{{rounds}}" activeColor="#FF7A1A" backgroundColor="{{theme === 'dark' ? '#3A2F27' : '#F1E2D2'}}" block-size="20" bindchanging="onRoundsChanging" bindchange="onRoundsChange" />
         <view class="hint">每次请求只带最近这么多轮问答，越多越耗额度。</view>
 
         <view class="group">温度：{{tempText}}</view>
-        <slider min="0" max="10" step="1" value="{{tempInt}}" activeColor="#FF7A1A" block-size="20" bindchanging="onTempChanging" bindchange="onTempChange" />
+        <slider min="0" max="10" step="1" value="{{tempInt}}" activeColor="#FF7A1A" backgroundColor="{{theme === 'dark' ? '#3A2F27' : '#F1E2D2'}}" block-size="20" bindchanging="onTempChanging" bindchange="onTempChange" />
         <view class="hint">越低越稳，越高越发散。个别模型不接受时会自动去掉温度重试。</view>
       </scroll-view>
     </view>

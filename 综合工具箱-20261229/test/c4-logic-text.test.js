@@ -38,7 +38,7 @@ test('时间戳：空、非数字、超范围给人话提示', () => {
   assert.match(T.parseTimestamp(null).message, /请先输入/);
   assert.match(T.parseTimestamp('abc').message, /只能是数字/);
   assert.match(T.parseTimestamp('12-3').message, /只能是数字/);
-  assert.match(T.parseTimestamp('99999999999999999').message, /太大/);
+  assert.match(T.parseTimestamp('9'.repeat(25)).message, /太大/);
 });
 
 test('时间戳：展示结果与本地时区一致，UTC 为 ISO 格式', () => {
@@ -222,4 +222,131 @@ test('大小写：多行逐行转换并保留换行；空输入与未知模式�
   assert.match(C.convert('', 'upper').message, /请先输入/);
   assert.match(C.convert('abc', 'xxx').message, /请选择/);
   assert.strictEqual(C.MODES.length, 6);
+});
+
+// ---- 2026-12 评审补充 ----
+
+test('时间戳：按位数识别秒、毫秒、微秒、纳秒，换算到同一时刻', () => {
+  const ms = 1700000000123;
+  const cases = [['1700000000', 's', 1700000000000], [String(ms), 'ms', ms], ['1700000000123456', 'us', ms], ['1700000000123456789', 'ns', ms], ['-1700000000', 's', -1700000000000], ['1700000000.5', 's', 1700000000500]];
+  cases.forEach(([text, unit, want]) => {
+    const r = T.parseTimestamp(text);
+    assert.strictEqual(r.unit, unit, text);
+    assert.strictEqual(r.ms, want, text);
+  });
+  // 边界：99999999999（11 位）仍按秒；100000000000 起按毫秒
+  assert.strictEqual(T.parseTimestamp('99999999999').unit, 's');
+  assert.strictEqual(T.parseTimestamp('100000000000').unit, 'ms');
+  assert.strictEqual(T.UNIT_NAMES.us, '微秒');
+});
+
+test('JSON：大整数、超范围数字、原始写法在格式化和压缩时原样保留', () => {
+  const J = require('../pages/tools/json/logic');
+  const text = '{"id": 12345678901234567890, "big": 1e400, "tiny": 1e-400, "f": 1.50, "s": "\\u4e2d", "dup": 1, "dup": 2, "e": [], "o": {}}';
+  const min = J.run(text, 'minify');
+  assert.strictEqual(min.text, '{"id":12345678901234567890,"big":1e400,"tiny":1e-400,"f":1.50,"s":"\\u4e2d","dup":1,"dup":2,"e":[],"o":{}}');
+  assert.match(min.message, /超出 JS 精度/);
+  const fmt = J.run(text, 'format', 2);
+  assert.match(fmt.text, /\n  "id": 12345678901234567890,\n/);
+  assert.match(fmt.text, /"e": \[\],\n  "o": \{\}\n\}$/);
+  assert.match(J.run(text, 'check').message, /超出 JS 精度/);
+  // 普通 JSON：与 JSON.stringify 的结果完全一致
+  const v = { a: [1, 2, { b: null, c: '中"文' }], d: {}, e: [], f: true, g: -0.5 };
+  const raw = JSON.stringify(v);
+  assert.strictEqual(J.run(raw, 'format', 2).text, JSON.stringify(v, null, 2));
+  assert.strictEqual(J.run(raw, 'format', 4).text, JSON.stringify(v, null, 4));
+  assert.strictEqual(J.run(JSON.stringify(v, null, 2), 'minify').text, raw);
+  assert.ok(!/精度/.test(J.run(raw, 'minify').message));
+  assert.strictEqual(J.hasUnsafeNumber('[9007199254740991, "12345678901234567890"]'), false);
+  assert.strictEqual(J.hasUnsafeNumber('[9007199254740993]'), true);
+});
+
+test('Base64：中文、emoji、生僻字往返；带换行的输入可解码；非 UTF-8 给出提示', () => {
+  const B = require('../pages/tools/base64/logic');
+  ['中文测试', '张三😀👍🏻', '𠀀𪚥', 'a', 'ab', 'abc', ''].filter(Boolean).forEach((s) => {
+    const e = B.run(s, 'encode');
+    assert.strictEqual(B.run(e.text, 'decode').text, s);
+  });
+  assert.strictEqual(B.run('5Lit\n5paH', 'decode').text, '中文');
+  assert.strictEqual(B.run('5Lit5paH', 'encode').text, 'NUxpdDVwYUg=');
+  assert.strictEqual(B.run('/w==', 'decode').ok, false); // 0xFF 不是合法 UTF-8
+  assert.strictEqual(B.run('5L=t', 'decode').ok, false);
+});
+
+test('日期间隔：跨月末、闰年 2 月 29 日、含结束日按整月计', () => {
+  const D = require('../pages/tools/datediff/logic');
+  const r1 = D.diff('2025-01-01', '2025-01-31', { includeEnd: true });
+  assert.deepStrictEqual([r1.days, r1.months, r1.remainDays], [31, 1, 0]);
+  const r2 = D.diff('2025-01-31', '2025-02-28');
+  assert.deepStrictEqual([r2.days, r2.months, r2.remainDays], [28, 1, 0]);
+  const r3 = D.diff('2024-02-29', '2025-02-28');
+  assert.deepStrictEqual([r3.days, r3.years, r3.months, r3.remainDays], [365, 1, 0, 0]);
+  const r4 = D.diff('2024-02-28', '2024-03-01');
+  assert.strictEqual(r4.days, 2, '闰年 2 月有 29 日');
+  const r5 = D.diff('2023-02-28', '2023-03-01');
+  assert.strictEqual(r5.days, 1);
+  assert.strictEqual(D.parseDate('2023-02-29'), null);
+  assert.ok(D.parseDate('2024-02-29'));
+  assert.strictEqual(D.parseDate('1900-02-29'), null, '1900 不是闰年');
+  assert.ok(D.parseDate('2000-02-29'), '2000 是闰年');
+  const r6 = D.diff('2025-01-06', '2025-01-06', { includeEnd: true });
+  assert.deepStrictEqual([r6.days, r6.months, r6.remainDays, r6.workdays], [1, 0, 1, 1]);
+});
+
+test('单位换算：常见换算精确到 12 位有效数字，无浮点尾巴', () => {
+  const U = require('../pages/tools/unit/logic');
+  assert.strictEqual(U.convertText('length', 'cm', 'm', '0.3').text, '0.003');
+  assert.strictEqual(U.convertText('length', 'in', 'cm', '1').text, '2.54');
+  assert.strictEqual(U.convertText('length', 'mi', 'km', '1').text, '1.609344');
+  assert.strictEqual(U.convertText('length', 'chi', 'm', '3').text, '1');
+  assert.strictEqual(U.convertText('weight', 'jin', 'g', '1.1').text, '550');
+  assert.strictEqual(U.convertText('weight', 'lb', 'kg', '1').text, '0.45359237');
+  assert.strictEqual(U.convertText('temperature', 'F', 'C', '98.6').text, '37');
+  assert.strictEqual(U.convertText('temperature', 'K', 'C', '0').text, '-273.15');
+  assert.strictEqual(U.convertText('weight', 'mg', 't', '1').text, '1e-9');
+  assert.strictEqual(U.convertText('temperature', 'C', 'K', '-300').ok, false);
+});
+
+test('二维码：中文按 UTF-8，容量上限内可生成，超出给出人话提示', () => {
+  const Q = require('../pages/tools/qrcode/logic');
+  assert.strictEqual(Q.makeMatrix('a'.repeat(2953), 'L').ok, true);
+  const over = Q.makeMatrix('a'.repeat(2954), 'L');
+  assert.strictEqual(over.ok, false);
+  assert.match(over.message, /内容太长：约 2954 字节，超过 L 级的容量（最多约 2953 字节/);
+  assert.strictEqual(Q.makeMatrix('a'.repeat(1273), 'H').ok, true);
+  assert.strictEqual(Q.makeMatrix('a'.repeat(1300), 'H').ok, false, 'H 级容量更小');
+  assert.strictEqual(Q.makeMatrix('中文'.repeat(400), 'L').ok, true);
+  assert.match(Q.makeMatrix('中'.repeat(985), 'L').message, /2955 字节/);
+  assert.match(Q.makeMatrix('a'.repeat(1001), 'L').warning, /超过 1000/);
+});
+
+test('随机密码：只用传入的随机字节；字符集全空时拦下；排除易混淆后不出现易混淆字符', () => {
+  const P = require('../pages/tools/password/logic');
+  const bytes = Array.from(require('node:crypto').randomBytes(P.bytesNeeded(64)));
+  assert.match(P.generate({ length: 8 }, bytes).message, /至少选择/);
+  const r = P.generate({ length: 64, lower: true, upper: true, digit: true, noAmbiguous: true }, bytes);
+  assert.strictEqual(r.ok, true);
+  assert.ok(!/[O0oIl1|]/.test(r.text));
+  assert.strictEqual(P.generate({ length: 8, digit: true }, []).ok, false);
+});
+
+test('Markdown：只有 http(s) 链接可点，javascript:/data: 链接当普通文字', () => {
+  const M = require('../utils/markdown');
+  const nodes = M.parseInline('[官网](https://example.com) [坏](javascript:alert(1)) [图](data:text/html,x)');
+  const links = nodes.filter((n) => n.t === 'link');
+  assert.deepStrictEqual(links.map((n) => n.url), ['https://example.com']);
+  assert.ok(nodes.filter((n) => n.t === 'text').map((n) => n.text).join('').includes('[坏](javascript:alert(1)'));
+  // 渲染只用 text 节点，不用 rich-text，HTML 原样当文字
+  const html = M.parse('<img src=x onerror=alert(1)>');
+  assert.deepStrictEqual(html[0].inline, [{ t: 'text', text: '<img src=x onerror=alert(1)>' }]);
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const wxmls = [];
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+    const p = path.join(d, e.name);
+    if (e.isDirectory() && e.name !== 'node_modules' && !e.name.startsWith('.')) walk(p);
+    else if (e.name.endsWith('.wxml')) wxmls.push(p);
+  });
+  walk(path.join(__dirname, '..'));
+  wxmls.forEach((p) => assert.ok(!/<rich-text/.test(fs.readFileSync(p, 'utf8')), p + ' 不应使用 rich-text'));
 });

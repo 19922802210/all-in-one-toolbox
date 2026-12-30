@@ -86,8 +86,10 @@ function recentEntry(template) {
 }
 
 // 流式生成：返回 ai.stream 的任务，页面用 task.done / task.stop
-function startGenerate({ ai, model, template, values, onText, onModelReplaced }) {
-  return ai.stream({ model, messages: buildMessages(template, values), temperature: 0.7, onText, onModelReplaced });
+function startGenerate({ ai, model, template, values, onText, onModelReplaced, idleMs }) {
+  const opts = { model, messages: buildMessages(template, values), temperature: 0.7, onText, onModelReplaced };
+  if (idleMs) opts.idleMs = idleMs;
+  return ai.stream(opts);
 }
 
 module.exports = {

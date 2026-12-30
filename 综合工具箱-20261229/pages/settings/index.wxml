@@ -26,10 +26,10 @@
       <view class="card">
         <view class="title">对话参数</view>
         <view class="group">上下文轮数：{{rounds}} 轮</view>
-        <slider min="1" max="20" step="1" value="{{rounds}}" activeColor="#FF7A1A" block-size="20" bindchanging="onRoundsChanging" bindchange="onRoundsChange" />
+        <slider min="1" max="20" step="1" value="{{rounds}}" activeColor="#FF7A1A" backgroundColor="{{theme === 'dark' ? '#3A2F27' : '#F1E2D2'}}" block-size="20" bindchanging="onRoundsChanging" bindchange="onRoundsChange" />
         <view class="hint">每次请求只带最近这么多轮问答，越多越耗额度。</view>
         <view class="group">温度：{{tempText}}</view>
-        <slider min="0" max="10" step="1" value="{{tempInt}}" activeColor="#FF7A1A" block-size="20" bindchanging="onTempChanging" bindchange="onTempChange" />
+        <slider min="0" max="10" step="1" value="{{tempInt}}" activeColor="#FF7A1A" backgroundColor="{{theme === 'dark' ? '#3A2F27' : '#F1E2D2'}}" block-size="20" bindchanging="onTempChanging" bindchange="onTempChange" />
         <view class="hint">越低越稳，越高越发散。个别模型不接受时会自动去掉温度重试。</view>
       </view>
 

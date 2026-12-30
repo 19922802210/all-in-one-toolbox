@@ -23,12 +23,16 @@ function overviewFrom(summary) {
   const total = (summary && summary.total) || {};
   const calls = Number(total.calls) || 0;
   const estimated = Number(total.estimatedCalls) || 0;
+  const timeouts = Number(total.timeouts) || 0;
+  const hints = [];
+  if (estimated > 0) hints.push(`其中 ${estimated} 次 Token 为估算值`);
+  if (timeouts > 0) hints.push(`${timeouts} 次等待超时，可能仍已计费`);
   return {
     tokens: formatNumber(total.tokens),
     images: Number(total.images) || 0,
     calls,
     note: '本地估算，以云开发控制台为准',
-    estimateHint: estimated > 0 ? `其中 ${estimated} 次 Token 为估算值` : ''
+    estimateHint: hints.join('；')
   };
 }
 

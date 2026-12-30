@@ -164,23 +164,50 @@ function savedFilePath(item) {
 
 // ---------- 生成流程 ----------
 
-// 生图 → 保存文件 → 入库。ai、storage、removeFile 由调用方注入，页面和测试共用
-async function generate({ ai, storage, removeFile, prompt, size, onSlow, now = Date.now }) {
-  const image = await ai.image({ prompt, size, onSlow });
-  const saved = await ai.saveImage(image.url);
-  const item = buildGalleryItem({ prompt, size, image, saved, now: now() });
-  const res = storage.addGallery(item);
-  if (!res.ok) {
-    const e = new Error(res.message || '保存图片记录失败');
-    e.code = res.code || 'E_STORAGE';
-    e.saved = saved;
-    throw e;
+// 生图 → 保存文件 → 入库。ai、storage、removeFile 由调用方注入，页面和测试共用。
+// 入库失败不抛错：图已经生成并扣了额度，返回 stored:false 和图片地址，页面照常展示并提示
+// onLate：生图超时后原请求晚到的结果（同样走保存与入库），拿不到时回调 null
+async function generate({ ai, storage, removeFile, prompt, size, onSlow, onLate, timeoutMs, lateWaitMs, now = Date.now }) {
+  const store = async (image) => {
+    const saved = await ai.saveImage(image.url);
+    const item = buildGalleryItem({ prompt, size, image, saved, now: now() });
+    const res = storage.addGallery(item);
+    if (!res.ok) {
+      return { item: null, saved, image, stored: false, storeError: { code: res.code || 'E_STORAGE', message: res.message || '保存图片记录失败' } };
+    }
+    // 超出 100 张被挤掉的旧图，把文件一并删除
+    const dropped = (res.dropped || []).map(savedFilePath).filter(Boolean);
+    if (removeFile) dropped.forEach((p) => removeFile(p));
+    return { item: res.data, saved, image, stored: true };
+  };
+  const opts = { prompt, size, onSlow };
+  if (timeoutMs) opts.timeoutMs = timeoutMs;
+  if (lateWaitMs) opts.lateWaitMs = lateWaitMs;
+  if (onLate) {
+    opts.onLate = (img) => {
+      if (!img) return onLate(null);
+      return store(img).then(onLate, () => onLate(null));
+    };
   }
-  // 超出 100 张被挤掉的旧图，把文件一并删除
-  const dropped = (res.dropped || []).map(savedFilePath).filter(Boolean);
-  if (removeFile) dropped.forEach((p) => removeFile(p));
-  return { item: res.data, saved };
+  const image = await ai.image(opts);
+  return store(image);
 }
+
+// 没能入库的图：页面单独展示一张卡片，可预览、保存到相册
+function unsavedCard(r, prompt, size) {
+  const persisted = !!(r.saved && r.saved.persisted);
+  const src = persisted ? r.saved.path : r.image.url;
+  return {
+    src,
+    prompt,
+    aspect: aspectOf(size),
+    remote: !persisted,
+    usable: true,
+    notice: `图片已生成，但没能存进画廊：${(r.storeError && r.storeError.message) || '保存失败'}。请先保存到相册${persisted ? '' : '（地址 12 小时内有效）'}`
+  };
+}
+
+const LATE_CONFIRM_MS = 10 * 60 * 1000; // 生图超时后这段时间内再点生成，先确认
 
 module.exports = {
   MAX_PROMPT_CHARS, REMOTE_TTL,
@@ -188,5 +215,5 @@ module.exports = {
   sizeFor, sizeRows, aspectOf,
   buildGalleryItem, itemStatus, decorateGallery, menuItems, favPayload,
   albumPlan, isAuthDenied, isUserCancel, hostOf, downloadFailText, savedFilePath,
-  generate
+  generate, unsavedCard, LATE_CONFIRM_MS
 };

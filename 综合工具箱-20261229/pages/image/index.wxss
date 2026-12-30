@@ -21,3 +21,4 @@
 .cap { display: flex; align-items: center; margin-top: 10rpx; }
 .cap-text { flex: 1; min-width: 0; font-size: 24rpx; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .more { padding: 4rpx 16rpx; font-size: 32rpx; color: var(--text-2); }
+.thumb.unsaved-pic { padding-top: 0; height: 480rpx; }

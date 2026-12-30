@@ -51,7 +51,31 @@ createPage({
   onShow() {
     if (this.data.state === 'loading' || this.data.state === 'error') return;
     this.applySettings();
+    this.syncSession();
     this.takePendingPrompt();
+  },
+
+  // 设置页清空了对话、或备份导入覆盖了数据：当前会话可能已不存在或内容已变，回到本页时对齐存储
+  syncSession() {
+    const id = this.data.currentId;
+    const sessions = storage.listSessions();
+    if (!id) {
+      this.refreshSessions();
+      return;
+    }
+    if (!sessions.some((s) => s.id === id)) {
+      if (this.task) this.task.stop(); // 生成流程保存时会发现会话不存在，不会再写回
+      this.loadSession(sessions.length ? sessions[0].id : '');
+      return;
+    }
+    if (this.data.generating) {
+      this.refreshSessions();
+      return;
+    }
+    const stored = storage.getMessages(id);
+    const same = stored.length === this.list.length && stored.every((m, i) => m.id === this.list[i].id && m.content === this.list[i].content);
+    if (same) this.refreshSessions();
+    else this.loadSession(id);
   },
 
   onUnload() {
@@ -399,6 +423,7 @@ createPage({
       userText: userMsg.content,
       rounds: L.clampRounds(settings.rounds),
       temperature: L.clampTemperature(settings.temperature),
+      idleMs: this.streamIdleMs, // 默认 30 秒；测试里可调小
       onText: (delta, full) => {
         this.list = L.replaceMessage(this.list, placeholder.id, { content: full });
         if (!this._dead && this.data.currentId === sid) {
@@ -441,7 +466,9 @@ createPage({
     const { list: kept, trimmed } = L.trimMessages(list);
     const res = storage.saveMessages(sid, kept.map(L.toStored));
     if (!res.ok) {
-      if (!this._dead) this.$toast(res.message || '保存失败', 'error');
+      // 会话已在别处被删除（清空历史、导入备份）：不再写回，也不打扰用户
+      if (res.code === 'E_NOT_FOUND') return;
+      if (!this._dead) this.$toast(res.code === 'E_STORAGE' ? '存储空间不足，这条消息没能保存，请到「设置」清理历史或画廊' : res.message || '保存失败', 'error', 3500);
       return;
     }
     if (trimmed || res.trimmed) {
@@ -519,12 +546,14 @@ createPage({
     });
   },
 
-  onCopyCode() {
-    this.$toast('代码已复制', 'success', 1200);
+  onCopyCode(e) {
+    if (e && e.detail && e.detail.ok === false) this.$toast('复制失败', 'error');
+    else this.$toast('代码已复制', 'success', 1200);
   },
 
-  onTapLink() {
-    this.$toast('链接已复制，可到浏览器打开', 'info');
+  onTapLink(e) {
+    if (e && e.detail && e.detail.ok === false) this.$toast('复制链接失败', 'error');
+    else this.$toast('链接已复制，可到浏览器打开', 'info');
   },
 
   // ---------- 模型选择 ----------
@@ -544,8 +573,15 @@ createPage({
   },
 
   // 切换模型：对下一次请求生效，写入会话和设置
+  // 写设置失败（通常是存储满了）时提示，界面仍按本次选择生效
+  saveSettings(patch) {
+    const res = storage.patchSettings(patch);
+    if (!res.ok && !this._dead) this.$toast(res.message || '设置没能保存', 'error');
+    return res;
+  },
+
   applyModel(id, sid) {
-    storage.patchSettings({ model: id });
+    this.saveSettings({ model: id });
     if (sid) storage.touchSession(sid, { model: id });
     this.setData({ model: id });
     this.syncDerived();
@@ -567,7 +603,7 @@ createPage({
   },
 
   applyPrompt(id) {
-    storage.patchSettings({ promptId: id });
+    this.saveSettings({ promptId: id });
     if (this.data.currentId) storage.touchSession(this.data.currentId, { promptId: id });
     this.setData({ promptId: id });
     this.syncDerived();
@@ -622,7 +658,7 @@ createPage({
 
   onRoundsChange(e) {
     const rounds = L.clampRounds(e.detail.value);
-    storage.patchSettings({ rounds });
+    this.saveSettings({ rounds });
     this.setData({ rounds });
   },
 
@@ -632,7 +668,7 @@ createPage({
 
   onTempChange(e) {
     const temperature = L.clampTemperature(e.detail.value / 10);
-    storage.patchSettings({ temperature });
+    this.saveSettings({ temperature });
     this.setData({ tempInt: Math.round(temperature * 10), tempText: temperature.toFixed(1) });
   },
 

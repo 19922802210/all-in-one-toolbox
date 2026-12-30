@@ -28,6 +28,7 @@ createPage({
     slow: false,
     genError: null, // {text, retryable}
     skeletonRatio: DEFAULT_RATIO,
+    unsaved: null, // 已生成但没能存进画廊的图（见 L.unsavedCard）
     gallery: []
   },
 
@@ -111,28 +112,79 @@ createPage({
     return this.$lock('generate', async () => {
       const v = L.validatePrompt(this.data.prompt);
       if (!v.ok) { this.$toast(v.message, 'warn'); return; }
+      // 上一次超时的请求可能还在服务端生成：再发一次会再扣一次额度，先让用户确认
+      if (this._lateAt && Date.now() - this._lateAt < L.LATE_CONFIRM_MS) {
+        const go = await this.$confirm({ title: '上一张可能还在生成', content: '上一次请求超时后，服务端可能仍在生成并已扣额度，结果晚到会自动放进画廊。现在再生成会再扣一次额度，确定继续吗？', confirmText: '仍要生成' });
+        if (!go) return;
+      }
       const { ratio, styleKey } = this.data;
+      const prompt = L.composePrompt(v.text, styleKey);
+      const size = L.sizeFor(ratio);
       this.setData({ generating: true, slow: false, genError: null, skeletonRatio: ratio });
       try {
-        const { saved } = await L.generate({
+        const r = await L.generate({
           ai,
           storage,
           removeFile: (p) => this.removeFile(p),
-          prompt: L.composePrompt(v.text, styleKey),
-          size: L.sizeFor(ratio),
-          onSlow: () => { if (!this._dead) this.setData({ slow: true }); }
+          prompt,
+          size,
+          timeoutMs: this.imageTimeoutMs, // 默认 150 秒；测试里可调小
+          lateWaitMs: this.imageLateWaitMs, // 超时后继续等晚到结果，默认 10 分钟
+          onSlow: () => { if (!this._dead) this.setData({ slow: true }); },
+          onLate: (late) => this.onLateResult(late, prompt, size)
         });
         if (this._dead) return;
-        this.refreshGallery();
-        if (saved.persisted) this.$toast('图片已生成', 'success');
-        else this.$toast(this.unsavedText(saved), 'warn', 4000);
+        this.showResult(r, prompt, size);
       } catch (e) {
+        if (e && e.code === 'E_IMAGE_TIMEOUT') this._lateAt = Date.now();
         if (this._dead) return;
         this.setData({ genError: { text: e && e.message ? `${e.message}${e.code ? `（${e.code}）` : ''}` : '生成失败，请重试', retryable: !e || e.retryable !== false } });
       } finally {
         if (!this._dead) this.setData({ generating: false, slow: false });
       }
     });
+  },
+
+  // 生成结果：入库成功刷新画廊；入库失败仍把图展示出来，并提示先存相册
+  showResult(r, prompt, size) {
+    if (!r.stored) {
+      this.setData({ unsaved: L.unsavedCard(r, prompt, size) });
+      this.$toast('图片已生成，但没能存进画廊，请先保存到相册', 'warn', 4000);
+      return;
+    }
+    this.setData({ unsaved: null });
+    this.refreshGallery();
+    if (r.saved.persisted) this.$toast('图片已生成', 'success');
+    else this.$toast(this.unsavedText(r.saved), 'warn', 4000);
+  },
+
+  // 超时那次请求的结果晚到了（或确定拿不到了）
+  onLateResult(late, prompt, size) {
+    this._lateAt = 0;
+    if (!late || this._dead) return;
+    if (!this.data.generating) this.setData({ genError: null });
+    if (!late.stored) {
+      this.setData({ unsaved: L.unsavedCard(late, prompt, size) });
+      this.$toast('上次超时的图片生成好了，但没能存进画廊，请先保存到相册', 'warn', 4000);
+      return;
+    }
+    this.refreshGallery();
+    this.$toast('上次超时的图片生成好了，已放进画廊', 'success', 3000);
+  },
+
+  onPreviewUnsaved() {
+    const u = this.data.unsaved;
+    if (!u) return;
+    wx.previewImage({ urls: [u.src], current: u.src, fail: () => this.$toast('预览失败', 'error') });
+  },
+
+  onSaveUnsaved() {
+    const u = this.data.unsaved;
+    return u ? this.saveToAlbum(u) : undefined;
+  },
+
+  onCloseUnsaved() {
+    this.setData({ unsaved: null });
   },
 
   // 图片没存进本机时的说明

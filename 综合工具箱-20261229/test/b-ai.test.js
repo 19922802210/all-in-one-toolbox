@@ -101,10 +101,76 @@ test('stream：没有 streamText 时降级为 chat 并标记 degraded', async ()
   assert.strictEqual(calls.generate.length, 1);
 });
 
-test('stream：textStream 缺失时降级', async () => {
-  const { ai } = make({ stream: () => ({}) });
+test('stream：请求已发出但没有 textStream 时报 E_STREAM_SHAPE，不再调 chat（避免重复计费）', async () => {
+  const { ai, calls } = make({ stream: () => ({}) });
+  let degraded = '';
+  await assert.rejects(ai.stream({ model: 'hy4-flash', messages: msgs, onDegrade: (x) => { degraded = x; } }).done, (e) => e.code === 'E_STREAM_SHAPE' && e.retryable === true);
+  assert.strictEqual(calls.stream.length, 1);
+  assert.strictEqual(calls.generate.length, 0, '已发出的请求不能再用 chat 重发');
+  assert.strictEqual(degraded, '');
+});
+
+test('stream：textStream 不可迭代（普通对象）同样不重发', async () => {
+  const { ai, calls } = make({ stream: () => ({ textStream: { next: async () => ({ done: true }) } }) });
+  await assert.rejects(ai.stream({ model: 'hy4-flash', messages: msgs }).done, (e) => e.code === 'E_STREAM_SHAPE');
+  assert.strictEqual(calls.generate.length, 0);
+});
+
+test('stream：mock.stream 为 null 视为请求前就确定没有流式接口，才降级', async () => {
+  const { ai } = make();
+  ai.setMock({ stream: null, chat: () => ({ choices: [{ message: { content: '整段' } }] }) });
   const r = await ai.stream({ model: 'hy4-flash', messages: msgs }).done;
-  assert.strictEqual(r.degraded, true);
+  assert.deepStrictEqual([r.degraded, r.text], [true, '整段']);
+});
+
+test('stream：首块之后空闲超时，保留已收到内容并标记 interrupted、记一次用量', async () => {
+  let returned = false;
+  const { ai, usage } = make({ stream: () => textStream(['甲', '乙'], { hang: true, hangAt: 2, onReturn: () => { returned = true; } }) });
+  const t0 = Date.now();
+  const r = await ai.stream({ model: 'hy4-flash', messages: msgs, idleMs: 40 }).done;
+  assert.ok(Date.now() - t0 < 2000);
+  assert.strictEqual(r.text, '甲乙');
+  assert.strictEqual(r.interrupted, true);
+  assert.strictEqual(r.stopped, false);
+  assert.strictEqual(r.error.code, 'E_IDLE');
+  assert.ok(returned, '超时后关闭迭代器');
+  assert.strictEqual(usage.summary().total.calls, 1);
+});
+
+test('stream：块间间隔小于 idleMs 不会误判中断；停止时清掉空闲计时器', async () => {
+  const slowStream = () => ({
+    textStream: {
+      [Symbol.asyncIterator]() {
+        let i = 0;
+        return { next: () => new Promise((res) => setTimeout(() => res(i < 3 ? { value: String(i++), done: false } : { done: true }), 15)) };
+      }
+    }
+  });
+  const { ai } = make({ stream: slowStream });
+  const r = await ai.stream({ model: 'hy4-flash', messages: msgs, idleMs: 200 }).done;
+  assert.deepStrictEqual([r.text, r.interrupted, r.error], ['012', false, undefined]);
+
+  const timers = new Set();
+  const b = make({ stream: () => textStream(['甲'], { hang: true, hangAt: 1 }) }, {
+    setTimeout: (fn, ms) => { const h = setTimeout(() => { timers.delete(h); fn(); }, ms); timers.add(h); return h; },
+    clearTimeout: (h) => { clearTimeout(h); timers.delete(h); }
+  });
+  let task;
+  task = b.ai.stream({ model: 'hy4-flash', messages: msgs, idleMs: 60000, timeoutMs: 60000, onText: () => task.stop() });
+  const r2 = await task.done;
+  assert.strictEqual(r2.stopped, true);
+  await new Promise((res) => setTimeout(res, 120));
+  assert.strictEqual(timers.size, 0, '停止后不留空闲计时器');
+});
+
+test('stream/chat：发出后客户端超时记一次「超时」调用，不计 Token', async () => {
+  const a = make({ stream: () => new Promise(() => {}) });
+  await assert.rejects(a.ai.stream({ model: 'hy4-flash', messages: msgs, timeoutMs: 20 }).done, (e) => e.code === 'E_TIMEOUT');
+  const s = a.usage.summary().total;
+  assert.deepStrictEqual([s.calls, s.timeouts, s.tokens], [1, 1, 0]);
+  const b = make({ generate: () => new Promise(() => {}) });
+  await assert.rejects(b.ai.chat({ model: 'hy4-flash', messages: msgs, timeoutMs: 20 }), (e) => e.code === 'E_TIMEOUT');
+  assert.strictEqual(b.usage.summary().total.timeouts, 1);
 });
 
 test('stream：首包超时只报 E_TIMEOUT，不降级、不重发', async () => {
@@ -152,7 +218,7 @@ test('image：成功、记用量；超时 E_TIMEOUT；onSlow 触发', async () =
   assert.strictEqual(a.calls.generate[0].size, '1024x1024');
 
   const b = make({ generate: () => new Promise(() => {}) });
-  await assert.rejects(b.ai.image({ prompt: 'x', timeoutMs: 30 }), (e) => e.code === 'E_TIMEOUT');
+  await assert.rejects(b.ai.image({ prompt: 'x', timeoutMs: 30 }), (e) => e.code === 'E_IMAGE_TIMEOUT' && e.retryable === false);
 
   // 注入定时器验证 onSlow 在 90 秒触发
   const timers = [];
@@ -277,4 +343,40 @@ test('保证只有 services/ai.js 访问 wx.cloud.extend', () => {
     }
   })(root);
   assert.deepStrictEqual(hits, ['services/ai.js']);
+});
+
+test('image：超时后继续等原请求，晚到结果交给 onLate，用量不重复计调用', async () => {
+  let resolveLate;
+  const img = { choices: [{ delta: { image: { url: 'https://x.test/late.png', width: 8, height: 8 } } }] };
+  const a = make({ generate: () => new Promise((r) => { resolveLate = () => r(img); }) });
+  let late;
+  const gotLate = new Promise((r) => { late = r; });
+  await assert.rejects(a.ai.image({ prompt: 'x', timeoutMs: 20, onLate: late }), (e) => e.code === 'E_IMAGE_TIMEOUT');
+  let s = a.usage.summary().total;
+  assert.deepStrictEqual([s.calls, s.timeouts, s.images], [1, 1, 0]);
+  resolveLate();
+  const r = await gotLate;
+  assert.strictEqual(r.url, 'https://x.test/late.png');
+  s = a.usage.summary().total;
+  assert.deepStrictEqual([s.calls, s.timeouts, s.images], [1, 0, 1], '晚到成功：同一次请求只计一次调用');
+  assert.strictEqual(a.calls.generate.length, 1, '没有重发');
+
+  // 原请求最终失败或一直不回来：onLate(null)
+  const b = make({ generate: () => new Promise((_, rej) => setTimeout(() => rej(new Error('boom')), 40)) });
+  const nul = new Promise((r) => b.ai.image({ prompt: 'x', timeoutMs: 10, onLate: r }).catch(() => {}));
+  assert.strictEqual(await nul, null);
+  const c = make({ generate: () => new Promise(() => {}) });
+  const never = new Promise((r) => c.ai.image({ prompt: 'x', timeoutMs: 10, lateWaitMs: 20, onLate: r }).catch(() => {}));
+  assert.strictEqual(await never, null);
+});
+
+test('usage：读到坏结构或缺字段时自动修复，不崩溃', () => {
+  const { storage } = memory();
+  const usage = createUsage(storage);
+  storage.set('usage', { total: 'x', byModel: [] });
+  assert.doesNotThrow(() => usage.record({ model: 'hy4', promptTokens: 1, completionTokens: 2 }));
+  assert.strictEqual(usage.summary().total.tokens, 3);
+  storage.set('usage', { since: 1, total: { calls: '9', tokens: -5 }, byModel: { hy4: { calls: 2 }, bad: 3 } });
+  const s = usage.summary();
+  assert.deepStrictEqual([s.total.calls, s.total.tokens, s.byModel.length], [0, 0, 1]);
 });

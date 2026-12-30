@@ -1,8 +1,12 @@
 // 时间戳转换（纯函数）
-// 判断规则：绝对值小于 1e11 视为秒（到公元 5138 年），否则视为毫秒。
+// 判断规则（按绝对值）：< 1e11 视为秒（约 11 位以内，到公元 5138 年）；< 1e14 视为毫秒（13 位左右）；
+// < 1e17 视为微秒（16 位左右，常见于 Python/Go/数据库）；再大视为纳秒（19 位左右）。
+// 代价：1973 年 3 月以前的毫秒时间戳会被当成秒，公元 5138 年以后的毫秒时间戳会被当成微秒。
 const MAX_MS = 8.64e15; // Date 能表示的最大毫秒数
 
 const pad = (n, w = 2) => String(n).padStart(w, '0');
+const UNIT_TO_MS = { s: 1000, ms: 1, us: 1e-3, ns: 1e-6 };
+const UNIT_NAMES = { s: '秒', ms: '毫秒', us: '微秒', ns: '纳秒' };
 
 // 解析时间戳文本，返回 { ok, ms, unit } 或 { ok:false, message }
 function parseTimestamp(text) {
@@ -10,8 +14,9 @@ function parseTimestamp(text) {
   if (!s) return { ok: false, message: '请先输入时间戳' };
   if (!/^-?\d+(\.\d+)?$/.test(s)) return { ok: false, message: '时间戳只能是数字，例如 1700000000 或 1700000000000' };
   const n = Number(s);
-  const unit = Math.abs(n) < 1e11 ? 's' : 'ms';
-  const ms = Math.round(unit === 's' ? n * 1000 : n);
+  const a = Math.abs(n);
+  const unit = a < 1e11 ? 's' : a < 1e14 ? 'ms' : a < 1e17 ? 'us' : 'ns';
+  const ms = Math.round(n * UNIT_TO_MS[unit]);
   if (Math.abs(ms) > MAX_MS) return { ok: false, message: '数字太大，超出了可表示的日期范围' };
   return { ok: true, ms, unit };
 }
@@ -54,4 +59,4 @@ function parseDateTime(text) {
   return { ok: true, ms: date.getTime() };
 }
 
-module.exports = { parseTimestamp, formatLocal, formatUtc, describe, parseDateTime, MAX_MS };
+module.exports = { parseTimestamp, formatLocal, formatUtc, describe, parseDateTime, MAX_MS, UNIT_NAMES };

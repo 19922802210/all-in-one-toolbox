@@ -16,7 +16,8 @@ App({
   onLaunch() {
     if (wx.cloud) wx.cloud.init({ env: ENV_ID, traceUser: true });
     this.refreshTheme();
-    if (wx.onThemeChange) wx.onThemeChange(() => this.refreshTheme());
+    // 系统切换深浅色：除了通知页面，还要立即改导航栏和窗口背景，不等下次 onShow
+    if (wx.onThemeChange) wx.onThemeChange(() => theme.apply(this.refreshTheme()));
   },
 
   // 按设置重新计算主题并通知所有页面

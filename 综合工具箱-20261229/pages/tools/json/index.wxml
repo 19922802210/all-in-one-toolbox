@@ -14,7 +14,7 @@
       </view>
       <view class="err" wx:if="{{error}}">{{error}}</view>
       <view class="note" wx:if="{{note}}">{{note}}</view>
-      <view class="hint">超过 16 位的整数在格式化后精度可能丢失</view>
+      <view class="hint">数字按原文保留，超过 16 位的大整数也不会丢精度</view>
     </view>
 
     <view class="card" wx:if="{{output}}">

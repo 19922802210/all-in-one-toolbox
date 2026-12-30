@@ -12,7 +12,8 @@
           <view class="stat"><view class="num">{{total.tokens}}</view><view class="hint">Token（估算）</view></view>
           <view class="stat"><view class="num">{{total.images}}</view><view class="hint">生图张数</view></view>
         </view>
-        <view class="hint">统计自 {{sinceText}}。本地估算，以云开发控制台为准。</view>
+        <view class="hint">统计自 {{sinceText}}。调用次数含停止和等待超时的请求；Token 多为本地估算，以云开发控制台为准。</view>
+        <view class="hint" wx:if="{{total.timeoutNote}}">{{total.timeoutNote}}</view>
       </view>
 
       <view class="sec-title">按模型</view>
@@ -26,6 +27,7 @@
           <text wx:else>Token {{item.tokens}}（输入 {{item.promptTokens}} / 输出 {{item.completionTokens}}）</text>
         </view>
         <view class="hint">{{item.estimate}}</view>
+        <view class="hint" wx:if="{{item.timeoutNote}}">{{item.timeoutNote}}</view>
       </view>
 
       <button class="btn danger" disabled="{{locks.clear}}" bindtap="onReset">重置用量统计</button>

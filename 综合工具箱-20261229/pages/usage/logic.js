@@ -17,9 +17,15 @@ function estimateText(row) {
   const est = num(row.estimatedCalls);
   if (num(row.images) > 0 && num(row.tokens) === 0) return '生图按张计，不计 Token';
   if (!calls) return '';
-  if (est <= 0) return 'Token 来自接口返回的 usage';
-  if (est >= calls) return 'Token 均为本地估算';
-  return `${est} 次 Token 为本地估算，其余来自接口 usage`;
+  if (est <= 0) return 'Token 数来自接口返回值';
+  if (est >= calls) return 'Token 数均为本地估算';
+  return `${est} 次 Token 为本地估算，其余来自接口返回值`;
+}
+
+// 客户端超时的次数：请求已发出，服务端可能仍在处理并计费
+function timeoutText(row) {
+  const n = num(row.timeouts);
+  return n > 0 ? `其中 ${n} 次等待超时，服务端可能仍已计费，以控制台为准` : '';
 }
 
 function shapeRow(row, name) {
@@ -31,7 +37,9 @@ function shapeRow(row, name) {
     promptTokens: formatNumber(row.promptTokens),
     completionTokens: formatNumber(row.completionTokens),
     images: num(row.images),
-    estimate: estimateText(row)
+    estimate: estimateText(row),
+    timeouts: num(row.timeouts),
+    timeoutNote: timeoutText(row)
   };
 }
 
@@ -45,4 +53,4 @@ function shapeSummary(summary) {
   return { total, rows, empty: num((s.total || {}).calls) === 0, sinceText: s.since ? formatDate(s.since) : '' };
 }
 
-module.exports = { modelName, estimateText, shapeSummary };
+module.exports = { modelName, estimateText, timeoutText, shapeSummary };

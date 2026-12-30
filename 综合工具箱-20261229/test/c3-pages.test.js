@@ -243,3 +243,51 @@ test('备份页：校验失败不改现有数据；取消确认不改；确认�
     assert.ok(JSON.parse(env.log.clip).app === 'dinglaoban-toolbox');
   } finally { storage.clear('all-data'); storage.remove('settings'); cleanup(); }
 });
+
+// ---- 2026-12 评审补充 ----
+
+test('备份页：导入写入失败且回滚也失败时如实提示，可复制原数据备份', async () => {
+  const B = require('../pages/backup/logic');
+  const other = require('./helpers').memory();
+  other.storage.addFav({ type: 'copy', content: '备份里的收藏李四' });
+  other.storage.createSession({ title: '备份会话' });
+  const goodText = B.buildExport(other.storage).text;
+  const env = setup('backup');
+  try {
+    storage.addFav({ type: 'prompt', content: '现有收藏张三' });
+    const real = global.wx.setStorageSync;
+    let n = 0;
+    global.wx.setStorageSync = (k, v) => { n += 1; if (n >= 2) throw new Error('exceed storage max size'); return real(k, v); };
+    env.inst.onImportInput(ev({}, { value: goodText }));
+    await env.inst.onImport();
+    global.wx.setStorageSync = real;
+    assert.strictEqual(env.inst.data.result.ok, false);
+    assert.match(env.inst.data.result.text, /没能全部写回/);
+    assert.ok(env.inst.data.rescue);
+    await env.inst.onCopyRescue();
+    const rescued = JSON.parse(env.log.clip);
+    assert.deepStrictEqual(rescued.data.favs.map((f) => f.content), ['现有收藏张三']);
+    // 救援备份可以再导入
+    env.inst.onImportInput(ev({}, { value: env.log.clip }));
+    await env.inst.onImport();
+    assert.strictEqual(env.inst.data.result.ok, true);
+    assert.strictEqual(env.inst.data.rescue, '');
+    assert.deepStrictEqual(storage.listFavs().map((f) => f.content), ['现有收藏张三']);
+  } finally { storage.clear('all-data'); storage.remove('settings'); cleanup(); }
+});
+
+test('备份页：有坏条目时导入成功并说明跳过了几条', async () => {
+  const B = require('../pages/backup/logic');
+  const other = require('./helpers').memory();
+  other.storage.addFav({ type: 'copy', content: '好收藏' });
+  const obj = JSON.parse(B.buildExport(other.storage).text);
+  obj.data.favs.push({ type: 'copy', content: 123 }, null);
+  const env = setup('backup');
+  try {
+    env.inst.onImportInput(ev({}, { value: JSON.stringify(obj) }));
+    await env.inst.onImport();
+    assert.strictEqual(env.inst.data.result.ok, true);
+    assert.match(env.inst.data.result.text, /已跳过 2 条/);
+    assert.deepStrictEqual(storage.listFavs().map((f) => f.content), ['好收藏']);
+  } finally { storage.clear('all-data'); storage.remove('settings'); cleanup(); }
+});

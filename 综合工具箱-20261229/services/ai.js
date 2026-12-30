@@ -5,6 +5,8 @@ const { resolveModel } = require('../config/models');
 
 const IMAGE_OPTIONS = { modelName: core.IMAGE_MODEL, modelPath: 'cloudbase/wand/hunyuan-image/v35-generation', extractPath: 'choices.0.delta.image' };
 const FLUSH_MS = 80;
+const IDLE_MS = 30000; // 收到首块后，相邻两块之间最多等这么久
+const LATE_WAIT_MS = 10 * 60 * 1000; // 生图超时后继续等晚到结果的上限
 const STOP = {}; // 停止标记
 
 const MOCK_TEXT = '这是示例回复：张三的周报已整理好。';
@@ -65,6 +67,9 @@ function createAi(deps = {}) {
   function record(model, used) {
     usage.record({ model, kind: 'text', promptTokens: used.promptTokens, completionTokens: used.completionTokens, estimated: used.estimated });
   }
+  // 请求已发出但客户端放弃等待：服务端可能仍在处理并计费，记一次「超时」调用（不计 Token）
+  const recordTimeout = (model, kind = 'text') => usage.record({ model, kind, timedOut: true });
+  const isTimeout = (e) => core.normalizeError(e).code === 'E_TIMEOUT';
 
   async function chat({ model, messages, temperature, timeoutMs = 60000, onModelReplaced }) {
     try {
@@ -77,12 +82,17 @@ function createAi(deps = {}) {
       const t = temperatureFor(id, temperature);
       let res;
       try {
-        res = await withTimeout(call(t), timeoutMs);
-        if (res && res.error) throw res.error;
+        try {
+          res = await withTimeout(call(t), timeoutMs);
+          if (res && res.error) throw res.error;
+        } catch (e) {
+          if (t === undefined || !core.isParamError(e)) throw e;
+          noTemperature[id] = true;
+          res = await withTimeout(call(undefined), timeoutMs);
+        }
       } catch (e) {
-        if (t === undefined || !core.isParamError(e)) throw e;
-        noTemperature[id] = true;
-        res = await withTimeout(call(undefined), timeoutMs);
+        if (isTimeout(e)) recordTimeout(id);
+        throw e;
       }
       const text = core.extractText(res);
       const used = core.extractUsage(res, messages, text);
@@ -104,7 +114,8 @@ function createAi(deps = {}) {
     return Promise.resolve({ textStream: { [Symbol.asyncIterator]: () => ({ next }) } });
   }
 
-  function stream({ model, messages, temperature, onText, onDegrade, onModelReplaced, timeoutMs = 60000 }) {
+  // 流式对话。timeoutMs：等首块的上限；idleMs：首块之后相邻两块的上限，超时保留已收到内容并标记 interrupted
+  function stream({ model, messages, temperature, onText, onDegrade, onModelReplaced, timeoutMs = 60000, idleMs = IDLE_MS }) {
     let stopped = false;
     let fireStop;
     const stopSignal = new Promise((resolve) => { fireStop = () => resolve(STOP); });
@@ -113,6 +124,15 @@ function createAi(deps = {}) {
     let sent = false;
     let pending = '';
     let timer = null;
+    let idleTimer = null;
+    const IDLE = core.coded('E_IDLE', 'idle');
+
+    // 取下一块，idleMs 内没有就以 IDLE 拒绝
+    const nextStep = () => new Promise((resolve, reject) => {
+      idleTimer = later(() => { idleTimer = null; reject(IDLE); }, idleMs);
+      const done = () => { if (idleTimer) { cancel(idleTimer); idleTimer = null; } };
+      Promise.resolve().then(() => iterator.next()).then((v) => { done(); resolve(v); }, (e) => { done(); reject(e); });
+    });
 
     const flush = () => {
       if (timer) { cancel(timer); timer = null; }
@@ -129,6 +149,7 @@ function createAi(deps = {}) {
     const stop = () => {
       if (stopped) return;
       stopped = true;
+      if (idleTimer) { cancel(idleTimer); idleTimer = null; }
       fireStop();
       close();
     };
@@ -141,21 +162,25 @@ function createAi(deps = {}) {
       return Object.assign(res, { stopped: false, degraded: true });
     }
 
-    // 首包前：发起请求并取第一块
+    // 首包前：发起请求并取第一块。
+    // 只有「请求还没发出、且已确定没有流式接口」时返回 null 走整段降级；
+    // 请求一旦发出，返回形状不对也不再重发（避免同一个问题计费两次）
     async function open(id, t) {
       const req = core.buildStreamInput(id, messages, t);
       let res;
       if (mock) {
+        if (mock.stream === null) return null; // 模拟「基础库没有流式接口」
+        sent = true;
         res = await (mock.stream ? mock.stream(req.data) : mockStream(req));
       } else {
         const m = getAI().createModel('cloudbase');
-        if (typeof m.streamText !== 'function' || !Symbol.asyncIterator) return null;
+        if (typeof m.streamText !== 'function' || typeof Symbol === 'undefined' || !Symbol.asyncIterator) return null;
         sent = true;
         res = await m.streamText(req);
       }
       if (res && res.error) throw res.error;
       const source = res && res.textStream;
-      if (!source || !source[Symbol.asyncIterator]) return null;
+      if (!source || typeof source[Symbol.asyncIterator] !== 'function') throw core.coded('E_STREAM_SHAPE', 'no textStream after send');
       iterator = source[Symbol.asyncIterator]();
       if (stopped) { close(); return STOP; }
       return iterator.next();
@@ -175,11 +200,13 @@ function createAi(deps = {}) {
         }
       } catch (e) {
         close();
+        if (sent && isTimeout(e)) recordTimeout(id);
         throw e;
       }
       if (first === null) return degrade(id, 'no-stream');
 
       let step = first;
+      let interrupted = false;
       try {
         while (step !== STOP && !stopped && !step.done) {
           if (step.value) {
@@ -187,17 +214,24 @@ function createAi(deps = {}) {
             pending += step.value;
             if (!timer) timer = later(flush, FLUSH_MS);
           }
-          step = await Promise.race([iterator.next(), stopSignal]);
+          step = await Promise.race([nextStep(), stopSignal]);
         }
       } catch (e) {
+        const idle = e === IDLE;
+        if (idle) close(); // 不再等这个迭代器
         if (!full) throw e;
-        streamError = core.normalizeError(e); // 保留已生成内容
+        if (idle) {
+          interrupted = true;
+          streamError = core.normalizeError(IDLE);
+        } else {
+          streamError = core.normalizeError(e); // 保留已生成内容
+        }
       }
       flush();
       if (!full && !stopped) throw core.coded('E_EMPTY', 'empty stream');
       const used = core.extractUsage(null, messages, full);
-      if (sent || mock) record(id, used);
-      const result = { text: full, usage: used, model: id, stopped, degraded: false };
+      if (sent) record(id, used);
+      const result = { text: full, usage: used, model: id, stopped, degraded: false, interrupted };
       if (streamError) result.error = streamError;
       return result;
     }
@@ -208,19 +242,43 @@ function createAi(deps = {}) {
     return { done, stop };
   }
 
-  async function image({ prompt, size = '1024x1024', seed, timeoutMs = 150000, onSlow } = {}) {
+  // 生图。超时后请求无法取消，服务端可能仍在生成并扣费：
+  // 抛 E_IMAGE_TIMEOUT（不建议立即重试），同时继续等原请求，晚到的结果交给 onLate(img)；
+  // 原请求最终失败或 lateWaitMs 内没回来，调用 onLate(null)
+  async function image({ prompt, size = '1024x1024', seed, timeoutMs = 150000, slowMs = 90000, lateWaitMs = LATE_WAIT_MS, onSlow, onLate } = {}) {
     let slow = null;
+    let timedOut = false;
+    const finish = (res, late) => {
+      const img = core.extractImage(res);
+      // 晚到的结果：超时那次已经计过调用次数，这里只补张数
+      usage.record({ model: core.IMAGE_MODEL, kind: 'image', resolvedLate: !!late });
+      return Object.assign(img, { size, prompt, usage: res && res.usage });
+    };
     try {
       const req = core.buildImageRequest(prompt, size, seed);
       if (!mock && !support().image) throw core.coded('E_SDK_MISSING', 'sdk too old');
-      if (onSlow) slow = later(onSlow, 90000);
+      if (onSlow) slow = later(onSlow, slowMs);
       const call = mock
         ? Promise.resolve(mock.image ? mock.image(req) : { choices: [{ delta: { image: { url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpUWwAAAABJRU5ErkJggg==', width: 1, height: 1 } } }] })
         : getAI().createModel(IMAGE_OPTIONS).generateText(req);
-      const res = await withTimeout(call, timeoutMs);
-      const img = core.extractImage(res);
-      usage.record({ model: core.IMAGE_MODEL, kind: 'image' });
-      return Object.assign(img, { size, prompt, usage: res.usage });
+      const res = await new Promise((resolve, reject) => {
+        const timer = later(() => {
+          timedOut = true;
+          recordTimeout(core.IMAGE_MODEL, 'image');
+          reject(core.coded('E_IMAGE_TIMEOUT', 'image timeout'));
+          if (!onLate) return;
+          let settled = false;
+          const settle = (v) => { if (settled) return; settled = true; cancel(giveUp); onLate(v); };
+          const giveUp = later(() => settle(null), lateWaitMs);
+          Promise.resolve(call).then((r) => {
+            let img = null;
+            try { img = finish(r, true); } catch (e) { img = null; }
+            settle(img);
+          }, () => settle(null));
+        }, timeoutMs);
+        Promise.resolve(call).then((v) => { if (!timedOut) { cancel(timer); resolve(v); } }, (e) => { if (!timedOut) { cancel(timer); reject(e); } });
+      });
+      return finish(res);
     } catch (e) {
       throw core.normalizeError(e);
     } finally {

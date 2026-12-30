@@ -2,7 +2,7 @@
   <view class="page-inner">
     <view class="card">
       <view class="title">时间戳 → 日期</view>
-      <view class="hint">10 位按秒、13 位按毫秒自动识别</view>
+      <view class="hint">按位数自动识别：10 位秒、13 位毫秒、16 位微秒、19 位纳秒</view>
       <input class="field" type="text" value="{{tsInput}}" placeholder="例如 1700000000" placeholder-class="ph" bindinput="onTsInput" />
       <view class="err" wx:if="{{tsError}}">{{tsError}}</view>
       <view class="rows" wx:if="{{tsRows.length}}">

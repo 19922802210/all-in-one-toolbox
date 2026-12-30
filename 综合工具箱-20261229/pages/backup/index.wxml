@@ -15,7 +15,7 @@
 
       <view class="card">
         <view class="title">导入恢复</view>
-        <view class="hint gap">粘贴备份 JSON，或从聊天里选择 .json 文件。导入会覆盖现有数据，先校验再确认；校验或写入失败时现有数据不变。</view>
+        <view class="hint gap">粘贴备份 JSON，或从聊天里选择 .json 文件。导入会覆盖现有数据，建议先复制一份当前备份。先校验再确认，格式不对的记录会跳过；写入失败会回滚原数据。</view>
         <textarea class="field box" value="{{importText}}" maxlength="-1" placeholder="在这里粘贴备份 JSON" placeholder-class="ph" bindinput="onImportInput" />
         <view class="row gap">
           <button class="btn ghost half" disabled="{{locks.import}}" bindtap="onPickFile">选择文件</button>
@@ -23,6 +23,7 @@
         </view>
         <button class="btn" disabled="{{!canImport || locks.import}}" loading="{{locks.import}}" bindtap="onImport">校验并导入</button>
         <view class="result {{result.ok ? 'good' : 'bad'}}" wx:if="{{result}}">{{result.text}}</view>
+        <button class="btn danger gap" wx:if="{{rescue}}" disabled="{{locks.rescue}}" bindtap="onCopyRescue">复制原数据备份</button>
       </view>
     </block>
   </view>

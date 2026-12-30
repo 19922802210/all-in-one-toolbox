@@ -53,7 +53,7 @@ test('导入失败不改现有数据：空文本、坏 JSON、错应用、错版
     JSON.stringify({ app: 'other', schema: 1, data: {} }),
     JSON.stringify(Object.assign({}, good, { schema: 99 })),
     JSON.stringify(Object.assign({}, good, { data: Object.assign({}, good.data, { favs: 'oops' }) })),
-    JSON.stringify(Object.assign({}, good, { data: Object.assign({}, good.data, { sessions: [{ id: '../x' }] }) }))
+    JSON.stringify(Object.assign({}, good, { data: Object.assign({}, good.data, { sessions: 'oops' }) }))
   ];
   bad.forEach((text) => {
     const r = B.parseImport(text);
@@ -61,6 +61,12 @@ test('导入失败不改现有数据：空文本、坏 JSON、错应用、错版
     assert.ok(r.error);
   });
   assert.strictEqual(JSON.stringify(storage.allKeys().sort().map((k) => [k, storage.get(k, null)])), snapshot);
+  // 条目级的坏数据（非法会话 id）不整体拒绝，而是过滤并在摘要里说明
+  const r = B.parseImport(JSON.stringify(Object.assign({}, good, { data: Object.assign({}, good.data, { sessions: [{ id: '../x' }] }) })));
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.summary.sessions, 0);
+  assert.ok(r.summary.dropped >= 1);
+  assert.ok(B.summaryLines(r.summary).some((l) => /格式不对/.test(l)));
 });
 
 test('写入中途失败：回滚到原数据', () => {

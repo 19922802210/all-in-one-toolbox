@@ -32,9 +32,12 @@ test('备份往返', () => {
 test('备份校验与回滚', () => {
   const src = filled();
   const good = backup.buildBackup(src.storage);
-  for (const bad of [null, {}, { app: 'x', data: {} }, Object.assign({}, good, { schema: 9 }), Object.assign({}, good, { data: Object.assign({}, good.data, { sessions: [null] }) })]) {
+  for (const bad of [null, {}, { app: 'x', data: {} }, Object.assign({}, good, { schema: 9 }), Object.assign({}, good, { data: Object.assign({}, good.data, { sessions: null }) })]) {
     assert.strictEqual(backup.validateBackup(bad).ok, false);
   }
+  // 数组里的坏条目被过滤，不整体拒绝
+  const v = backup.validateBackup(Object.assign({}, good, { data: Object.assign({}, good.data, { sessions: [null].concat(good.data.sessions) }) }));
+  assert.deepStrictEqual([v.ok, v.summary.sessions, v.summary.dropped], [true, 1, 1]);
   const dst = filled();
   const before = JSON.stringify([...dst.map].sort());
   let n = 0;
@@ -64,4 +67,96 @@ test('导出到文件：不支持分享时返回 ok:false 供页面改用复制'
   } finally {
     delete global.wx;
   }
+});
+
+// ---- 2026-12 评审补充 ----
+
+function goodBackup() {
+  return JSON.parse(JSON.stringify(backup.buildBackup(filled().storage)));
+}
+
+test('备份清洗：内层字段类型错误的条目被过滤，导入后各读取接口不崩溃', () => {
+  const b = goodBackup();
+  const sid = b.data.sessions[0].id;
+  b.data.settings = { theme: 'neon', model: 42, rounds: 'x', temperature: 0.3, customPrompts: [{ id: 'c1', name: '好', text: '内容' }, { id: 1 }, null, 'x'] };
+  b.data.sessions.push({ id: sid }, { id: 'S_BAD' }, 'str', { id: 's_ok2', title: 123, updatedAt: 'x' });
+  b.data.messages[sid].push({ role: 'system', content: 'x' }, { role: 'user', content: 5 }, null, { role: 'assistant', content: '好', error: 'boom', stopped: 'yes' });
+  b.data.messages.s_ok2 = [{ role: 'user', content: '嗨' }];
+  b.data.favs.push({ type: 'copy', content: '' }, { type: 'evil', content: 'x' }, { type: 'reply', content: { a: 1 } }, { type: 'prompt', content: '有效', ts: 'x' });
+  b.data.gallery.push({ prompt: 'q', path: 'https://evil.example/x.png', missingFile: false, persisted: true, size: '"><x' }, { prompt: 1 });
+  b.data.recent = [{ key: 'a', path: 'https://evil.example' }, { key: 'b', path: '/pages/tools/json/index' }, { key: 'c', path: '/pages/../../x' }];
+  b.data.usage = { since: 1, total: { calls: '9', tokens: -1, images: 2 }, byModel: { hy4: { calls: 3 }, bad: 1 } };
+  b.data.drafts = { chat: 'hi', 'copy:weekly': { a: '1', b: 2 }, '../bad': 'x', big: 'x'.repeat(60 * 1024), n: 5 };
+
+  const v = backup.validateBackup(b);
+  assert.strictEqual(v.ok, true);
+  const d = v.data;
+  assert.deepStrictEqual(d.settings.customPrompts.map((p) => p.id), ['c1']);
+  assert.strictEqual(d.settings.theme, undefined);
+  assert.strictEqual(d.settings.model, undefined);
+  assert.strictEqual(d.settings.rounds, undefined);
+  assert.strictEqual(d.settings.temperature, 0.3);
+  assert.deepStrictEqual(d.sessions.map((s) => s.id), [sid, 's_ok2']);
+  assert.deepStrictEqual([d.sessions[1].title, d.sessions[1].updatedAt], ['新对话', 0]);
+  assert.strictEqual(d.messages[sid].length, 2);
+  assert.ok(d.messages[sid].every((m) => typeof m.id === 'string' && m.id), '缺 id 的消息补上 id');
+  assert.strictEqual(d.messages[sid][1].error, undefined);
+  assert.strictEqual(d.messages[sid][1].stopped, undefined);
+  assert.strictEqual(d.sessions[0].count, 2);
+  assert.deepStrictEqual(d.favs.map((f) => f.content), ['示例公司', '有效']);
+  assert.strictEqual(d.favs[1].ts, 0);
+  assert.strictEqual(d.gallery.length, 2);
+  assert.ok(d.gallery.every((g) => g.missingFile === true && g.path === undefined && g.persisted === false));
+  assert.strictEqual(d.gallery[1].size, '1024x1024');
+  assert.deepStrictEqual(d.recent.map((r) => r.key), ['b']);
+  assert.deepStrictEqual([d.usage.total.calls, d.usage.total.tokens, d.usage.total.images, Object.keys(d.usage.byModel)], [0, 0, 2, ['hy4']]);
+  assert.deepStrictEqual(Object.keys(d.drafts).sort(), ['chat', 'copy:weekly']);
+  assert.deepStrictEqual(d.drafts['copy:weekly'], { a: '1' });
+  assert.ok(v.summary.dropped >= 15);
+
+  // 写入后各读取接口正常
+  const dst = memory();
+  assert.deepStrictEqual(backup.applyBackup(dst.storage, b), { ok: true });
+  const st = dst.storage;
+  assert.doesNotThrow(() => {
+    st.getSettings().customPrompts.forEach((p) => p.text.slice(0, 1));
+    st.listSessions().forEach((s) => st.getMessages(s.id).forEach((m) => m.content.trim()));
+    st.listFavs().forEach((f) => f.content.trim());
+    st.listGallery();
+    st.listRecent();
+  });
+  assert.strictEqual(st.get('s:S_BAD', null), null);
+});
+
+test('备份回滚：写回也失败时如实报告并给出原数据备份文本', () => {
+  const dst = filled();
+  const good = goodBackup();
+  let failing = false;
+  let n = 0;
+  const broken = createStorage(Object.assign({}, dst.adapter, {
+    set: (k, v) => {
+      n += 1;
+      if (n === 2) failing = true; // 导入写到第 2 个键时空间满了，之后写回也一直失败
+      if (failing && k !== 'dl:settings') throw new Error('full');
+      dst.adapter.set(k, v);
+    }
+  }));
+  const res = backup.applyBackup(broken, good);
+  assert.strictEqual(res.ok, false);
+  assert.strictEqual(res.rolledBack, false);
+  assert.ok(res.lost.length > 0);
+  const rescue = JSON.parse(res.rescue);
+  assert.strictEqual(rescue.app, 'dinglaoban-toolbox');
+  assert.strictEqual(rescue.data.sessions[0].title, '张三');
+  assert.strictEqual(rescue.data.favs[0].content, '示例公司');
+  // 救援文本本身能通过校验，清理空间后可再导入
+  assert.strictEqual(backup.validateBackup(rescue).ok, true);
+});
+
+test('备份回滚：写回成功时 rolledBack 为 true', () => {
+  const dst = filled();
+  let n = 0;
+  const broken = createStorage(Object.assign({}, dst.adapter, { set: (k, v) => { if (++n === 3) throw new Error('full'); dst.adapter.set(k, v); } }));
+  const res = backup.applyBackup(broken, goodBackup());
+  assert.deepStrictEqual([res.ok, res.rolledBack], [false, true]);
 });

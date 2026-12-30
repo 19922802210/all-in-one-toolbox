@@ -11,7 +11,8 @@ createPage({
     current: [],
     importText: '',
     canImport: false,
-    result: null // {ok, text} 最近一次导入结果
+    result: null, // {ok, text} 最近一次导入结果
+    rescue: '' // 回滚失败时原数据的备份文本
   },
 
   onShow() {
@@ -65,6 +66,15 @@ createPage({
     });
   },
 
+  // 回滚失败时：把原数据备份复制出来
+  onCopyRescue() {
+    if (!this.data.rescue) return undefined;
+    return this.$lock('rescue', async () => {
+      const done = await this.$copy(this.data.rescue);
+      if (done) this.$toast('已复制原数据备份，请粘贴到安全的地方', 'success', 3000);
+    });
+  },
+
   // ---------- 导入 ----------
 
   onImportInput(e) {
@@ -101,11 +111,13 @@ createPage({
       if (!yes) return;
       const res = L.runImport(storage, parsed.backup);
       if (!res.ok) {
-        this.setData({ result: { ok: false, text: `导入失败，已恢复原数据：${res.error}` } });
-        return this.$toast('导入失败，已恢复原数据', 'error');
+        this.setData({ result: { ok: false, text: L.failText(res) }, rescue: res.rolledBack ? '' : res.rescue });
+        this.refresh();
+        return this.$toast(res.rolledBack ? '导入失败，已恢复原数据' : '导入失败，原数据没能全部恢复', 'error', 3500);
       }
       getApp().refreshTheme(); // 设置可能变了，主题立即生效
-      this.setData({ importText: '', canImport: false, result: { ok: true, text: '导入成功，数据已恢复。生图记录的图片文件不在备份中，需要重新生成。' } });
+      const skipped = parsed.summary.dropped ? `已跳过 ${parsed.summary.dropped} 条格式不对的记录。` : '';
+      this.setData({ importText: '', canImport: false, rescue: '', result: { ok: true, text: `导入成功，数据已恢复。${skipped}生图记录的图片文件不在备份中，需要重新生成。` } });
       this.refresh();
       this.$toast('导入成功', 'success');
     });
