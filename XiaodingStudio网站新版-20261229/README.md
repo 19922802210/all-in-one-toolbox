@@ -1,0 +1,94 @@
+# Xiaoding Studio 网站(新版)
+
+品牌识别与视觉设计工作室的纯静态展示站(HTML/CSS/JS),无构建、无外部依赖、无外部资源。中英双语。
+
+## 功能清单
+
+- 首页:品牌主张、服务、作品区、流程、价格档位、FAQ、联系
+- 关于页 `about.html`
+- 作品:6 个虚构品牌的 CSS/SVG 概念作品卡片,全部标注「概念作品 / Concept Work」,点击用 `<dialog>` 弹窗看详情
+- 中英双语(`js/i18n.js` 字典),语言记忆(localStorage,不可用时降级为不记忆),同步更新 `<html lang>`
+- 深浅主题:跟随 `prefers-color-scheme`,可手动切换并记忆
+- 滚动 reveal(IntersectionObserver),尊重 `prefers-reduced-motion`
+- 联系表单:用 `mailto:` 打开邮件客户端,不假提交;提交后按钮短暂禁用防重复点击
+- SEO:title、description、canonical、Open Graph、Twitter Card、JSON-LD(Organization、WebSite,无评价/评分/获奖)、`robots.txt`、`sitemap.xml`
+- `_headers`:Cloudflare Pages 安全响应头(含 CSP)
+- favicon 使用内联 SVG
+
+## 运行方法
+
+```bash
+cd XiaodingStudio网站新版-20261229
+python3 -m http.server 8000
+# 浏览器打开 http://localhost:8000/
+```
+
+也可直接双击 `index.html` 打开,但建议用本地服务器。
+
+测试与语法检查(需要 Node.js 18+,无需安装依赖):
+
+```bash
+node --test test/*.test.js
+node --check js/*.js
+```
+
+## 部署到 Cloudflare Pages
+
+1. 先按下表替换占位符。
+2. 把本文件夹推到 Git 仓库,在 Cloudflare Pages 新建项目并连接该仓库。
+3. 构建命令留空,输出目录设为本文件夹(或仓库根,取决于仓库结构)。
+4. 绑定自定义域名(计划为 dingshuyi.com / wanwenjiao.com,两站可部署同一份文件;`{{SITE_URL}}` 只能填一个,另一个站需单独替换)。
+5. `_headers` 会被 Cloudflare Pages 自动识别。CSP 允许内联脚本(首屏主题脚本是内联的),若改为外部脚本可去掉 `'unsafe-inline'`。
+
+## 占位符替换位置
+
+上线前全局替换。当前站点内未替换时:邮箱显示"尚未配置"类错误且不打开邮件,Fiverr 链接点击不跳转并提示。
+
+| 占位符 | 含义 | 出现位置 |
+|---|---|---|
+| `{{SITE_URL}}` | 站点根地址,如 `https://example.com`(末尾不带 `/`) | `index.html`(canonical、og:url、JSON-LD 的 url,共 4 处)、`about.html`(同,4 处)、`robots.txt`(2 处)、`sitemap.xml`(2 处) |
+| `{{CONTACT_EMAIL}}` | 联系邮箱 | `index.html`(JSON-LD email、联系区 mailto 与显示文本)、`about.html`(JSON-LD email) |
+| `{{FIVERR_URL}}` | Fiverr 主页链接 | `index.html`(JSON-LD sameAs、联系区链接)、`about.html`(JSON-LD sameAs) |
+
+查找命令:`grep -rn "{{" --include=*.html --include=*.txt --include=*.xml .`
+(`test/site.test.js` 与 `docs/`、`进度.md` 里也出现占位符字样,仅为说明,不必替换。)
+
+注意:替换后 `test/site.test.js` 中"占位符存在"的断言会失败,这是预期的;替换只在部署分支做,或之后调整该测试。
+
+## 价格示例需修改
+
+页面价格为示例数值:Logo 基础 $150 起、品牌识别 $480 起、完整品牌系统 $1,200 起,页面上注明"示例,可调整"。这些数字并非真实报价,上线前请按实际调整(同时改 `js/i18n.js` 与 `index.html` 中对应文本,二者需一致,测试会检查)。
+作品也是虚构概念作品,不是真实客户案例。
+
+## 备份
+
+站点是纯静态页面,没有用户数据、数据库或后台。联系表单不向服务器提交。localStorage 只存语言与主题偏好。备份只需保留 Git 仓库。
+
+## 已知问题
+
+- 未在真实浏览器中验证布局(含 375px 宽无横向溢出的实际渲染),只做了 CSS 层面自查。
+- `<dialog>` 在各浏览器的表现、reveal 动效观感未实测。
+- 没有 og:image(不引用外部图,社交预览需位图,待有真实素材)。
+- HTML 里预置的中文兜底文本由一次性脚本生成,脚本未入库;改文案时要同步改 `js/i18n.js` 与 HTML,否则测试会报不一致。
+- 价格、作品为示例;邮箱、Fiverr、域名为占位符。
+
+## 后续方向
+
+- 有真实作品与授权后替换概念作品。
+- 增加 og:image 与真实截图。
+- 在真机与主流浏览器上验收,并跑 Lighthouse。
+- 联系表单可接入 Cloudflare Pages Functions 或第三方表单服务(需另行评估隐私与外部资源)。
+
+## 自测结果(如实)
+
+已验证:
+- `node --test test/*.test.js` 16 项通过:zh/en 键集合一致、英文不含中文、data-i18n 键均存在、HTML 预置中文与字典一致、无外部资源引用、JSON-LD 可解析且无评价字段、meta/OG/Twitter/canonical 齐全、占位符只在预期文件(index.html、about.html、robots.txt、sitemap.xml)、站内链接与锚点目标存在、CSS 无超 375px 固定宽度、button 均有 type。
+- `node --check js/*.js` 通过。
+- jsdom 冒烟(一次性脚本,未入库):语言切换、弹窗开关、主题切换、未配置邮箱时的表单错误。
+- `python3 -m http.server` 下各文件返回 200。
+
+未验证:
+- Lighthouse:**未验证,没有分数**。环境无 Chrome/Chromium(`which`、puppeteer、playwright 缓存均未找到);已尝试 `npx lighthouse http://127.0.0.1:8765/index.html`,因 chrome-launcher 找不到 Chrome 而启动失败。本环境可访问 npm,但未下载浏览器。
+- 真实浏览器渲染、375px 实际布局、`<dialog>` 兼容性、reveal 观感。
+
+降级:Lighthouse 与真机检查因无浏览器降级为静态检查加 jsdom 冒烟,不能替代实测。
