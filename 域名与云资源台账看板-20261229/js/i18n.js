@@ -227,7 +227,7 @@
       'tab.domain': 'Domains',
       'tab.cloud': 'Cloud',
       'tab.sum': 'Summary',
-      'ph.search': 'Search name, registrar, DNS, purpose, spec, notes',
+      'ph.search': 'Search name, registrar, DNS, notes…',
       'ph.import': 'Or paste JSON here',
       'sort.expire': 'By expiry date (undated last)',
       'sort.name': 'By name',

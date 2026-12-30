@@ -101,6 +101,7 @@ main { max-width: 1200px; margin: 0 auto; padding: var(--sp-4) var(--gutter) var
 .cd.expired, .cd.none { background: var(--bg-2); color: var(--text-2); }
 .card.expired .cd.expired { background: var(--card); }
 .meta { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+.meta .nw { white-space: nowrap; } /* 卡片里的日期不在连字符处断行 */
 .card .row { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: flex-start; margin-top: auto; padding-top: var(--sp-2); }
 .card .row button { min-height: 32px; padding: 0 var(--sp-3); font-size: 13px; }
 

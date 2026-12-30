@@ -67,7 +67,7 @@
     lines.push(t('card.expireRenew', { date: x.expireDate || t('card.dateUnset'), renew: yesNo(x.autoRenew) }));
     if (x.note) lines.push(t('card.note', { v: x.note }));
     return '<article class="card ' + c.level + '" data-id="' + esc(x.id) + '"><h3>' + esc(x.name) + '</h3><div class="cd ' + c.level + '">' + esc(c.text) + '</div>' +
-      lines.map(function (l) { return '<div class="meta">' + esc(l) + '</div>'; }).join('') +
+      lines.map(function (l) { return '<div class="meta">' + esc(l).replace(/\d{4}-\d{2}-\d{2}/g, '<span class="nw">$&</span>') + '</div>'; }).join('') +
       '<div class="row"><button type="button" data-act="edit">' + esc(t('btn.edit')) + '</button><button type="button" data-act="del">' + esc(t('btn.delete')) + '</button></div></article>';
   }
 
