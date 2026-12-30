@@ -78,6 +78,7 @@ const RETRYABLE = {
   E_NET: true,
   E_SERVER: true,
   E_EMPTY: true,
+  E_NO_STREAM: true,
   E_STORAGE: false,
   E_UNKNOWN: true
 };

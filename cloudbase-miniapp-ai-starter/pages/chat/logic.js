@@ -46,7 +46,7 @@ function trimMessages(list, max = MAX_MESSAGES) {
 // 只保留需要持久化的字段（界面用的 fav、streaming 等不入库）
 function toStored(msg) {
   const out = { id: msg.id, role: msg.role, content: msg.content, ts: msg.ts };
-  ['model', 'degraded', 'stopped', 'error'].forEach((k) => {
+  ['model', 'degraded', 'stopped', 'interrupted', 'error'].forEach((k) => {
     if (msg[k]) out[k] = msg[k];
   });
   return out;
@@ -198,6 +198,7 @@ const plainError = (e) => ({ code: (e && e.code) || 'E_UNKNOWN', message: (e && 
 function resultToPatch(res) {
   const patch = { content: res.text || '', model: res.model, degraded: !!res.degraded, stopped: !!res.stopped };
   if (res.error) patch.error = plainError(res.error);
+  if (res.interrupted) patch.interrupted = true; // 中途断开：content 是已收到的部分
   return patch;
 }
 

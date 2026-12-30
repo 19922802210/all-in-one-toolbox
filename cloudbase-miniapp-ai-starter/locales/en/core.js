@@ -37,6 +37,7 @@ module.exports = {
     E_NET: 'No network. Check your connection and retry',
     E_SERVER: 'The service had an error. Please try again later',
     E_EMPTY: 'The model returned nothing. Please retry or rephrase',
+    E_NO_STREAM: 'The request was sent, but no streamed text came back. It was not resent automatically to avoid being charged twice. Tap Retry if you still need it',
     E_STORAGE: 'Local storage is full. Clear some history in Settings',
     E_UNKNOWN: 'Something went wrong. Please retry'
   },

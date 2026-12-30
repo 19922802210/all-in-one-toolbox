@@ -101,10 +101,11 @@ test('stream：没有 streamText 时降级为 chat 并标记 degraded', async ()
   assert.strictEqual(calls.generate.length, 1);
 });
 
-test('stream：textStream 缺失时降级', async () => {
-  const { ai } = make({ stream: () => ({}) });
-  const r = await ai.stream({ model: 'hy4-flash', messages: msgs }).done;
-  assert.strictEqual(r.degraded, true);
+test('stream：请求已发出但 textStream 缺失时报 E_NO_STREAM，不再调用 chat 重发', async () => {
+  const { ai, calls } = make({ stream: () => ({}) });
+  await assert.rejects(ai.stream({ model: 'hy4-flash', messages: msgs }).done, (e) => e.code === 'E_NO_STREAM' && e.retryable === true);
+  assert.strictEqual(calls.stream.length, 1);
+  assert.strictEqual(calls.generate.length, 0);
 });
 
 test('stream：首包超时只报 E_TIMEOUT，不降级、不重发', async () => {

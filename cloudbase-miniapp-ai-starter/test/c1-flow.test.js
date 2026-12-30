@@ -267,7 +267,7 @@ test('页面：重新生成只对最后一条助手回复有效', async () => {
 });
 
 test('页面：流式接口缺失时降级，气泡带降级标记', async () => {
-  ai.setMock({ stream: () => ({}), chat: () => ({ choices: [{ message: { content: '整段' } }] }) });
+  ai.setMock({ stream: null, chat: () => ({ choices: [{ message: { content: '整段' } }] }) });
   const { inst } = boot();
   await send(inst, '你好');
   const last = inst.data.messages[1];
