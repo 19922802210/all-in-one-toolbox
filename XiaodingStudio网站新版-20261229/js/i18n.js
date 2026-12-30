@@ -142,6 +142,7 @@
     'contact.fiverr': 'Fiverr 主页',
     'contact.errRequired': '请填写称呼、有效邮箱和项目简介。',
     'contact.errNoMail': '联系邮箱尚未配置,暂时无法发送。请稍后再试。',
+    'contact.errNoLink': 'Fiverr 链接尚未配置。',
     'contact.ok': '已尝试打开邮件程序。如果没有弹出,请直接复制上方邮箱发送。',
     'contact.mailSubject': '项目咨询',
 
@@ -306,6 +307,7 @@
     'contact.fiverr': 'Fiverr profile',
     'contact.errRequired': 'Please fill in your name, a valid email and a project brief.',
     'contact.errNoMail': 'The contact email is not configured yet, so we cannot send. Please try again later.',
+    'contact.errNoLink': 'The Fiverr link is not configured yet.',
     'contact.ok': 'We tried to open your email app. If nothing appeared, copy the address above and write to us directly.',
     'contact.mailSubject': 'Project inquiry',
 
