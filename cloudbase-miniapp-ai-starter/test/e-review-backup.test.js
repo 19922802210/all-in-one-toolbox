@@ -109,48 +109,73 @@ test('R6 导入写入的是清洗后的数据', () => {
   assert.strictEqual(dst.storage.getSettings().theme, 'dark');
 });
 
-test('R5 写入失败且回滚也失败：返回 rollbackFailed 和没能恢复的 key', () => {
+test('R5 提交途中写入失败且回滚也失败：返回 rollbackFailed 和没能恢复的 key', () => {
+  // 第二轮改为「暂存 → 核对 → 提交」：暂存阶段失败不会动原数据，所以这里让提交阶段（日志已写）失败
   const good = backup.buildBackup(seeded().storage);
   const dst = seeded();
-  let n = 0;
+  let journal = false;
+  let commits = 0;
   let rollingBack = false;
   const broken = createStorage(Object.assign({}, dst.adapter, {
     set: (k, v) => {
-      n += 1;
-      if (n === 3) { rollingBack = true; throw new Error('full'); } // 导入写第 3 个 key 失败，进入回滚
-      if (rollingBack && k === 'dl:favs') throw new Error('full'); // 回滚时 favs 也写不进去
+      if (k === 'dl:' + backup.JOURNAL) journal = true;
+      else if (journal && !k.startsWith('dl:imp') && !rollingBack && ++commits === 2) { rollingBack = true; throw new Error('full'); }
+      else if (rollingBack && k === 'dl:favs') throw new Error('full'); // 回滚时 favs 也写不进去
       dst.adapter.set(k, v);
     }
   }));
   const r = backup.applyBackup(broken, good);
   assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.untouched, undefined);
   assert.strictEqual(r.rollbackFailed, true);
   assert.deepStrictEqual(r.failedKeys, ['favs']);
   assert.ok(r.error.includes('有 1 项数据没能恢复'));
-  // 其他 key 已恢复
+  assert.ok(B.failTexts(B.runImport(broken, good)).result.length > 0);
+  // 其他 key 已恢复，暂存和日志都清掉了
   assert.strictEqual(dst.storage.listSessions()[0].title, '张三');
+  assert.ok(!dst.storage.allKeys().some((k) => k.startsWith('imp')));
   // 存储恢复正常后可以再次导入
   rollingBack = false;
+  journal = false;
+  commits = -100;
   const res = B.runImport(broken, good);
   assert.strictEqual(res.ok, true, '存储恢复正常后可以再次导入');
 });
 
-test('R5 回滚成功时不带 rollbackFailed；开始清理旧数据失败也会回滚', () => {
+test('R5 提交途中失败、回滚成功时不带 rollbackFailed；暂存阶段失败时原数据一个键都没动', () => {
   const good = backup.buildBackup(seeded().storage);
   const dst = seeded();
   const before = JSON.stringify([...dst.map].sort());
-  let n = 0;
-  const once = createStorage(Object.assign({}, dst.adapter, { set: (k, v) => { if (++n === 2) throw new Error('full'); dst.adapter.set(k, v); } }));
+  let journal = false;
+  let failed = false;
+  const once = createStorage(Object.assign({}, dst.adapter, {
+    set: (k, v) => {
+      if (k === 'dl:' + backup.JOURNAL) journal = true;
+      else if (journal && !failed && !k.startsWith('dl:imp')) { failed = true; throw new Error('full'); }
+      dst.adapter.set(k, v);
+    }
+  }));
   const r = backup.applyBackup(once, good);
-  assert.deepStrictEqual([r.ok, r.rollbackFailed], [false, undefined]);
+  assert.deepStrictEqual([r.ok, r.rollbackFailed, r.untouched], [false, undefined, undefined]);
   assert.strictEqual(JSON.stringify([...dst.map].sort()), before);
+  assert.ok(B.failTexts(r).result.startsWith('导入失败，已恢复原数据'));
 
+  // 暂存第 2 个键就写不进去：原数据完全不变，结果说明「原数据没有改动」
   const dst2 = seeded();
   const before2 = JSON.stringify([...dst2.map].sort());
-  let removes = 0;
-  const badRemove = createStorage(Object.assign({}, dst2.adapter, { remove: (k) => { if (++removes === 2) throw new Error('locked'); dst2.adapter.remove(k); } }));
-  const r2 = backup.applyBackup(badRemove, good);
-  assert.strictEqual(r2.ok, false);
-  assert.ok(r2.error.startsWith('清理旧数据失败'));
+  let n = 0;
+  const writes = [];
+  const full = createStorage(Object.assign({}, dst2.adapter, {
+    set: (k, v) => { writes.push(k); if (++n === 2) throw new Error('full'); dst2.adapter.set(k, v); },
+    remove: (k) => { writes.push('-' + k); dst2.adapter.remove(k); }
+  }));
+  const r2 = backup.applyBackup(full, good);
+  assert.deepStrictEqual([r2.ok, r2.untouched], [false, true]);
+  assert.ok(r2.error.startsWith('存储空间不足：导入时要临时多占一份'));
+  assert.ok(writes.every((k) => k.replace(/^-/, '').startsWith('dl:imp')), '只碰过暂存键');
   assert.strictEqual(JSON.stringify([...dst2.map].sort()), before2);
+  n = 1; // 下一次写入又失败
+  const txt = B.failTexts(B.runImport(full, good));
+  assert.ok(txt.result.startsWith('导入失败，原数据没有改动'));
+  assert.strictEqual(txt.toast, '导入失败，原数据没有改动');
 });

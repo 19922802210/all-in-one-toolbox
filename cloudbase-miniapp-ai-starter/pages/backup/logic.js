@@ -43,11 +43,18 @@ function summaryLines(s) {
 
 const confirmContent = (s) => `${summaryLines(s).join('\n')}\n\n${t('backup.confirmTail')}`;
 
-// 覆盖导入：applyBackup 失败会自行回滚，这里只转成统一结果
+// 覆盖导入：applyBackup 先暂存核对再提交，失败时自行回滚，这里只转成统一结果
 function runImport(storage, backup) {
   const res = backupLib.applyBackup(storage, backup);
   if (res.ok) return { ok: true, skipped: res.skipped || 0 };
-  return { ok: false, error: res.error || t('backup.importFailed'), rollbackFailed: !!res.rollbackFailed };
+  return { ok: false, error: res.error || t('backup.importFailed'), untouched: !!res.untouched, rollbackFailed: !!res.rollbackFailed };
 }
 
-module.exports = { buildExport, currentSummary, parseImport, summaryLines, confirmContent, runImport };
+// 导入失败时的结果文字和轻提示：原数据是没动过、已恢复，还是没能全部恢复，要如实说
+function failTexts(res) {
+  if (res.untouched) return { result: t('backup.importFailedUntouched', { err: res.error }), toast: t('backup.importFailedToastUntouched') };
+  if (res.rollbackFailed) return { result: t('backup.importFailedLost', { err: res.error }), toast: t('backup.importFailedToastLost') };
+  return { result: t('backup.importFailedResult', { err: res.error }), toast: t('backup.importFailedToast') };
+}
+
+module.exports = { buildExport, currentSummary, parseImport, summaryLines, confirmContent, runImport, failTexts };

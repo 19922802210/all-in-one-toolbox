@@ -102,5 +102,5 @@ test('design §15 导出形式：Node 里 require 不访问 wx', () => {
   assert.deepStrictEqual(keys('../utils/theme'), ['apply', 'resolve', 'systemTheme']);
   assert.deepStrictEqual(keys('../utils/clipboard'), ['copy']);
   assert.deepStrictEqual(keys('../utils/guard'), ['createLocker', 'throttle']);
-  assert.deepStrictEqual(keys('../utils/backup'), ['applyBackup', 'buildBackup', 'exportToFile', 'readFromChosenFile', 'validateBackup']);
+  assert.deepStrictEqual(keys('../utils/backup'), ['JOURNAL', 'STAGE', 'applyBackup', 'buildBackup', 'exportToFile', 'readFromChosenFile', 'recoverImport', 'validateBackup']);
 });

@@ -32,7 +32,33 @@ const newId = (prefix) => `${prefix}_${Date.now().toString(36)}_${(seq++).toStri
 const ok = (data, extra) => Object.assign({ ok: true, data }, extra);
 const err = (code, message) => ({ ok: false, code, message });
 
-function createStorage(adapter = wxAdapter) {
+// 辅助数据（最近使用、草稿、用量统计）写失败时轻提示一次。
+// 这些数据丢了不影响主流程，所以不弹窗；同一类 60 秒内最多提示一次，避免输入时反复出现。
+const AUX_GAP = 60000;
+const AUX_WHAT = ['recent', 'draft', 'usage'];
+function defaultAuxNotifier(text) {
+  if (typeof wx !== 'undefined' && wx && typeof wx.showToast === 'function') wx.showToast({ title: text, icon: 'none', duration: 2500 });
+}
+// what：recent | draft | usage，文案在 locales 的 storage.aux 分区
+function auxText(what, res) {
+  const name = t('storage.aux.' + what);
+  return res.code === 'E_TOO_BIG' ? t('storage.aux.tooBig', { what: name }) : t('storage.aux.noSpace', { what: name });
+}
+
+// opts.notifyAux(text, { what, code })：辅助数据写失败时调用，默认 wx.showToast；opts.now 供测试注入
+function createStorage(adapter = wxAdapter, opts = {}) {
+  const notifyAux = opts.notifyAux || defaultAuxNotifier;
+  const now = opts.now || Date.now;
+  const auxLast = {};
+  // 原样返回写入结果；失败且不在冷却期内时提示一次
+  function reportAux(what, res) {
+    if (!res || res.ok || !AUX_WHAT.includes(what)) return res;
+    const at = now();
+    if (auxLast[what] !== undefined && at - auxLast[what] < AUX_GAP) return res;
+    auxLast[what] = at;
+    try { notifyAux(auxText(what, res), { what, code: res.code }); } catch (e) { /* 提示失败不影响调用方 */ }
+    return res;
+  }
   function get(key, def) {
     try {
       const v = adapter.get(P + key);
@@ -145,7 +171,7 @@ function createStorage(adapter = wxAdapter) {
   // ---- 最近使用 ----
   function pushRecent({ key, type, title, path }) {
     const list = [{ key, type, title, path, ts: Date.now() }].concat(get('recent', []).filter((x) => x.key !== key));
-    return set('recent', list.slice(0, LIMITS.recent));
+    return reportAux('recent', set('recent', list.slice(0, LIMITS.recent)));
   }
   const listRecent = (n = 6) => get('recent', []).slice(0, n);
   const removeRecent = (key) => set('recent', get('recent', []).filter((x) => x.key !== key));
@@ -153,8 +179,8 @@ function createStorage(adapter = wxAdapter) {
   // ---- 草稿 ----
   const getDraft = (name) => get('draft:' + name, null);
   function setDraft(name, val) {
-    if (byteSize(val) > LIMITS.draft) return err('E_TOO_BIG', t('storage.draftTooLong'));
-    return set('draft:' + name, val);
+    if (byteSize(val) > LIMITS.draft) return reportAux('draft', err('E_TOO_BIG', t('storage.draftTooLong')));
+    return reportAux('draft', set('draft:' + name, val));
   }
 
   // scope: chat|gallery|usage|favs|recent|drafts|all-data（不含设置）
@@ -181,7 +207,7 @@ function createStorage(adapter = wxAdapter) {
     listFavs, addFav, removeFav, isFav,
     listGallery, addGallery, removeGallery,
     pushRecent, listRecent, removeRecent,
-    getDraft, setDraft, clear
+    getDraft, setDraft, clear, reportAux
   };
 }
 
