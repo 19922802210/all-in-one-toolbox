@@ -62,7 +62,7 @@ test('评审:打印样式——31 天排班放得下、深色主题打印为白�
   // 深色主题:变量全部重置为浅色且带 !important
   const vars = p.match(/:root, :root\[data-theme\], :root:not\(\[data-theme="light"\]\) \{([^}]*)\}/);
   assert.ok(vars, '打印时重置主题变量');
-  for (const v of ['--bg', '--card', '--text', '--head', '--weekend']) assert.match(vars[1], new RegExp(v + ': #[0-9a-f]+ !important'));
+  for (const v of ['--bg', '--bg-2', '--card', '--text', '--weekend']) assert.match(vars[1], new RegExp(v + ': #[0-9a-f]+ !important'));
   assert.match(vars[1], /--card: #fff !important/);
   // 隐藏导航、按钮工具条、提示、弹窗和右键菜单
   const hide = p.match(/^\.no-print,[^{]*\{ display: none !important; \}/m)[0];

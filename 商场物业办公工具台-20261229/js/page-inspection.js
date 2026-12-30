@@ -49,7 +49,7 @@
         if (PMApp.store.get().inspection.points.some(function (p) { return p.name === v; })) { PMUI.toast('点位已存在', 'error'); return; }
         PMApp.store.update(function (x) { x.inspection.points.push({ id: Core.genId('p'), name: v }); }); draw();
       })));
-      body.appendChild(h('h3', { style: 'margin-top:14px' }, '时间段'));
+      body.appendChild(h('h3', { class: 'section-gap' }, '时间段'));
       ins.slots.forEach(function (s, i) {
         var inp = h('input', { class: 'input', value: s, maxlength: 20, 'aria-label': '时间段' });
         inp.addEventListener('change', function () {
@@ -73,7 +73,7 @@
       })));
     }
     draw();
-    PMUI.modal({ title: '维护点位与时间段', body: body, wide: true, onClose: function () { PMApp.refresh(); } });
+    PMUI.modal({ title: '维护点位与时间段', body: body, wide: true, noDirtyCheck: true, onClose: function () { PMApp.refresh(); } });
   }
 
   // 尚未保存的输入(防抖中),页面隐藏或离开时立即保存
@@ -135,21 +135,27 @@
             if (!ok) return; PMApp.store.update(function (x) { delete x.inspection.records[date]; }); PMApp.refresh();
           });
         }) : null));
-      if (rec) view.appendChild(buildSheet(rec));
-      else view.appendChild(PMUI.emptyBlock(date + ' 还没有抽查表。将按 ' + ins.slots.length + ' 个时间段 × ' + ins.points.length + ' 个点位预填。'
-        + (date !== PMApp.today() && date === Core.nightDate(new Date()) ? '(现在是凌晨,默认显示昨晚开始的夜班;如需其他日期请在左侧选择)' : '')));
+      if (rec) view.appendChild(PMUI.section(function () { return buildSheet(rec); }));
+      else view.appendChild(PMUI.emptyOrProblem(date + ' 还没有抽查表。将按 ' + ins.slots.length + ' 个时间段 × ' + ins.points.length + ' 个点位预填。'
+        + (date !== PMApp.today() && date === Core.nightDate(new Date()) ? '(现在是凌晨,默认显示昨晚开始的夜班;如需其他日期请在上方日期框选择)' : ''),
+        PMUI.button('生成 ' + date + ' 的抽查表', { cls: 'btn-primary' }, generate)));
 
       // 历史
       var keys = Object.keys(ins.records).sort().reverse();
-      var hist = h('div', { class: 'card no-print', style: 'margin-top:16px' }, h('h3', null, '历史记录'));
-      if (!keys.length) hist.appendChild(h('p', { class: 'muted' }, '暂无历史记录。'));
+      var hist = h('div', { class: 'card no-print section-gap' }, h('h3', null, '历史记录'));
+      hist.appendChild(PMUI.section(function () { var box = h('div'); drawHistory(box, keys); return box; }));
+      view.appendChild(hist);
+    }
+  };
+
+  function drawHistory(hist, keys) {
+      var ins = PMApp.store.get().inspection;
+      if (!keys.length) { hist.appendChild(PMUI.emptyOrProblem('暂无历史记录。生成过的抽查表会按日期列在这里。', PMUI.button('生成 ' + date + ' 的抽查表', {}, generate))); return; }
       keys.slice(0, 60).forEach(function (k) {
         var c = Core.inspectionDone(ins.records[k]);
         hist.appendChild(h('div', { class: 'kv' }, h('span', null, k + (k === date ? '(当前)' : '')), h('span', null, '已填 ' + c.done + ' / ' + c.total + ' ',
           PMUI.button('打开', { cls: 'btn-sm' }, function () { date = k; PMApp.refresh(); window.scrollTo(0, 0); }))));
       });
       if (keys.length > 60) hist.appendChild(h('p', { class: 'muted' }, '仅显示最近 60 条记录,更早的可用上方日期框查看。'));
-      view.appendChild(hist);
-    }
-  };
+  }
 })(window);

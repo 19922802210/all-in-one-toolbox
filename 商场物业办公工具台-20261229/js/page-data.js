@@ -4,7 +4,19 @@
   var h = PMUI.h, Core = PMCore;
   root.PMPages = root.PMPages || {};
 
+  // 载入演示数据(设置页和首页空状态共用):覆盖前确认
+  function loadDemo() {
+    var store = PMApp.store;
+    return PMUI.confirm({ title: '载入演示数据', message: '会覆盖当前所有数据,是否继续?', danger: true, okText: '覆盖载入' }).then(function (ok) {
+      if (!ok) return;
+      var demo = Core.demoData(PMApp.today().slice(0, 7)); demo.meta.theme = store.get().meta.theme;
+      var r = store.replaceAll(demo); if (!r.ok) throw new Error(r.errors.join(';'));
+      PMUI.toast('已载入演示数据', 'success'); PMApp.refresh();
+    });
+  }
+
   root.PMPages.data = {
+    loadDemo: loadDemo,
     render: function (view) {
       var store = PMApp.store, d = store.get(), st = store.state();
       view.appendChild(h('h2', { class: 'page-title' }, '数据与设置'));
@@ -59,14 +71,7 @@
       grid.appendChild(h('div', { class: 'card' }, h('h3', null, '演示数据与清空'),
         h('p', { class: 'muted' }, '演示数据含 张三、李四 的本月排班和 4 个示例档案盒。载入演示数据和清空都会覆盖当前全部数据。'),
         h('div', { class: 'edit-row' },
-          PMUI.button('载入演示数据', {}, function () {
-            return PMUI.confirm({ title: '载入演示数据', message: '会覆盖当前所有数据,是否继续?', danger: true, okText: '覆盖载入' }).then(function (ok) {
-              if (!ok) return;
-              var demo = Core.demoData(PMApp.today().slice(0, 7)); demo.meta.theme = store.get().meta.theme;
-              var r = store.replaceAll(demo); if (!r.ok) throw new Error(r.errors.join(';'));
-              PMUI.toast('已载入演示数据', 'success'); PMApp.refresh();
-            });
-          }),
+          PMUI.button('载入演示数据', {}, loadDemo),
           PMUI.button('清空全部数据', { cls: 'btn-danger' }, function () {
             return PMUI.confirm({ title: '清空全部数据', message: '将删除所有人员、排班、考勤微调、档案盒和抽查记录,无法恢复。\n建议先导出备份。', danger: true, okText: '清空', requireText: '清空' }).then(function (ok) {
               if (!ok) return;
