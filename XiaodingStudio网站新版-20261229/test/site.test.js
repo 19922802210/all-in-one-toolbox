@@ -375,3 +375,37 @@ test('SVG 着色:呈现属性里不写 var(),改用 class;用到的 class 都有
     }
   }
 });
+
+function pngSize(buf) {
+  assert.strictEqual(buf.slice(0, 8).toString('hex'), '89504e470d0a1a0a', '不是 PNG');
+  assert.strictEqual(buf.slice(12, 16).toString(), 'IHDR');
+  return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+}
+
+test('og:image:本地 PNG 存在、1200×630、≤150KB,元数据齐全且用占位符地址', () => {
+  const buf = fs.readFileSync(path.join(root, 'assets/og.png'));
+  assert.deepStrictEqual(pngSize(buf), [1200, 630]);
+  assert.ok(buf.length <= 150 * 1024, 'og.png ' + buf.length + ' 字节');
+  for (const p of pages) {
+    const h = read(p);
+    const meta = (attr, name) => (h.match(new RegExp('<meta ' + attr + '="' + name + '" content="([^"]*)"')) || [])[1];
+    assert.strictEqual(meta('property', 'og:image'), '{{SITE_URL}}/assets/og.png', p);
+    assert.strictEqual(meta('property', 'og:image:type'), 'image/png', p);
+    assert.strictEqual(meta('property', 'og:image:width'), '1200', p);
+    assert.strictEqual(meta('property', 'og:image:height'), '630', p);
+    assert.strictEqual(unesc(meta('property', 'og:image:alt') || ''), zh['og.alt'], p + ' og:image:alt');
+    assert.strictEqual(meta('name', 'twitter:card'), 'summary_large_image', p);
+    assert.strictEqual(meta('name', 'twitter:image'), '{{SITE_URL}}/assets/og.png', p);
+    assert.ok(/<meta name="twitter:image:alt" content="[^"]+" data-i18n-attr="content:og\.alt">/.test(h), p + ' twitter:image:alt');
+  }
+  assert.ok(en['og.alt'] && !/[\u4e00-\u9fff]/.test(en['og.alt']));
+});
+
+test('og 生成脚本:设计稿文案取自字典,不引用任何外部资源', () => {
+  const { page } = require('../tools/og-image.js');
+  const html = page('');
+  for (const k of ['hero.t1', 'hero.t2', 'hero.eyebrow']) assert.ok(html.includes(en[k]), '缺 en ' + k);
+  assert.ok(html.includes(zh['hero.t1'] + zh['hero.t2']), '缺中文主张');
+  assert.ok(!/https?:\/\/|url\((?!data:)/.test(html), '设计稿含外部引用');
+  assert.ok(!/<img\b/.test(html), '设计稿不应引用图片(不放人物或客户 logo)');
+});
