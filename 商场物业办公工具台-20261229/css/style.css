@@ -135,6 +135,14 @@ table.tbl { border-collapse: collapse; width: 100%; }
 .sched td.cell:hover { outline: 2px solid var(--primary); outline-offset: -2px; }
 .sched .stat, .tbl td.num { min-width: 48px; font-variant-numeric: tabular-nums; }
 .warn-text { color: var(--danger); font-size: 13px; }
+/* 排班格子键盘焦点:底色是用户自定义的,用深浅两层内圈保证在任何底色上都看得见 */
+.sched td.cell:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--card); }
+/* 合计行 */
+.tbl tfoot td, .tbl tfoot th { background: var(--bg-2); font-weight: 700; }
+/* 多行备注(从 Excel 粘贴的单元格可能带换行) */
+.pre-line, .tbl td.wrap.pre-line { white-space: pre-line; }
+/* 键盘操作说明只在有精确指针(鼠标)的设备上显示,手机上是多余的 */
+@media (pointer: coarse) { .kbd-hint { display: none; } }
 .tbl tr.adjusted td { background: var(--warn-soft); }
 .tbl textarea { width: 100%; min-width: 120px; min-height: 36px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--card); color: var(--text); font: inherit; padding: var(--sp-1); resize: none; overflow: hidden; }
 
@@ -158,6 +166,7 @@ table.tbl { border-collapse: collapse; width: 100%; }
 .confirm-msg { margin: 0 0 var(--sp-3); white-space: pre-wrap; }
 .edit-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-2); }
 .edit-row .input { flex: 1; min-width: 100px; }
+.edit-row .input.input-abbr { flex: 0 0 4.5em; width: 4.5em; min-width: 0; text-align: center; }
 .errlist { max-height: 160px; overflow: auto; margin: var(--sp-2) 0; padding-left: var(--sp-5); color: var(--danger); font-size: 13px; }
 
 /* 提示:反色,底部居中 */

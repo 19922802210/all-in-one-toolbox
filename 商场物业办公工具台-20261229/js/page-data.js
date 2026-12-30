@@ -7,7 +7,7 @@
   // 载入演示数据(设置页和首页空状态共用):覆盖前确认
   function loadDemo() {
     var store = PMApp.store;
-    return PMUI.confirm({ title: '载入演示数据', message: '会覆盖当前所有数据,是否继续?', danger: true, okText: '覆盖载入' }).then(function (ok) {
+    return PMUI.confirm({ title: '载入演示数据', message: '载入演示数据会覆盖当前全部数据(人员、排班、考勤微调、档案盒、抽查记录),无法恢复。\n建议先导出备份。', danger: true, okText: '覆盖载入' }).then(function (ok) {
       if (!ok) return;
       var demo = Core.demoData(PMApp.today().slice(0, 7)); demo.meta.theme = store.get().meta.theme;
       var r = store.replaceAll(demo); if (!r.ok) throw new Error(r.errors.join(';'));
@@ -54,7 +54,7 @@
             msg.appendChild(h('p', { class: 'state-error' }, '校验未通过,现有数据没有改动:')); msg.appendChild(ul); return;
           }
           PMUI.clear(msg);
-          return PMUI.confirm({ title: '导入备份', message: '校验通过。导入会覆盖当前所有数据(' + obj.staff.length + ' 名人员、' + obj.boxes.length + ' 个档案盒)。\n建议先导出一份当前备份。是否继续?', danger: true, okText: '覆盖导入' }).then(function (ok) {
+          return PMUI.confirm({ title: '导入备份', message: '校验通过。导入会用备份文件(' + obj.staff.length + ' 名人员、' + obj.boxes.length + ' 个档案盒)覆盖当前全部数据,无法恢复。\n建议先导出一份当前备份。', danger: true, okText: '覆盖导入' }).then(function (ok) {
             if (!ok) return;
             var r = store.replaceAll(obj, { fromBackupFile: true });
             if (!r.ok) throw new Error(r.errors.join(';'));
@@ -64,7 +64,7 @@
       });
       grid.appendChild(h('div', { class: 'card' }, h('h3', null, '备份与恢复'),
         h('p', { class: 'muted' }, '导出的 JSON 包含全部数据。导入前会先校验格式与版本,不合格的文件不会改动现有数据。'),
-        h('div', { class: 'edit-row' }, PMUI.button('导出备份(JSON)', { cls: 'btn-primary' }, function () { PMApp.exportBackup(); PMApp.refresh(); })),
+        h('div', { class: 'edit-row' }, PMUI.button('导出备份(JSON)', { cls: 'btn-primary' }, function () { PMApp.exportBackup(); })),
         PMUI.field('选择备份文件', file), h('div', { class: 'edit-row' }, imp), msg));
 
       // 演示数据与清空

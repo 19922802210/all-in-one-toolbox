@@ -128,6 +128,24 @@
     for (var i = 0; i < types.length; i++) if (types[i].id === id) return types[i];
     return null;
   }
+  // 班次简称(R29):格子里显示的 1-2 个字。旧数据没有 abbr 字段时取名称首字,与原来的显示一致。
+  var ABBR_MAX = 2;
+  function chars(s) { return Array.from(String(s)); }
+  function isAbbr(a) { return typeof a === 'string' && a.trim() !== '' && chars(a.trim()).length <= ABBR_MAX; }
+  function shiftAbbr(t) {
+    if (!t) return '';
+    return isAbbr(t.abbr) ? t.abbr.trim() : (chars(String(t.name || '').trim())[0] || '');
+  }
+  // 显示出来的简称相同的班次分组,返回 [{abbr, names:[...]}](只列有冲突的)
+  function abbrConflicts(types) {
+    var map = {}, order = [];
+    (types || []).forEach(function (t) { var a = shiftAbbr(t); if (!map[a]) { map[a] = []; order.push(a); } map[a].push(t.name); });
+    return order.filter(function (a) { return map[a].length > 1; }).map(function (a) { return { abbr: a, names: map[a] }; });
+  }
+  // 排班格子的读屏文字,如"张三 12 月 3 日 周四 白班"
+  function cellLabel(staffName, ym, day, shift) {
+    return staffName + ' ' + (+ym.slice(5, 7)) + ' 月 ' + day + ' 日 周' + weekName(ym, day) + ' ' + (shift ? shift.name : '未排班');
+  }
   // 点击循环:空 -> 第1个班次 -> ... -> 最后一个 -> 空
   function nextShiftId(types, cur) {
     if (!types.length) return '';
@@ -277,6 +295,12 @@
     };
   }
   function attendance(data, ym) { return data.staff.map(function (s) { return attendanceRow(data, ym, s); }); }
+  // 考勤合计行:各人自动值、微调、最终值逐项相加(单位:人天)
+  function attendanceTotals(rows) {
+    var sum = function (part, keys) { var r = {}; keys.forEach(function (k) { r[k] = rows.reduce(function (a, x) { return a + (+x[part][k] || 0); }, 0); }); return r; };
+    var keys = ['work', 'night', 'rest', 'leave', 'attend'];
+    return { auto: sum('auto', keys), adj: sum('adj', STAT_KEYS), final: sum('final', keys), count: rows.length };
+  }
 
   // 今日值班:返回 [{shift, names:[]}] 按班次顺序,另含未排班
   function dutyOn(data, dateStr) {
@@ -290,6 +314,18 @@
       none.push(s.name);
     });
     return { groups: groups, unassigned: none };
+  }
+  // 凌晨(0 点到 cutoff 点前)时,返回昨晚开始的夜班类班次的值班人员;其他时间返回 null。
+  // 排班仍按自然日记录(夜班记在开始的那一天),这里只是在首页多显示一行,不改变排班口径。
+  function lastNightDuty(data, now, cutoff) {
+    var c = cutoff === undefined ? NIGHT_CUTOFF_HOUR : cutoff;
+    if (now.getHours() >= c) return null;
+    var date = nightDate(now, c);
+    var duty = dutyOn(data, date);
+    var groups = duty.groups.filter(function (g) { return g.shift.kind === 'night'; });
+    var names = [];
+    groups.forEach(function (g) { g.names.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); }); });
+    return { date: date, groups: groups, names: names };
   }
   // 本月各班次总天数
   function monthOverview(data, ym) {
@@ -306,6 +342,9 @@
   function normalizeBox(b) {
     var r = {};
     ['code', 'name', 'location', 'status', 'borrower', 'borrowDate', 'remark'].forEach(function (k) { r[k] = String(b[k] === undefined || b[k] === null ? '' : b[k]).trim(); });
+    // 从 Excel 粘贴的单元格可能带换行(R32):备注保留换行,其他单行字段把换行换成一个空格
+    ['code', 'name', 'location', 'status', 'borrower', 'borrowDate'].forEach(function (k) { r[k] = r[k].replace(/\s*[\r\n]+\s*/g, ' '); });
+    r.remark = r.remark.replace(/\r\n?/g, '\n');
     if (b.id) r.id = b.id;
     if (r.status !== '借出') { r.borrower = ''; r.borrowDate = ''; }
     return r;
@@ -350,11 +389,12 @@
   }
   // rows: 二维数组(文本解析或 Excel 读出)。返回 {valid, errors:[{line, reason}], total}
   // line 为原始行号(从 1 起,空行也计数),便于对照粘贴内容或 Excel 行号
-  function parseBoxRows(rows) {
+  // lineNos 可选:每条记录在原文中的起始行号(文本里有带换行的单元格时,记录数和行数不一致)
+  function parseBoxRows(rows, lineNos) {
     var out = { valid: [], errors: [], total: 0, header: false };
     var list = [];
     (rows || []).forEach(function (r, i) {
-      if (Array.isArray(r) && r.some(function (c) { return cellStr(c) !== ''; })) list.push({ r: r, line: i + 1 });
+      if (Array.isArray(r) && r.some(function (c) { return cellStr(c) !== ''; })) list.push({ r: r, line: lineNos && lineNos[i] ? lineNos[i] : i + 1 });
     });
     if (!list.length) return out;
     var map = headerMap(list[0].r); var start = 0;
@@ -373,7 +413,7 @@
       });
       var errs = validateBox(box);
       if (box.code && seen[box.code]) errs.push('编号与第 ' + seen[box.code] + ' 行重复');
-      if (errs.length) out.errors.push({ line: line, reason: errs.join(';'), raw: r.join(' | ') });
+      if (errs.length) out.errors.push({ line: line, reason: errs.join(';'), raw: r.map(function (c) { return String(c).replace(/\s*\n\s*/g, ' '); }).join(' | ') });
       else { seen[box.code] = line; out.valid.push(box); }
     }
     return out;
@@ -393,13 +433,46 @@
     out.push(cur);
     return out;
   }
+  // 按 TSV/CSV 规则解析整段文本(R32)。Excel 复制单元格时,内容含换行、制表符或双引号的单元格
+  // 会用英文双引号包住,内部的双引号写成两个("")。所以引号内的换行属于同一个单元格,不能先按行拆。
+  // 引号只在字段开头(前面只有空格)才算包裹符;字段中间的引号按普通字符。
+  // 开头的引号一直到文本末尾都没有配对时(手工输入的半个引号),把它当普通字符重新解析,不吞掉后面所有行。
+  // 返回 { rows: 二维数组, lines: 每条记录在原文中的起始行号(从 1 起) }
+  function parseDelimited(text, sep) {
+    var src = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    var rows = [], lines = [], row = [], cur = '', line = 1, rowLine = 1, literal = {};
+    var i = 0, n = src.length;
+    while (i < n) {
+      var ch = src[i];
+      if (ch === '"' && cur.trim() === '' && !literal[i]) {
+        // 找配对的结束引号
+        var j = i + 1, val = '', closed = false, nl = 0;
+        while (j < n) {
+          if (src[j] === '"') { if (src[j + 1] === '"') { val += '"'; j += 2; continue; } closed = true; break; }
+          if (src[j] === '\n') nl += 1;
+          val += src[j]; j += 1;
+        }
+        if (!closed) { literal[i] = true; continue; }
+        cur = val; line += nl; i = j + 1;
+        // 结束引号后到下一个分隔符之前的字符(不规范写法)照原样接上
+        while (i < n && src[i] !== '\n' && !sep.test(src[i])) { cur += src[i]; i += 1; }
+        continue;
+      }
+      if (ch === '\n') { row.push(cur); rows.push(row); lines.push(rowLine); row = []; cur = ''; line += 1; rowLine = line; i += 1; continue; }
+      if (sep.test(ch)) { row.push(cur); cur = ''; i += 1; continue; }
+      cur += ch; i += 1;
+    }
+    row.push(cur); rows.push(row); lines.push(rowLine);
+    return { rows: rows, lines: lines };
+  }
+  // 按 CSV 规则拆一行(保留给单行使用)
+  function splitLine(line, sep) { return parseDelimited(String(line).replace(/\n/g, ' '), sep).rows[0]; }
   // 制表符(从 Excel 复制)优先;没有制表符时按英文/中文逗号分隔(CSV)
   function parseBoxText(text) {
-    var lines = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
-    var hasTab = lines.some(function (l) { return l.indexOf('\t') >= 0; });
+    var hasTab = String(text || '').indexOf('\t') >= 0;
     var sep = hasTab ? /\t/ : /[,\uFF0C]/;
-    var rows = lines.map(function (l) { return splitLine(l, sep); });
-    return parseBoxRows(rows);
+    var p = parseDelimited(text, sep);
+    return parseBoxRows(p.rows, p.lines);
   }
   // mode: 'skip' | 'overwrite'(按编号)
   function mergeBoxes(existing, incoming, mode) {
@@ -421,6 +494,27 @@
       return [b.code, b.name, b.location, b.borrower, b.remark].some(function (x) { return String(x || '').toLowerCase().indexOf(k) >= 0; });
     });
   }
+  // 编号自然排序:数字段按数值比较,DA-2 排在 DA-10 前面;数值相同时(如 DA-02 和 DA-2)再按原文比较
+  function naturalCompare(a, b) {
+    var x = String(a || '').toUpperCase().match(/\d+|\D+/g) || [], y = String(b || '').toUpperCase().match(/\d+|\D+/g) || [];
+    for (var i = 0; i < Math.min(x.length, y.length); i++) {
+      var p = x[i], q = y[i];
+      if (p === q) continue;
+      var dp = /^\d/.test(p), dq = /^\d/.test(q);
+      if (dp && dq) {
+        var pp = p.replace(/^0+(?=\d)/, ''), qq = q.replace(/^0+(?=\d)/, '');
+        if (pp.length !== qq.length) return pp.length - qq.length;
+        if (pp !== qq) return pp < qq ? -1 : 1;
+        continue;
+      }
+      if (dp !== dq) return dp ? -1 : 1; // 数字段排在文字段前
+      return p < q ? -1 : 1;
+    }
+    if (x.length !== y.length) return x.length - y.length;
+    var sa = String(a || ''), sb = String(b || '');
+    return sa < sb ? -1 : sa > sb ? 1 : 0;
+  }
+  function sortBoxes(boxes) { return boxes.slice().sort(function (a, b) { return naturalCompare(a.code, b.code); }); }
   function boxStats(boxes) {
     var r = {}; BOX_STATUS.forEach(function (s) { r[s] = 0; });
     boxes.forEach(function (b) { if (r[b.status] !== undefined) r[b.status] += 1; });
@@ -447,6 +541,17 @@
     });
     old.forEach(function (r, i) { if (!used[i]) rows.push(Object.assign(emptyRow(r.slot, r.point), r)); });
     return rows;
+  }
+  // "按当前点位补齐"的预演(R33):返回补齐后的行,以及会新增多少行、涉及哪些点位和时间段
+  function inspectionFillPlan(slots, points, oldRows) {
+    var old = oldRows || [];
+    var rows = buildInspectionRows(slots, points, old);
+    var added = rows.filter(function (r) {
+      return !old.some(function (o) { return o.slot === r.slot && o.point === r.point; });
+    });
+    var pts = [], sls = [];
+    added.forEach(function (r) { if (pts.indexOf(r.point) < 0) pts.push(r.point); if (sls.indexOf(r.slot) < 0) sls.push(r.slot); });
+    return { rows: rows, addedRows: added.length, addedPoints: pts, addedSlots: sls };
   }
   function inspectionDone(rec) {
     var rows = (rec && rec.rows) || [];
@@ -481,6 +586,8 @@
       if (!o.shiftTypes.length) e.push('班次类型不能为空');
       o.shiftTypes.forEach(function (t, i) {
         if (!isObj(t) || !isStrId(t.id) || !String(t.name || '').trim() || KINDS.indexOf(t.kind) < 0) e.push('班次第 ' + (i + 1) + ' 项缺少 id/名称或统计类别无效');
+        // 简称是第二轮新增的可选字段:旧备份没有这个字段照常导入;有的话必须是 1-2 个字(空字符串视为未设置)
+        else if (t.abbr !== undefined && t.abbr !== null && t.abbr !== '' && !isAbbr(t.abbr)) e.push('班次第 ' + (i + 1) + ' 项的简称无效(应为 1-2 个字)');
       });
       dupCheck(o.shiftTypes, function (t) { return t.id; }, '班次 id ');
     }
@@ -529,7 +636,7 @@
     if (['auto', 'light', 'dark'].indexOf(r.meta.theme) < 0) r.meta.theme = 'auto';
     r.version = DATA_VERSION;
     r.staff.forEach(function (s) { s.id = String(s.id); });
-    r.shiftTypes.forEach(function (t) { t.id = String(t.id); });
+    r.shiftTypes.forEach(function (t) { t.id = String(t.id); if (isAbbr(t.abbr)) t.abbr = t.abbr.trim(); else delete t.abbr; });
     if (r.inspection && Array.isArray(r.inspection.points)) r.inspection.points.forEach(function (p) { p.id = p.id ? String(p.id) : genId('p'); p.name = String(p.name).trim(); });
     r.boxes = r.boxes.map(function (b) { var n = normalizeBox(b); n.id = b.id ? String(b.id) : genId('b'); return n; });
     cleanData(r);
@@ -549,6 +656,8 @@
     daysInMonth: daysInMonth, weekday: weekday, weekName: weekName, shiftMonth: shiftMonth, prevMonth: prevMonth, ymOf: ymOf, dayOf: dayOf,
     fmtDate: fmtDate, isDateStr: isDateStr, isYm: isYm, normDate: normDate, nightDate: nightDate,
     defaultShiftTypes: defaultShiftTypes, defaultPoints: defaultPoints, defaultSlots: defaultSlots, emptyData: emptyData, demoData: demoData,
+    ABBR_MAX: ABBR_MAX, isAbbr: isAbbr, shiftAbbr: shiftAbbr, abbrConflicts: abbrConflicts, cellLabel: cellLabel, lastNightDuty: lastNightDuty, attendanceTotals: attendanceTotals,
+    parseDelimited: parseDelimited, naturalCompare: naturalCompare, sortBoxes: sortBoxes, inspectionFillPlan: inspectionFillPlan,
     shiftById: shiftById, nextShiftId: nextShiftId, countShifts: countShifts, copyMonthSchedule: copyMonthSchedule, monthHasData: monthHasData,
     shiftUsage: shiftUsage, removeShiftType: removeShiftType, removeStaff: removeStaff, cleanData: cleanData,
     validateAdjustment: validateAdjustment, makeAdjustment: makeAdjustment, attendanceRow: attendanceRow, attendance: attendance, dutyOn: dutyOn, monthOverview: monthOverview,

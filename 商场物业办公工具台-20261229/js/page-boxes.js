@@ -128,7 +128,8 @@
         listHost.appendChild(PMUI.section(function () { var box = h('div'); drawInto(box); return box; }));
       };
       var drawInto = function (listHost) {
-        var all = PMApp.store.get().boxes, list = Core.filterBoxes(all, keyword, status);
+        // 按编号自然排序显示(DA-2 在 DA-10 前面);存储顺序不变
+        var all = PMApp.store.get().boxes, list = Core.sortBoxes(Core.filterBoxes(all, keyword, status));
         if (!all.length) { listHost.appendChild(PMUI.emptyOrProblem('还没有档案盒。可以逐个新增,也可以从 Excel 批量导入。',
           [PMUI.button('新增第一个档案盒', { cls: 'btn-primary' }, function () { openEdit(null); }), PMUI.button('批量导入', {}, openImport)])); return; }
         if (!list.length) { listHost.appendChild(PMUI.emptyBlock('没有符合条件的档案盒', PMUI.button('清除搜索条件', {}, function () { keyword = ''; status = ''; PMApp.refresh(); }))); return; }
@@ -137,10 +138,10 @@
           tb.appendChild(h('tr', null,
             h('td', { class: 'left', 'data-label': '编号' }, b.code), h('td', { class: 'left wrap', 'data-label': '名称' }, b.name),
             h('td', { class: 'left wrap', 'data-label': '存放位置' }, b.location), h('td', { 'data-label': '状态' }, h('span', { class: 'tag tag-' + b.status }, b.status)),
-            h('td', { 'data-label': '借出人' }, b.borrower), h('td', { 'data-label': '借出日期' }, b.borrowDate), h('td', { class: 'left wrap', 'data-label': '备注' }, b.remark),
+            h('td', { 'data-label': '借出人' }, b.borrower), h('td', { 'data-label': '借出日期' }, b.borrowDate), h('td', { class: 'left wrap pre-line', 'data-label': '备注' }, b.remark),
             h('td', { class: 'print-hide' }, PMUI.button('编辑', { cls: 'btn-sm' }, function () { openEdit(b); }),
               PMUI.button('删除', { cls: 'btn-sm btn-danger' }, function () {
-                return PMUI.confirm({ title: '删除档案盒', message: '确定删除「' + b.code + ' ' + b.name + '」?', danger: true, okText: '删除' }).then(function (ok) {
+                return PMUI.confirm({ title: '删除档案盒', message: '删除档案盒「' + b.code + ' ' + b.name + '」,无法恢复。', danger: true, okText: '删除' }).then(function (ok) {
                   if (!ok) return; PMApp.store.update(function (x) { x.boxes = x.boxes.filter(function (y) { return y.id !== b.id; }); }); PMUI.toast('已删除', 'success'); PMApp.refresh();
                 });
               }))));
@@ -155,9 +156,12 @@
         PMUI.button('新增', { cls: 'btn-primary' }, function () { openEdit(null); }),
         PMUI.button('批量导入', {}, openImport),
         PMUI.button('导出 Excel', {}, function () {
-          var list = Core.filterBoxes(PMApp.store.get().boxes, keyword, status);
+          var all = PMApp.store.get().boxes, list = Core.sortBoxes(Core.filterBoxes(all, keyword, status));
           if (!list.length) { PMUI.toast('当前没有可导出的档案盒', 'error'); return; }
-          PMUI.downloadXlsx([PMExport.boxesSheet(list)], '档案盒台账-' + PMApp.today() + '.xlsx'); PMUI.toast('已导出 ' + list.length + ' 条', 'success');
+          // 有搜索或筛选时只导出显示的条目,文件名注明"筛选",避免把部分台账误当成全部
+          var partial = list.length < all.length;
+          PMUI.downloadXlsx([PMExport.boxesSheet(list)], '档案盒台账-' + PMApp.today() + (partial ? '-筛选' : '') + '.xlsx');
+          PMUI.toast('已导出 ' + list.length + ' 条' + (partial ? '(当前筛选结果,共 ' + all.length + ' 条)' : ''), 'success');
         })));
       view.appendChild(listHost); drawList();
     }

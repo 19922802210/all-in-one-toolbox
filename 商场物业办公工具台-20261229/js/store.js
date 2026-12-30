@@ -79,7 +79,8 @@
       },
       // 其他标签页改了数据时重新读取(浏览器 storage 事件)
       reload: function () { state = { mode: 'local', error: '' }; load(); emit(); },
-      markBackedUp: function () { data.meta.lastBackupAt = now(); data.meta.lastChangeAt = data.meta.lastChangeAt || data.meta.lastBackupAt; persist(); emit(); },
+      // at:备份内容对应的时间(导出时刻)。用户在提示条里确认"已保存"时才调用,确认前的改动不算进这次备份
+      markBackedUp: function (at) { data.meta.lastBackupAt = typeof at === 'number' ? at : now(); data.meta.lastChangeAt = data.meta.lastChangeAt || data.meta.lastBackupAt; persist(); emit(); },
       exportJSON: function () { return JSON.stringify(data, null, 2); },
       needReminder: function () { return Core.needBackupReminder(data.meta, now()); }
     };

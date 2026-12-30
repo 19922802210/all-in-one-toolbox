@@ -27,6 +27,8 @@ table.tbl { width: 100% !important; table-layout: fixed; font-size: 8pt; }
 .tbl th { position: static !important; background: #eee !important; }
 .tbl .stick { position: static !important; }
 .tbl thead { display: table-header-group; }
+.tbl tfoot { display: table-row-group; } /* 合计行只印一次,不在每页重复 */
+.tbl td.pre-line { white-space: pre-line !important; }
 .tbl tr { page-break-inside: avoid; break-inside: avoid; }
 /* 排班表列宽:可用宽 277mm(297 - 左右各 10mm)。姓名 16mm + 31 天 × 6.5mm = 217.5mm,
    统计列不写死宽度,由 table-layout: fixed 平分剩下的约 59mm:默认 4 个班次 + 夜班次数 = 5 列,每列约 11.9mm;

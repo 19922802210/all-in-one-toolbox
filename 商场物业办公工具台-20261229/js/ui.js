@@ -183,8 +183,7 @@
   }
   function downloadXlsx(sheets, name) {
     if (typeof XLSX === 'undefined') throw new Error('Excel 组件(lib/xlsx.full.min.js)未加载');
-    var wb = root.PMExport.toWorkbook(XLSX, sheets);
-    var out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    var out = root.PMExport.toXlsxBytes(XLSX, sheets); // 含冻结表头
     download(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name);
   }
   function readFile(file, asText) {
@@ -194,6 +193,18 @@
       r.onerror = function () { rej(new Error('读取文件失败')); };
       if (asText) r.readAsText(file, 'utf-8'); else r.readAsArrayBuffer(file);
     });
+  }
+
+  /* ---------- 当前查看的月份(排班页、考勤页共用,R30) ---------- */
+  // 没选过月份时始终是"本月"(按当前时间计算,页面开着跨月也会跟着变)
+  var viewYm = null;
+  function viewMonth() { return viewYm || root.PMCore.fmtDate(new Date()).slice(0, 7); }
+  function setViewMonth(v) { if (root.PMCore.isYm(v)) viewYm = v; }
+  // 地址里带 ?m=YYYY-MM 时(首页、排班页、考勤页互相跳转用)设为当前查看月份,并从地址里去掉,避免刷新后又被重置
+  function takeMonthFromHash() {
+    var m = location.hash.match(/[?&]m=(\d{4}-\d{2})(?:&|$)/);
+    if (m && root.PMCore.isYm(m[1])) viewYm = m[1];
+    if (/\?/.test(location.hash) && root.history && history.replaceState) history.replaceState(null, '', location.hash.replace(/\?.*$/, ''));
   }
 
   /* ---------- 常用片段 ---------- */
@@ -216,5 +227,6 @@
 
   root.PMUI = { h: h, clear: clear, toast: toast, button: button, guard: guard, loadingBlock: loadingBlock, emptyBlock: emptyBlock, errorBlock: errorBlock, emptyOrProblem: emptyOrProblem, section: section,
     readableText: readableText, colorStyle: colorStyle, luminance: luminance,
+    viewMonth: viewMonth, setViewMonth: setViewMonth, takeMonthFromHash: takeMonthFromHash,
     COOLDOWN_MS: COOLDOWN_MS, modal: modal, confirm: confirmBox, download: download, downloadXlsx: downloadXlsx, readFile: readFile, monthBar: monthBar, field: field, shiftChip: shiftChip, moveItem: moveItem };
 })(window);
