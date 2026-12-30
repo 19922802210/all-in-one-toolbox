@@ -1,5 +1,7 @@
 # Xiaoding Studio 网站(新版)
 
+中文 | [English](README.en.md)
+
 品牌识别与视觉设计工作室的纯静态展示站(HTML/CSS/JS),无构建、无外部依赖、无外部资源。中英双语。
 
 ## 功能清单
