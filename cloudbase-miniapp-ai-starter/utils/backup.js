@@ -1,6 +1,12 @@
 // 数据备份/恢复。图片文件不进备份
 const { LIMITS, byteSize } = require('./storage');
 const { t, PREFS } = require('./i18n');
+const { DEMO_IMAGES } = require('../config/demo');
+const { pickImage } = require('../services/demo');
+
+// 演示图是小程序包内资源（assets/demo/），任何手机上都在，路径可以随备份走（R18）
+const DEMO_FILES = new Set(DEMO_IMAGES.map((d) => d.file));
+const isDemoFile = (p) => typeof p === 'string' && DEMO_FILES.has(p);
 
 const APP = 'cloudbase-miniapp-ai-starter';
 const SCHEMA = 1;
@@ -13,6 +19,13 @@ function buildBackup(storage, { appVersion = '0.1.0', now = Date.now() } = {}) {
   const drafts = {};
   storage.allKeys().filter((k) => k.startsWith('draft:')).forEach((k) => { drafts[k.slice(6)] = storage.get(k, null); });
   const gallery = storage.listGallery().map((g) => {
+    // 演示条目保留包内路径；其余条目的本机文件和远程地址不进备份
+    if (g.demo && isDemoFile(g.path)) {
+      const demo = Object.assign({}, g);
+      delete demo.remoteUrl;
+      delete demo.missingFile;
+      return demo;
+    }
     const copy = Object.assign({}, g, { missingFile: true });
     delete copy.path;
     delete copy.remoteUrl;
@@ -99,12 +112,23 @@ function cleanFav(x) {
   return pick(x, ['id', 'type', 'title', 'content', 'ts', 'meta']);
 }
 
-// 画廊只要元数据：文件路径、远程地址一律不信任备份里的值（同机文件由 applyBackup 按 id 找回）
+// 演示条目指回包内的演示图（R18）：备份里的路径只认包内演示图；没有路径的旧备份按示例提示词或演示模式的选图规则找回
+// （演示模式生图时按提示词选图，相同提示词总是同一张，见 services/demo.js pickImage）
+function demoPath(x) {
+  if (isDemoFile(x.path)) return x.path;
+  const seeded = DEMO_IMAGES.find((d) => d.zh === x.prompt || d.en === x.prompt);
+  return seeded ? seeded.file : pickImage(x.prompt).url;
+}
+
+// 画廊只要元数据：文件路径、远程地址一律不信任备份里的值（同机文件由 applyBackup 按 id 找回）；
+// 演示条目例外，路径一律重新指向包内演示图
 function cleanGallery(x) {
   if (!isObj(x) || !isStr(x.id) || !isStr(x.prompt) || !optStr(x.size) || !isNum(x.ts)) return null;
   if (!optNum(x.width) || !optNum(x.height) || !optBool(x.demo)) return null;
   if (!optBool(x.persisted)) return null;
-  return Object.assign(pick(x, ['id', 'prompt', 'size', 'ts', 'width', 'height', 'demo', 'persisted']), { missingFile: true });
+  const base = pick(x, ['id', 'prompt', 'size', 'ts', 'width', 'height', 'demo', 'persisted']);
+  if (x.demo === true) return Object.assign(base, { path: demoPath(x), persisted: true });
+  return Object.assign(base, { missingFile: true });
 }
 
 // 最近使用只允许指向本小程序的页面
