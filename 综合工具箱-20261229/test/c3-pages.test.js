@@ -256,8 +256,13 @@ test('备份页：导入写入失败且回滚也失败时如实提示，可复�
   try {
     storage.addFav({ type: 'prompt', content: '现有收藏张三' });
     const real = global.wx.setStorageSync;
-    let n = 0;
-    global.wx.setStorageSync = (k, v) => { n += 1; if (n >= 2) throw new Error('exceed storage max size'); return real(k, v); };
+    // 提交阶段（提交日志已写）写正式键时空间满，之后一直写不进去
+    let failing = false;
+    global.wx.setStorageSync = (k, v) => {
+      if (env.store.has('dl:imp~journal') && !k.startsWith('dl:imp~')) failing = true;
+      if (failing) throw new Error('exceed storage max size');
+      return real(k, v);
+    };
     env.inst.onImportInput(ev({}, { value: goodText }));
     await env.inst.onImport();
     global.wx.setStorageSync = real;

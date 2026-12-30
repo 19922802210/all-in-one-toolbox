@@ -28,10 +28,34 @@ function byteSize(val) {
 let seq = 0;
 const newId = (prefix) => `${prefix}_${Date.now().toString(36)}_${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
+// 辅助数据（最近使用、草稿、用量统计）写失败时的提示（2026-12 第二轮，L15）。
+// 这些数据丢了不影响主流程，所以只轻提示，同一类 60 秒内最多提示一次，避免输入时反复弹出。
+const AUX_GAP = 60000;
+function defaultAuxNotifier(text) {
+  if (typeof wx !== 'undefined' && wx && typeof wx.showToast === 'function') wx.showToast({ title: text, icon: 'none', duration: 2500 });
+}
+function auxText(what, res) {
+  if (res.code === 'E_TOO_BIG') return `${what}太长，没能保存`;
+  return `存储空间不足，${what}没能保存，可到「设置」清理历史或画廊`;
+}
+
 const ok = (data, extra) => Object.assign({ ok: true, data }, extra);
 const err = (code, message) => ({ ok: false, code, message });
 
-function createStorage(adapter = wxAdapter) {
+// opts.notifyAux(text, { what, code })：辅助数据写失败时调用，默认 wx.showToast
+function createStorage(adapter = wxAdapter, opts = {}) {
+  const notifyAux = opts.notifyAux || defaultAuxNotifier;
+  const now = opts.now || Date.now;
+  const auxLast = {};
+  // 返回原结果；失败且不在冷却期内时提示一次
+  function reportAux(what, res) {
+    if (!res || res.ok) return res;
+    const t = now();
+    if (auxLast[what] !== undefined && t - auxLast[what] < AUX_GAP) return res;
+    auxLast[what] = t;
+    try { notifyAux(auxText(what, res), { what, code: res.code }); } catch (e) { /* 提示失败不影响调用方 */ }
+    return res;
+  }
   function get(key, def) {
     try {
       const v = adapter.get(P + key);
@@ -144,7 +168,7 @@ function createStorage(adapter = wxAdapter) {
   // ---- 最近使用 ----
   function pushRecent({ key, type, title, path }) {
     const list = [{ key, type, title, path, ts: Date.now() }].concat(get('recent', []).filter((x) => x.key !== key));
-    return set('recent', list.slice(0, LIMITS.recent));
+    return reportAux('最近使用', set('recent', list.slice(0, LIMITS.recent)));
   }
   const listRecent = (n = 6) => get('recent', []).slice(0, n);
   const removeRecent = (key) => set('recent', get('recent', []).filter((x) => x.key !== key));
@@ -152,8 +176,8 @@ function createStorage(adapter = wxAdapter) {
   // ---- 草稿 ----
   const getDraft = (name) => get('draft:' + name, null);
   function setDraft(name, val) {
-    if (byteSize(val) > LIMITS.draft) return err('E_TOO_BIG', '草稿太长');
-    return set('draft:' + name, val);
+    if (byteSize(val) > LIMITS.draft) return reportAux('草稿', err('E_TOO_BIG', '草稿太长'));
+    return reportAux('草稿', set('draft:' + name, val));
   }
 
   // scope: chat|gallery|usage|favs|recent|drafts|all-data（不含设置）
@@ -180,7 +204,7 @@ function createStorage(adapter = wxAdapter) {
     listFavs, addFav, removeFav, isFav,
     listGallery, addGallery, removeGallery,
     pushRecent, listRecent, removeRecent,
-    getDraft, setDraft, clear
+    getDraft, setDraft, clear, reportAux
   };
 }
 

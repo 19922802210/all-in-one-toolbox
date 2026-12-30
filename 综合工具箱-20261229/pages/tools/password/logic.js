@@ -1,6 +1,6 @@
 // 随机密码（纯函数）
-// 随机源由调用方传入字节数组：页面先 await wx.getRandomValues 取够字节，再交给这里；
-// 不可用时用 fallbackBytes（Math.random）并在页面上标注。
+// 随机源由调用方传入字节数组：页面先 await wx.getRandomValues 取够字节，再交给这里。
+// 拿不到系统安全随机数时页面直接拒绝生成，不再降级 Math.random（2026-12 第二轮，L14）。
 
 const SETS = {
   lower: 'abcdefghijklmnopqrstuvwxyz',
@@ -15,13 +15,6 @@ const MAX_LEN = 64;
 // 需要准备多少随机字节：拒绝采样与洗牌都会消耗，留足余量
 function bytesNeeded(length) {
   return Math.max(0, Math.floor(Number(length) || 0)) * 16 + 64;
-}
-
-// 降级：用 Math.random 造字节（不是密码学安全的）
-function fallbackBytes(n, rnd = Math.random) {
-  const out = new Array(n);
-  for (let i = 0; i < n; i += 1) out[i] = Math.floor(rnd() * 256);
-  return out;
 }
 
 // 从字节流里无偏地取 [0, n) 的整数（拒绝采样）
@@ -89,4 +82,4 @@ function strengthLabel(bits) {
   return '很强';
 }
 
-module.exports = { check, SETS, MIN_LEN, MAX_LEN, bytesNeeded, fallbackBytes, generate, entropyBits, strengthLabel };
+module.exports = { check, SETS, MIN_LEN, MAX_LEN, bytesNeeded, generate, entropyBits, strengthLabel };

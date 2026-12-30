@@ -79,7 +79,7 @@
 5. 大小写转换（大写、小写、首字母大写、驼峰、下划线、短横线）。
 6. URL 编解码（encodeURIComponent/decodeURIComponent，含整串模式）。
 7. Base64 编解码（UTF-8 安全，纯函数实现，不依赖 atob）。
-8. 随机密码生成（长度 4–64，字符集可选，至少含所选每类一个；使用 `wx.getRandomValues` 不可用时降级 Math.random 并标注）。
+8. 随机密码生成（长度 4–64，字符集可选，至少含所选每类一个；使用 `wx.getRandomValues`。~~不可用时降级 Math.random 并标注~~ 2026-12 第二轮改为：不可用或调用失败时拒绝生成并说明原因，见 `docs/review-2026-12.md` L14）。
 9. 日期间隔计算（天数、周数、月/年差、工作日数）。
 10. 单位换算（长度、重量、温度）。
 11. 二维码生成（文本 → canvas 2d；使用 MIT 许可的 qrcode-generator 单文件库并注明来源；可保存相册）。

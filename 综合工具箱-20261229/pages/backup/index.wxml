@@ -15,7 +15,7 @@
 
       <view class="card">
         <view class="title">导入恢复</view>
-        <view class="hint gap">粘贴备份 JSON，或从聊天里选择 .json 文件。导入会覆盖现有数据，建议先复制一份当前备份。先校验再确认，格式不对的记录会跳过；写入失败会回滚原数据。</view>
+        <view class="hint gap">粘贴备份 JSON，或从聊天里选择 .json 文件。导入会覆盖现有数据，建议先复制一份当前备份。先校验再确认，格式不对的记录会跳过。新数据先写到临时区并核对，确认无误才替换原数据，所以需要多留出一份备份大小的空间；替换途中被打断，下次打开会自动补完。</view>
         <textarea class="field box" value="{{importText}}" maxlength="-1" placeholder="在这里粘贴备份 JSON" placeholder-class="ph" bindinput="onImportInput" />
         <view class="row gap">
           <button class="btn ghost half" disabled="{{locks.import}}" bindtap="onPickFile">选择文件</button>

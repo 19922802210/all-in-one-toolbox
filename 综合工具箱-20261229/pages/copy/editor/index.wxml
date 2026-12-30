@@ -25,6 +25,7 @@
           </view>
         </view>
 
+        <view class="hint">{{tempNote}}</view>
         <view class="row btns">
           <button class="btn press stop" wx:if="{{generating}}" bindtap="onStop">停止生成</button>
           <button class="btn press" wx:else disabled="{{locks.generate}}" loading="{{locks.generate}}" bindtap="onGenerate">{{hasResult || genError ? '重新生成' : '生成文案'}}</button>

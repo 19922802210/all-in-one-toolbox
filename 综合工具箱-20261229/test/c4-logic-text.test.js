@@ -92,7 +92,7 @@ test('JSON：空输入与非法输入给出行列', () => {
   assert.strictEqual(single.line, 1);
   assert.strictEqual(single.column, 2);
   assert.match(single.message, /双引号/);
-  assert.match(J.run('{"a":1,}').message, /双引号|意外/);
+  assert.match(J.run('{"a":1,}').message, /第 1 行第 7 列：最后一项后面多了一个逗号/); // 第二轮：指向逗号本身
   assert.match(J.run('[1,2').message, /文本意外结束/);
   assert.match(J.run('{"a":1} x').message, /已经结束/);
   assert.match(J.run('{"a":"b').message, /引号/);
@@ -127,7 +127,7 @@ test('lineCol：换行符 \\r\\n 按一行计', () => {
 
 // ---------- 字数统计 ----------
 test('字数：空串全 0', () => {
-  assert.deepStrictEqual(W.count(''), { chars: 0, charsNoSpace: 0, cjk: 0, words: 0, lines: 0, paragraphs: 0 });
+  assert.deepStrictEqual(W.count(''), { chars: 0, charsNoSpace: 0, cjk: 0, words: 0, lines: 0, paragraphs: 0, bytes: 0 });
   assert.strictEqual(W.count('  \n ').lines, 0);
 });
 
@@ -159,7 +159,7 @@ test('字数：行数与段落数（含 \\r\\n、多个空行）', () => {
 
 test('字数：展示行与复制文字', () => {
   const c = W.count('你好 world');
-  assert.deepStrictEqual(W.rows(c).map((r) => r.label), ['字符数', '不含空格', '中文字', '英文词', '行数', '段落数']);
+  assert.deepStrictEqual(W.rows(c).map((r) => r.label), ['字符数', '不含空格', '中文字', '英文词', '行数', '段落数', 'UTF-8 字节']); // 第二轮新增字节数
   assert.match(W.toText(c), /中文字：2\n英文词：1/);
 });
 
@@ -221,7 +221,7 @@ test('大小写：多行逐行转换并保留换行；空输入与未知模式�
   assert.strictEqual(C.convert('a b\nc d\r\ne f', 'snake').text, 'a_b\nc_d\r\ne_f');
   assert.match(C.convert('', 'upper').message, /请先输入/);
   assert.match(C.convert('abc', 'xxx').message, /请选择/);
-  assert.strictEqual(C.MODES.length, 6);
+  assert.strictEqual(C.MODES.length, 7); // 第二轮新增大驼峰
 });
 
 // ---- 2026-12 评审补充 ----
@@ -269,7 +269,7 @@ test('Base64：中文、emoji、生僻字往返；带换行的输入可解码；
   });
   assert.strictEqual(B.run('5Lit\n5paH', 'decode').text, '中文');
   assert.strictEqual(B.run('5Lit5paH', 'encode').text, 'NUxpdDVwYUg=');
-  assert.strictEqual(B.run('/w==', 'decode').ok, false); // 0xFF 不是合法 UTF-8
+  assert.strictEqual(B.run('/w==', 'decode').binary, true); // 0xFF 不是合法 UTF-8：第二轮起按十六进制显示
   assert.strictEqual(B.run('5L=t', 'decode').ok, false);
 });
 

@@ -13,7 +13,7 @@
           <view class="hint">{{item.label}}</view>
         </view>
       </view>
-      <view class="hint">字符数按字计，一个表情算 1 个；英文词包含数字和 don't 这类写法</view>
+      <view class="hint">字符数按看到的字计，组合表情（如 👨‍👩‍👧）、国旗、带声调的字母都算 1 个；末尾的一个换行不另算一行；英文词包含数字和 don't 这类写法</view>
     </view>
 
     <view class="acts">

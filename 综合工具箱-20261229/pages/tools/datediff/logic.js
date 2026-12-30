@@ -15,7 +15,9 @@ function parseDate(text) {
 
 const daysInMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate(); // m 为 1-12
 
-// 给日期加 n 个月，日期超出当月末时取月末（1 月 31 日 + 1 个月 = 2 月末）
+// 给日期加 n 个月，日期超出当月末时取月末（1 月 31 日 + 1 个月 = 2 月末）。
+// 「开始日加整月」作锚点：锚点晚于终点就少算一个月，余下按天。与网页版个人工具集 daterange.diff 相同，
+// 2026-12 第二轮（L16）对 2023–2025 年 232 个日期两两组合（含/不含结束日共 107648 组）逐一比对过，结果一致
 function addMonths(p, n) {
   const idx = p.y * 12 + (p.m - 1) + n;
   const y = Math.floor(idx / 12);

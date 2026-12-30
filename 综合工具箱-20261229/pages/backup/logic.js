@@ -46,11 +46,12 @@ const confirmContent = (s) => `${summaryLines(s).join('\n')}\n\n导入会覆盖�
 function runImport(storage, backup) {
   const res = backupLib.applyBackup(storage, backup);
   if (res.ok) return { ok: true };
-  return { ok: false, error: res.error || '导入失败', rolledBack: res.rolledBack !== false, rescue: res.rescue || '', lost: res.lost || [] };
+  return { ok: false, error: res.error || '导入失败', rolledBack: res.rolledBack !== false, untouched: !!res.untouched, rescue: res.rescue || '', lost: res.lost || [] };
 }
 
 // 导入失败的说明：回滚是否完整要如实说
 function failText(res) {
+  if (res.untouched) return `导入失败：${res.error}`;
   if (res.rolledBack) return `导入失败，已恢复原数据：${res.error}`;
   return `导入失败，而且原数据没能全部写回（${res.lost.length} 项，多半是存储空间不足）。请先点「复制原数据备份」保存到安全的地方，清理空间后再导入它。`;
 }
