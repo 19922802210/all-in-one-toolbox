@@ -4,6 +4,7 @@
   else root.PMStore = factory(root.PMCore);
 })(typeof self !== 'undefined' ? self : this, function (Core) {
   'use strict';
+  var tr = Core.t;
   var KEY = 'pm_toolbox_v1';
 
   function createStore(storage, opts) {
@@ -11,29 +12,31 @@
     var now = opts.now || function () { return Date.now(); };
     var data = null, listeners = [];
     // mode: local 正常;memory 无法读写 localStorage 或数据损坏时的内存模式
+    // error 是生成时语言的文字(原接口);errorKey / errorVars 供界面切换语言后重新翻译
     var state = { mode: 'local', error: '' };
+    function setError(key, vars) { state.error = tr(key, vars); state.errorKey = key; state.errorVars = vars || null; }
 
     function persist() {
       if (state.mode !== 'local' || !storage) return true;
       try { storage.setItem(KEY, JSON.stringify(data)); return true; }
-      catch (e) { state.mode = 'memory'; state.error = '写入本地存储失败(可能已满或被禁用),已切换为内存模式,刷新会丢失,请立即导出备份。'; return false; }
+      catch (e) { state.mode = 'memory'; setError('store.writeFail'); return false; }
     }
     function load() {
-      if (!storage) { state.mode = 'memory'; state.error = '当前浏览器没有可用的本地存储,数据刷新后会丢失,请及时导出备份。'; data = Core.emptyData(); return; }
+      if (!storage) { state.mode = 'memory'; setError('store.none'); data = Core.emptyData(); return; }
       var raw = null;
       try { raw = storage.getItem(KEY); }
-      catch (e) { state.mode = 'memory'; state.error = '无法读取本地存储,已使用内存模式。'; data = Core.emptyData(); return; }
+      catch (e) { state.mode = 'memory'; setError('store.readFail'); data = Core.emptyData(); return; }
       if (raw === null || raw === undefined) { data = Core.emptyData(); return; }
       var obj;
       try { obj = JSON.parse(raw); } catch (e) { obj = null; }
-      var v = obj ? Core.validateBackup(obj) : { ok: false, errors: ['存储内容不是有效 JSON'] };
+      var v = obj ? Core.validateBackup(obj) : { ok: false, errors: [tr('store.badJson')] };
       if (!v.ok) {
         // 不覆盖原始数据:进入内存模式;同时把原文另存一份,之后导入备份或载入演示数据覆盖主键时也能找回
         var copyKey = KEY + '_broken_' + now();
         var saved = false;
         try { storage.setItem(copyKey, raw); saved = true; } catch (e) { /* 空间不足时无法另存,仍保留主键原文 */ }
         state.mode = 'memory'; state.brokenKey = saved ? copyKey : '';
-        state.error = '本地数据无法识别(' + v.errors[0] + '),为避免覆盖原数据已使用内存模式' + (saved ? ',原始内容已另存为 ' + copyKey : '') + '。可在"数据与设置"导入备份后恢复。';
+        setError('store.broken', { err: v.errors[0], saved: saved ? tr('store.brokenSaved', { key: copyKey }) : '' });
         data = Core.emptyData(); return;
       }
       data = Core.normalizeData(obj);
@@ -42,8 +45,8 @@
     function commitReplace(next) {
       if (storage) {
         try { storage.setItem(KEY, JSON.stringify(next)); }
-        catch (e) { return { ok: false, errors: ['写入本地存储失败(可能空间已满或被禁用),操作未生效,现有数据保持不变。'] }; }
-        state.mode = 'local'; state.error = ''; state.brokenKey = '';
+        catch (e) { return { ok: false, errors: [tr('store.commitFail')] }; }
+        state.mode = 'local'; state.error = ''; state.errorKey = ''; state.errorVars = null; state.brokenKey = '';
       }
       data = next; emit();
       return { ok: true, errors: [] };

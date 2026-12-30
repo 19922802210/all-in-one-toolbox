@@ -1,7 +1,7 @@
 /* 夜间抽查表页:按日期生成、点位/时间段维护、手填、历史、导出、打印 */
 (function (root) {
   'use strict';
-  var h = PMUI.h, Core = PMCore;
+  var h = PMUI.h, Core = PMCore, t = Core.t, tn = Core.tn;
   root.PMPages = root.PMPages || {};
   var date = null;
 
@@ -25,12 +25,12 @@
     if (!old0) { write(); return; }
     // 已有记录:先预演,没有要补的行就不改动记录
     var plan = Core.inspectionFillPlan(ins0.slots, ins0.points, old0.rows);
-    if (!plan.addedRows) { PMUI.toast(date + ' 的抽查表已包含当前全部点位和时间段,无需补齐', 'info'); return; }
-    var what = '新增 ' + plan.addedPoints.length + ' 个点位(' + plan.addedPoints.slice(0, 5).join('、') + (plan.addedPoints.length > 5 ? ' 等' : '') + '),共 ' + plan.addedRows + ' 行';
-    var done = function () { write(); PMUI.toast('已补齐:' + what, 'success'); };
+    if (!plan.addedRows) { PMUI.toast(t('insp.complete', { date: date }), 'info'); return; }
+    var what = t('insp.what', { pts: tn('n.points', plan.addedPoints.length), list: plan.addedPoints.slice(0, 5).map(Core.pointName).join(t('c.sep')) + (plan.addedPoints.length > 5 ? t('c.etc') : ''), rows: tn('n.rows', plan.addedRows) });
+    var done = function () { write(); PMUI.toast(t('insp.filledToast', { what: what }), 'success'); };
     // R33:历史日期(早于当前这一班的日期)上补齐会修改历史记录,先确认
     if (date < Core.nightDate(new Date())) {
-      return PMUI.confirm({ title: '补齐历史抽查表', message: date + ' 是历史日期。补齐会在这一天的记录里' + what + ',原有行和已填内容不变。补上的行是空白的,导出和打印时会出现在这一天的表里。', okText: '补齐' })
+      return PMUI.confirm({ title: t('insp.histTitle'), message: t('insp.histMsg', { date: date, what: what }), okText: t('insp.histOk') })
         .then(function (ok) { if (ok) done(); });
     }
     done();
@@ -41,54 +41,57 @@
     function draw() {
       PMUI.clear(body);
       var ins = PMApp.store.get().inspection;
-      body.appendChild(h('p', { class: 'muted' }, '修改点位/时间段只影响之后生成的表;已保存的历史记录不会变(只有在那一天点"按当前点位补齐"时才会补上新增的行,原有行保留)。'));
-      body.appendChild(h('h3', null, '抽查点位'));
+      body.appendChild(h('p', { class: 'muted' }, t('insp.maintainHelp')));
+      body.appendChild(h('h3', null, t('insp.points')));
+      // 名称框显示界面名称(英文界面下内置的中文默认点位显示英文);没改动时不写回
+      var samePoint = function (o, v) { return o.name === v || Core.pointName(o.name) === v; };
       ins.points.forEach(function (p, i) {
-        var inp = h('input', { class: 'input', value: p.name, maxlength: 30, 'aria-label': '点位名称' });
+        var inp = h('input', { class: 'input', value: Core.pointName(p.name), maxlength: 30, 'aria-label': t('insp.pointAria') });
         inp.addEventListener('change', function () {
-          var v = inp.value.trim(); if (!v) { PMUI.toast('名称不能为空', 'error'); inp.value = p.name; return; }
-          if (PMApp.store.get().inspection.points.some(function (o) { return o.id !== p.id && o.name === v; })) { PMUI.toast('点位已存在', 'error'); inp.value = p.name; return; }
+          var v = inp.value.trim(); if (!v) { PMUI.toast(t('c.nameEmpty'), 'error'); inp.value = Core.pointName(p.name); return; }
+          if (v === Core.pointName(p.name)) return;
+          if (PMApp.store.get().inspection.points.some(function (o) { return o.id !== p.id && samePoint(o, v); })) { PMUI.toast(t('insp.pointExists'), 'error'); inp.value = Core.pointName(p.name); return; }
           PMApp.store.update(function (x) { x.inspection.points.forEach(function (o) { if (o.id === p.id) o.name = v; }); });
         });
         body.appendChild(h('div', { class: 'edit-row' }, inp,
-          PMUI.button('↑', { cls: 'btn-sm' }, function () { PMApp.store.update(function (x) { PMUI.moveItem(x.inspection.points, i, -1); }); draw(); }),
-          PMUI.button('↓', { cls: 'btn-sm' }, function () { PMApp.store.update(function (x) { PMUI.moveItem(x.inspection.points, i, 1); }); draw(); }),
-          PMUI.button('删除', { cls: 'btn-sm btn-danger' }, function () {
-            if (PMApp.store.get().inspection.points.length <= 1) { PMUI.toast('至少保留一个点位', 'error'); return; }
+          PMUI.button('↑', { cls: 'btn-sm', title: t('c.up') }, function () { PMApp.store.update(function (x) { PMUI.moveItem(x.inspection.points, i, -1); }); draw(); }),
+          PMUI.button('↓', { cls: 'btn-sm', title: t('c.down') }, function () { PMApp.store.update(function (x) { PMUI.moveItem(x.inspection.points, i, 1); }); draw(); }),
+          PMUI.button(t('c.delete'), { cls: 'btn-sm btn-danger' }, function () {
+            if (PMApp.store.get().inspection.points.length <= 1) { PMUI.toast(t('insp.keepPoint'), 'error'); return; }
             PMApp.store.update(function (x) { x.inspection.points = x.inspection.points.filter(function (o) { return o.id !== p.id; }); }); draw();
           })));
       });
-      var np = h('input', { class: 'input', placeholder: '新点位名称', maxlength: 30, 'aria-label': '新点位名称' });
-      body.appendChild(h('div', { class: 'edit-row' }, np, PMUI.button('添加点位', { cls: 'btn-primary' }, function () {
-        var v = np.value.trim(); if (!v) { PMUI.toast('请输入点位名称', 'error'); return; }
-        if (PMApp.store.get().inspection.points.some(function (p) { return p.name === v; })) { PMUI.toast('点位已存在', 'error'); return; }
+      var np = h('input', { class: 'input', placeholder: t('insp.newPoint'), maxlength: 30, 'aria-label': t('insp.newPoint') });
+      body.appendChild(h('div', { class: 'edit-row' }, np, PMUI.button(t('insp.addPoint'), { cls: 'btn-primary' }, function () {
+        var v = np.value.trim(); if (!v) { PMUI.toast(t('insp.enterPoint'), 'error'); return; }
+        if (PMApp.store.get().inspection.points.some(function (p) { return samePoint(p, v); })) { PMUI.toast(t('insp.pointExists'), 'error'); return; }
         PMApp.store.update(function (x) { x.inspection.points.push({ id: Core.genId('p'), name: v }); }); draw();
       })));
-      body.appendChild(h('h3', { class: 'section-gap' }, '时间段'));
+      body.appendChild(h('h3', { class: 'section-gap' }, t('insp.slots')));
       ins.slots.forEach(function (s, i) {
-        var inp = h('input', { class: 'input', value: s, maxlength: 20, 'aria-label': '时间段' });
+        var inp = h('input', { class: 'input', value: s, maxlength: 20, 'aria-label': t('insp.slotAria') });
         inp.addEventListener('change', function () {
-          var v = inp.value.trim(); if (!v) { PMUI.toast('时间段不能为空', 'error'); inp.value = s; return; }
-          if (PMApp.store.get().inspection.slots.some(function (o, j) { return j !== i && o === v; })) { PMUI.toast('时间段已存在', 'error'); inp.value = s; return; }
+          var v = inp.value.trim(); if (!v) { PMUI.toast(t('insp.slotEmpty'), 'error'); inp.value = s; return; }
+          if (PMApp.store.get().inspection.slots.some(function (o, j) { return j !== i && o === v; })) { PMUI.toast(t('insp.slotExists'), 'error'); inp.value = s; return; }
           PMApp.store.update(function (x) { x.inspection.slots[i] = v; }); s = v;
         });
         body.appendChild(h('div', { class: 'edit-row' }, inp,
-          PMUI.button('↑', { cls: 'btn-sm' }, function () { PMApp.store.update(function (x) { PMUI.moveItem(x.inspection.slots, i, -1); }); draw(); }),
-          PMUI.button('↓', { cls: 'btn-sm' }, function () { PMApp.store.update(function (x) { PMUI.moveItem(x.inspection.slots, i, 1); }); draw(); }),
-          PMUI.button('删除', { cls: 'btn-sm btn-danger' }, function () {
-            if (PMApp.store.get().inspection.slots.length <= 1) { PMUI.toast('至少保留一个时间段', 'error'); return; }
+          PMUI.button('↑', { cls: 'btn-sm', title: t('c.up') }, function () { PMApp.store.update(function (x) { PMUI.moveItem(x.inspection.slots, i, -1); }); draw(); }),
+          PMUI.button('↓', { cls: 'btn-sm', title: t('c.down') }, function () { PMApp.store.update(function (x) { PMUI.moveItem(x.inspection.slots, i, 1); }); draw(); }),
+          PMUI.button(t('c.delete'), { cls: 'btn-sm btn-danger' }, function () {
+            if (PMApp.store.get().inspection.slots.length <= 1) { PMUI.toast(t('insp.keepSlot'), 'error'); return; }
             PMApp.store.update(function (x) { x.inspection.slots.splice(i, 1); }); draw();
           })));
       });
-      var ns = h('input', { class: 'input', placeholder: '新时间段,如 23:00-24:00', maxlength: 20, 'aria-label': '新时间段' });
-      body.appendChild(h('div', { class: 'edit-row' }, ns, PMUI.button('添加时间段', { cls: 'btn-primary' }, function () {
-        var v = ns.value.trim(); if (!v) { PMUI.toast('请输入时间段', 'error'); return; }
-        if (PMApp.store.get().inspection.slots.indexOf(v) >= 0) { PMUI.toast('时间段已存在', 'error'); return; }
+      var ns = h('input', { class: 'input', placeholder: t('insp.newSlotPh'), maxlength: 20, 'aria-label': t('insp.newSlot') });
+      body.appendChild(h('div', { class: 'edit-row' }, ns, PMUI.button(t('insp.addSlot'), { cls: 'btn-primary' }, function () {
+        var v = ns.value.trim(); if (!v) { PMUI.toast(t('insp.enterSlot'), 'error'); return; }
+        if (PMApp.store.get().inspection.slots.indexOf(v) >= 0) { PMUI.toast(t('insp.slotExists'), 'error'); return; }
         PMApp.store.update(function (x) { x.inspection.slots.push(v); }); draw();
       })));
     }
     draw();
-    PMUI.modal({ title: '维护点位与时间段', body: body, wide: true, noDirtyCheck: true, onClose: function () { PMApp.refresh(); } });
+    PMUI.modal({ title: t('insp.maintain'), body: body, wide: true, noDirtyCheck: true, onClose: function () { PMApp.refresh(); } });
   }
 
   // 尚未保存的输入(防抖中),页面隐藏或离开时立即保存
@@ -100,7 +103,7 @@
 
   function buildSheet(rec) {
     flushPending();
-    var tb = h('tbody'), saved = h('span', { class: 'muted no-print' }, '输入后自动保存');
+    var tb = h('tbody'), saved = h('span', { class: 'muted no-print' }, t('insp.autosave'));
     rec.rows.forEach(function (r, i) {
       var mk = function (key, label) {
         var ta = h('textarea', { rows: 1, maxlength: 300, 'aria-label': label });
@@ -111,16 +114,16 @@
         var save = function () {
           clearTimeout(timer); timer = null;
           PMApp.store.update(function (d) { var rr = d.inspection.records[recDate]; if (rr && rr.rows[i] && rr.rows[i][key] !== ta.value) { rr.rows[i][key] = ta.value; rr.updatedAt = Date.now(); } });
-          saved.textContent = '已保存 ' + new Date().toTimeString().slice(0, 8);
+          saved.textContent = t('insp.savedAt', { time: new Date().toTimeString().slice(0, 8) });
         };
         var flushOne = function () { if (timer) save(); };
         ta.addEventListener('input', function () { grow(ta); if (!timer) pending.push(flushOne); clearTimeout(timer); timer = setTimeout(save, 500); });
         ta.addEventListener('change', save);
         return ta;
       };
-      tb.appendChild(h('tr', null, h('td', null, r.slot), h('td', { class: 'left' }, r.point), h('td', null, mk('situation', '情况')), h('td', null, mk('action', '处理')), h('td', null, mk('inspector', '抽查人'))));
+      tb.appendChild(h('tr', null, h('td', null, r.slot), h('td', { class: 'left' }, Core.pointName(r.point)), h('td', null, mk('situation', t('insp.col.situation'))), h('td', null, mk('action', t('insp.col.action'))), h('td', null, mk('inspector', t('insp.col.inspector')))));
     });
-    var table = h('table', { class: 'tbl insp' }, h('thead', null, h('tr', null, ['时间段', '抽查点位', '情况', '处理', '抽查人'].map(function (t) { return h('th', null, t); }))), tb);
+    var table = h('table', { class: 'tbl insp' }, h('thead', null, h('tr', null, ['slot', 'point', 'situation', 'action', 'inspector'].map(function (k) { return h('th', null, t('insp.col.' + k)); }))), tb);
     setTimeout(function () { Array.prototype.forEach.call(table.querySelectorAll('textarea'), grow); }, 0);
     return h('div', null, h('div', { class: 'table-wrap' }, table), h('p', null, saved));
   }
@@ -132,32 +135,32 @@
       // 凌晨打开时默认是前一天晚上开始的这次夜班(00:00-05:00 的时间段属于前一天的表)
       if (!date) date = Core.nightDate(new Date());
       var rec = ins.records[date];
-      view.appendChild(h('h2', { class: 'page-title' }, '夜间抽查表'));
-      view.appendChild(h('div', { class: 'print-only' }, date + ' 夜间抽查表'));
-      var di = h('input', { type: 'date', class: 'input', value: date, 'aria-label': '抽查日期' });
+      view.appendChild(h('h2', { class: 'page-title' }, t('insp.title')));
+      view.appendChild(h('div', { class: 'print-only' }, t('insp.printTitle', { date: date })));
+      var di = h('input', { type: 'date', class: 'input', value: date, 'aria-label': t('insp.dateAria') });
       di.addEventListener('change', function () { if (Core.isDateStr(di.value)) { date = di.value; history.replaceState(null, '', '#/inspection'); PMApp.refresh(); } });
       view.appendChild(h('div', { class: 'toolbar' }, di,
-        PMUI.button(rec ? '按当前点位补齐' : '生成当天抽查表', { cls: 'btn-primary', title: rec ? '把当前点位和时间段里还没有的行补到这一天的表里,已填内容不变;历史日期会先确认' : '' }, generate),
+        PMUI.button(rec ? t('insp.fill') : t('insp.generate'), { cls: 'btn-primary', title: rec ? t('insp.fillTitle') : '' }, generate),
         h('span', { class: 'spacer' }),
-        PMUI.button('维护点位与时间段', {}, openMaintain),
-        PMUI.button('导出 Excel', {}, function () {
-          if (!rec) { PMUI.toast('这一天还没有生成抽查表', 'error'); return; }
-          PMUI.downloadXlsx([PMExport.inspectionSheet(date, PMApp.store.get().inspection.records[date])], '夜间抽查表-' + date + '.xlsx'); PMUI.toast('已导出', 'success');
+        PMUI.button(t('insp.maintain'), {}, openMaintain),
+        PMUI.button(t('c.exportXlsx'), {}, function () {
+          if (!rec) { PMUI.toast(t('insp.noSheet'), 'error'); return; }
+          PMUI.downloadXlsx([PMExport.inspectionSheet(date, PMApp.store.get().inspection.records[date])], t('insp.file', { date: date })); PMUI.toast(t('c.exported'), 'success');
         }),
-        PMUI.button('打印', {}, function () { if (!rec) { PMUI.toast('这一天还没有生成抽查表', 'error'); return; } window.print(); }),
-        rec ? PMUI.button('删除当天记录', { cls: 'btn-danger' }, function () {
-          return PMUI.confirm({ title: '删除抽查记录', message: '删除 ' + date + ' 的抽查记录(含已填写的内容),无法恢复。', danger: true, okText: '删除' }).then(function (ok) {
+        PMUI.button(t('c.print'), {}, function () { if (!rec) { PMUI.toast(t('insp.noSheet'), 'error'); return; } window.print(); }),
+        rec ? PMUI.button(t('insp.delDay'), { cls: 'btn-danger' }, function () {
+          return PMUI.confirm({ title: t('insp.delTitle'), message: t('insp.delMsg', { date: date }), danger: true, okText: t('c.delete') }).then(function (ok) {
             if (!ok) return; PMApp.store.update(function (x) { delete x.inspection.records[date]; }); PMApp.refresh();
           });
         }) : null));
       if (rec) view.appendChild(PMUI.section(function () { return buildSheet(rec); }));
-      else view.appendChild(PMUI.emptyOrProblem(date + ' 还没有抽查表。将按 ' + ins.slots.length + ' 个时间段 × ' + ins.points.length + ' 个点位预填。'
-        + (date !== PMApp.today() && date === Core.nightDate(new Date()) ? '(现在是凌晨,默认显示昨晚开始的夜班;如需其他日期请在上方日期框选择)' : ''),
-        PMUI.button('生成 ' + date + ' 的抽查表', { cls: 'btn-primary' }, generate)));
+      else view.appendChild(PMUI.emptyOrProblem(t('insp.empty', { date: date, slots: ins.slots.length, points: ins.points.length })
+        + (date !== PMApp.today() && date === Core.nightDate(new Date()) ? t('insp.emptyNight') : ''),
+        PMUI.button(t('insp.generateFor', { date: date }), { cls: 'btn-primary' }, generate)));
 
       // 历史
       var keys = Object.keys(ins.records).sort().reverse();
-      var hist = h('div', { class: 'card no-print section-gap' }, h('h3', null, '历史记录'));
+      var hist = h('div', { class: 'card no-print section-gap' }, h('h3', null, t('insp.history')));
       hist.appendChild(PMUI.section(function () { var box = h('div'); drawHistory(box, keys); return box; }));
       view.appendChild(hist);
     }
@@ -165,12 +168,12 @@
 
   function drawHistory(hist, keys) {
       var ins = PMApp.store.get().inspection;
-      if (!keys.length) { hist.appendChild(PMUI.emptyOrProblem('暂无历史记录。生成过的抽查表会按日期列在这里。', PMUI.button('生成 ' + date + ' 的抽查表', {}, generate))); return; }
+      if (!keys.length) { hist.appendChild(PMUI.emptyOrProblem(t('insp.noHistory'), PMUI.button(t('insp.generateFor', { date: date }), {}, generate))); return; }
       keys.slice(0, 60).forEach(function (k) {
         var c = Core.inspectionDone(ins.records[k]);
-        hist.appendChild(h('div', { class: 'kv' }, h('span', null, k + (k === date ? '(当前)' : '')), h('span', null, '已填 ' + c.done + ' / ' + c.total + ' ',
-          PMUI.button('打开', { cls: 'btn-sm' }, function () { date = k; PMApp.refresh(); window.scrollTo(0, 0); }))));
+        hist.appendChild(h('div', { class: 'kv' }, h('span', null, k + (k === date ? t('insp.current') : '')), h('span', null, t('c.filled', { done: c.done, total: c.total }) + ' ',
+          PMUI.button(t('insp.open'), { cls: 'btn-sm' }, function () { date = k; PMApp.refresh(); window.scrollTo(0, 0); }))));
       });
-      if (keys.length > 60) hist.appendChild(h('p', { class: 'muted' }, '仅显示最近 60 条记录,更早的可用上方日期框查看。'));
+      if (keys.length > 60) hist.appendChild(h('p', { class: 'muted' }, t('insp.histLimit')));
   }
 })(window);

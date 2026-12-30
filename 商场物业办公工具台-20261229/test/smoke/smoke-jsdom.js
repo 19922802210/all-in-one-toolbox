@@ -19,6 +19,8 @@ const downloads = [];
 w.URL.createObjectURL = b => { downloads.push(b); return 'blob:x'; }; w.URL.revokeObjectURL = () => {};
 w.HTMLAnchorElement.prototype.click = function () { downloads.push(this.download); };
 w.document.addEventListener('DOMContentLoaded', () => {});
+// jsdom 的 navigator.language 是 en-US:下面的原有断言都是中文文案,先把界面语言设为中文(双语段在文件末尾)
+w.localStorage.setItem('pm_toolbox:lang', 'zh');
 for (const s of scripts) { w.eval(fs.readFileSync(path.join(root, s), 'utf8') + '\n//# sourceURL=' + s); }
 const $ = (s, r) => (r || w.document).querySelector(s), $$ = (s, r) => [...(r || w.document).querySelectorAll(s)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -283,7 +285,7 @@ async function reviewChecks(App, Core, ym, sid) {
   // 恢复夜班,供后续抽查等步骤使用默认数据
   store.update(x => { x.shiftTypes.splice(1, 0, { id: 'sn', name: '夜班', color: '#7986cb', kind: 'night' }); x.staff[0].name = '张三'; });
 }
-main().then(() => process.exit(0), e => { console.error('冒烟失败:', e); console.error(errors); process.exit(1); });
+main().then(bilingualChecks).then(() => process.exit(0), e => { console.error('冒烟失败:', e); console.error(errors); process.exit(1); });
 
 /* ---------- 第二轮完善 ---------- */
 async function round2Checks(App, Core, ym, sid) {
@@ -452,4 +454,175 @@ async function round2Checks(App, Core, ym, sid) {
   assert.equal(store.get().inspection.records[hist], undefined);
   await go('#/inspection?d=' + Core.nightDate(new Date()));
   check.push('R33 历史日期补齐前确认(日期、点位数、行数),无需补齐时不改动');
+}
+
+/* ---------- 中英双语(规范 v1 第 5 节) ---------- */
+// 每次 boot 新建一个 jsdom 窗口:seed 为 localStorage 初始内容,lang 模拟浏览器语言(navigator.language)。
+// 先执行 <head> 里的防闪烁脚本,再按顺序加载全部脚本。
+const headJs = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<head>[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
+function boot(seed, lang) {
+  const d = new JSDOM(html, { url: 'http://localhost/index.html', runScripts: 'outside-only', pretendToBeVisual: true });
+  const win = d.window;
+  win.__errors = []; win.__downloads = [];
+  win.addEventListener('error', e => win.__errors.push(e.message));
+  win.scrollTo = () => {}; win.print = () => {};
+  win.HTMLElement.prototype.scrollIntoView = () => {};
+  win.URL.createObjectURL = () => 'blob:x'; win.URL.revokeObjectURL = () => {};
+  win.HTMLAnchorElement.prototype.click = function () { win.__downloads.push(this.download); };
+  Object.defineProperty(win.navigator, 'language', { value: lang || 'en-US', configurable: true });
+  Object.entries(seed || {}).forEach(([k, v]) => win.localStorage.setItem(k, v));
+  win.eval(headJs); win.__headLang = win.document.documentElement.getAttribute('lang');
+  for (const s of scripts) win.eval(fs.readFileSync(path.join(root, s), 'utf8') + '\n//# sourceURL=' + s);
+  return win;
+}
+const dumpLS = win => { const o = {}; for (let i = 0; i < win.localStorage.length; i++) { const k = win.localStorage.key(i); o[k] = win.localStorage.getItem(k); } return o; };
+const CJK = /[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/;
+// 页面上用户能看到的文字:文本节点(不含 script/noscript/style)+ title / aria-label / placeholder + 输入框的值
+function visibleCjk(win) {
+  const out = [];
+  const doc = win.document;
+  const walker = doc.createTreeWalker(doc.body, win.NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = walker.nextNode())) { if (n.parentElement.closest('script,noscript,style')) continue; if (CJK.test(n.nodeValue)) out.push(n.nodeValue.trim()); }
+  for (const el of doc.body.querySelectorAll('*')) {
+    if (el.closest('noscript')) continue;
+    for (const a of ['title', 'aria-label', 'placeholder']) { const v = el.getAttribute(a); if (v && CJK.test(v)) out.push(el.tagName + '[' + a + ']=' + v); }
+    if ((el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && CJK.test(el.value || '')) out.push(el.tagName + '.value=' + el.value);
+  }
+  if (CJK.test(doc.title)) out.push('title=' + doc.title);
+  return out;
+}
+async function bilingualChecks() {
+  const out = [];
+  let W = boot(undefined, 'en-US');
+  const q = (s, r) => (r || W.document).querySelector(s), qa = (s, r) => [...(r || W.document).querySelectorAll(s)];
+  const b = (text, r) => qa('button', r).find(x => x.textContent.trim() === text);
+  const nav = async h => { W.location.hash = h; await sleep(40); };
+  const lastModal = () => qa('#modal-root .modal').pop();
+  await sleep(30);
+  // 1. 浏览器是英文、没有保存设置:默认英文,防闪烁脚本先设好 lang
+  assert.equal(W.__headLang, 'en', '防闪烁脚本按浏览器语言设 lang');
+  assert.equal(W.document.documentElement.lang, 'en');
+  assert.equal(W.document.title, 'Mall Property Office Toolbox');
+  assert.equal(q('#lang-btn').textContent, '中文'); assert.equal(q('#lang-btn').getAttribute('aria-label'), 'Switch to Chinese');
+  assert.equal(q('#theme-btn').textContent, 'Theme: System');
+  assert.deepEqual(visibleCjk(W).filter(x => x !== '中文'), [], '空数据首页无中文');
+  // 2. 载入英文演示数据,逐页检查没有中文
+  click(b('Load demo data')); await sleep(20);
+  click(b('Replace and load', q('#modal-root'))); await sleep(40);
+  const store = W.PMApp.store, Core = W.PMCore, ym = W.PMApp.today().slice(0, 7);
+  assert.deepEqual(store.get().staff.map(s => s.name), ['Zhang San', 'Li Si']);
+  assert.ok(store.get().boxes.every(x => /^Example Co\./.test(x.name)));
+  assert.equal(store.get().shiftTypes[0].name, '白班', '内置班次名仍按原格式存中文');
+  for (const r of ['#/', '#/schedule', '#/attendance', '#/boxes', '#/inspection', '#/data']) {
+    await nav(r);
+    if (r === '#/inspection') { click(qa('#view button').find(x => /^Create sheet/.test(x.textContent))); await sleep(40); }
+    assert.deepEqual(visibleCjk(W).filter(x => x !== '中文'), [], r + ' 英文界面无中文');
+  }
+  out.push('英文界面 6 个页面无中文(英文演示数据)');
+  // 3. 排班表:星期表头、格子简称、读屏文字、图例
+  await nav('#/schedule');
+  const heads = qa('table.sched thead tr')[1].textContent;
+  assert.ok(/^(Mo|Tu|We|Th|Fr|Sa|Su)+$/.test(heads), heads);
+  const c1 = q('td.cell[data-day="1"]');
+  assert.equal(c1.textContent, 'D'); // Zhang San 1 日白班
+  assert.match(c1.getAttribute('aria-label'), /^Zhang San, [A-Z][a-z]{2} 1, (Mon|Tue|Wed|Thu|Fri|Sat|Sun), Day$/);
+  assert.ok(q('.legend').textContent.includes('Day (D)'), q('.legend').textContent);
+  // 班次类型弹窗:名称框显示英文、没改动时数据不变;改简称后原样显示
+  click(b('Shift types')); await sleep(10);
+  assert.deepEqual(visibleCjk(W).filter(x => x !== '中文'), [], '班次类型弹窗无中文');
+  const nameInp = q('#modal-root input[aria-label="Shift name"]');
+  assert.equal(nameInp.value, 'Day');
+  nameInp.dispatchEvent(new W.Event('change')); assert.equal(store.get().shiftTypes[0].name, '白班', '没改名不写回');
+  const ab = q('#modal-root input.input-abbr'); ab.value = 'Dy'; ab.dispatchEvent(new W.Event('change'));
+  click(q('#modal-root .modal-head button')); await sleep(20);
+  assert.equal(q('td.cell[data-day="1"]').textContent, 'Dy', '用户设置的简称原样显示');
+  store.update(x => { delete x.shiftTypes[0].abbr; });
+  // 右键菜单
+  q('td.cell[data-day="2"]').dispatchEvent(new W.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
+  assert.deepEqual(qa('.popmenu button').map(x => x.textContent), ['Day', 'Night', 'Rest', 'Leave', 'Clear']);
+  click(b('Leave', q('.popmenu'))); await sleep(10);
+  // 导出:文件名随语言
+  W.__downloads.length = 0;
+  click(b('Export Excel')); await sleep(10);
+  assert.ok(W.__downloads.includes('schedule-' + ym + '.xlsx'), W.__downloads.join());
+  out.push('英文排班表:星期 Mo–Su、D/N/R/L 简称、读屏文字、右键菜单、导出文件名');
+  // 4. 档案盒:状态标签、表单、导入预览、导出文件名
+  await nav('#/boxes');
+  assert.deepEqual(qa('#view .tag').map(x => x.textContent), ['In storage', 'Checked out', 'Needs fixing', 'Fixed']);
+  assert.ok(q('#view .tag.tag-借出'), '状态样式仍按存储值');
+  click(b('Edit')); await sleep(10);
+  assert.deepEqual(visibleCjk(W).filter(x => x !== '中文'), [], '编辑弹窗无中文');
+  q('#modal-root input').value = ''; click(b('Save', lastModal())); await sleep(10);
+  assert.ok(q('#modal-root .form-error').textContent.includes('ID is required'));
+  assert.equal(q('#modal-root input').getAttribute('aria-invalid'), 'true');
+  click(b('Cancel', lastModal())); await sleep(20);
+  if (lastModal()) { click(b('Discard and close', lastModal())); await sleep(20); }
+  await sleep(COOL);
+  click(b('Import')); await sleep(10);
+  const ta = q('#modal-root textarea');
+  ta.value = 'ID\tName\tStatus\tBorrower\tDate\nEN-1\tSample box\tChecked out\tLi Si\t2026-12-01\nEN-2\t\tFixed\t\t';
+  ta.dispatchEvent(new W.Event('input'));
+  click(b('Preview', q('#modal-root'))); await sleep(30);
+  const prev = q('#modal-root').textContent;
+  assert.ok(prev.includes('2 rows: 1 can be imported, 1 have problems') && prev.includes('Columns were matched using the header row.') && prev.includes('Row 3: Name is required'), prev);
+  assert.deepEqual(visibleCjk(W).filter(x => x !== '中文'), [], '导入预览无中文');
+  click(b('Import', lastModal())); await sleep(20);
+  assert.equal(store.get().boxes.find(x => x.code === 'EN-1').status, '借出', '英文状态导入后存原格式');
+  W.__downloads.length = 0; await sleep(COOL);
+  click(b('Export Excel')); await sleep(10);
+  assert.ok(W.__downloads.includes('archive-boxes-' + W.PMApp.today() + '.xlsx'), W.__downloads.join());
+  out.push('英文档案盒:状态映射、表单错误标红、英文表头导入、导出文件名');
+  // 5. 考勤:微调弹窗、合计行
+  await nav('#/attendance');
+  assert.ok(q('tfoot').textContent.includes('Total (2 people)'));
+  click(b('Adjust')); await sleep(10);
+  assert.deepEqual(visibleCjk(W).filter(x => x !== '中文'), [], '微调弹窗无中文');
+  q('#modal-root input[type=number]').value = '1'; click(b('Save', lastModal())); await sleep(10);
+  assert.ok(W.document.getElementById('toast-root').textContent.includes('A note is required when adjusting'));
+  click(b('Cancel', lastModal())); await sleep(20);
+  if (lastModal()) { click(b('Discard and close', lastModal())); await sleep(20); }
+  // 6. 抽查页:未保存的输入在切换语言时不丢;切到中文后立即重绘
+  await nav('#/inspection');
+  const t0 = q('#view textarea'); t0.value = 'All clear'; t0.dispatchEvent(new W.Event('input'));
+  await sleep(COOL);
+  click(q('#lang-btn')); await sleep(30);
+  const recs = store.get().inspection.records; const day = Object.keys(recs)[0];
+  assert.equal(recs[day].rows[0].situation, 'All clear', '切换语言前先保存了防抖中的输入');
+  assert.equal(W.document.documentElement.lang, 'zh-CN');
+  assert.equal(W.localStorage.getItem('pm_toolbox:lang'), 'zh');
+  assert.equal(q('#lang-btn').textContent, 'EN'); assert.equal(q('#lang-btn').getAttribute('lang'), 'en');
+  assert.equal(q('#nav a').textContent, '首页'); assert.equal(W.document.title, '商场物业办公工具台');
+  assert.ok(q('#view h2').textContent === '夜间抽查表' && q('#view textarea').value === 'All clear', '不刷新页面,当前页立即重绘');
+  assert.ok(q('#view').textContent.includes('Rooftop'), '用户数据(英文点位)原样显示');
+  assert.equal(q('#theme-btn').textContent, '主题:跟随系统');
+  out.push('切换语言立即重绘、不丢防抖中的输入;数据原样');
+  // 7. 刷新后语言保持
+  W = boot(dumpLS(W), 'en-US'); await sleep(30);
+  assert.equal(W.document.documentElement.lang, 'zh-CN', '刷新后保持中文(即使浏览器是英文)');
+  assert.equal(W.__headLang, 'zh-CN');
+  await sleep(COOL); click(q('#lang-btn')); await sleep(30);
+  W = boot(dumpLS(W), 'zh-CN'); await sleep(30);
+  assert.equal(W.__headLang, 'en'); assert.equal(W.document.documentElement.lang, 'en', '刷新后保持英文(即使浏览器是中文)');
+  out.push('刷新后语言保持(防闪烁脚本与 i18n.js 一致)');
+  // 8. 旧的中文数据在英文界面:内置值翻译,用户数据原样
+  const old = W.PMCore.demoData(W.PMApp.today().slice(0, 7), 'zh');
+  W = boot({ 'pm_toolbox_v1': JSON.stringify(old), 'pm_toolbox:lang': 'en' }, 'en-US'); await sleep(30);
+  W.location.hash = '#/'; await sleep(40);
+  const left = visibleCjk(W).filter(x => x !== '中文');
+  const userData = new Set(['张三', '李四', '张三、李四', '李四、张三']);
+  assert.deepEqual(left.filter(x => !x.split(/, /).every(p => userData.has(p))), [], '首页只剩用户录入的中文姓名');
+  W.location.hash = '#/inspection'; await sleep(40);
+  click(qa('#view button').find(x => /^Create sheet/.test(x.textContent))); await sleep(40);
+  assert.deepEqual([...W.document.querySelectorAll('table.insp tbody tr td:nth-child(2)')].slice(0, 5).map(x => x.textContent), ['East Gate Booth', 'Garage Entrance', 'B1 Power Room', '3F Fire Exit', 'Rooftop']);
+  assert.equal(W.PMApp.store.get().inspection.points[0].name, '东门岗亭', '点位数据不变');
+  out.push('旧中文数据在英文界面:内置班次/状态/点位翻译,姓名原样');
+  // 9. 浏览器 zh-TW、没有保存设置:中文
+  W = boot(undefined, 'zh-TW'); await sleep(30);
+  assert.equal(W.__headLang, 'zh-CN'); assert.equal(W.document.documentElement.lang, 'zh-CN');
+  assert.ok(W.document.getElementById('view').textContent.includes('首页'));
+  assert.ok(visibleCjk(W).length > 5, '检查函数自检:中文界面能扫到中文');
+  const errs = W.__errors;
+  assert.deepEqual(errs, [], '双语段无脚本错误');
+  console.log('双语断言通过:\n- ' + out.join('\n- '));
 }

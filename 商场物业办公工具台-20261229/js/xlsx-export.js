@@ -4,6 +4,10 @@
   else root.PMExport = factory(root.PMCore);
 })(typeof self !== 'undefined' ? self : this, function (Core) {
   'use strict';
+  // 表头、标题、工作表名随界面语言;单元格里用户录入的数据不变。
+  // 内置值(白班/夜班/休息/请假、档案盒状态、默认点位)按界面语言显示,与屏幕上一致;
+  // 档案盒导入同时认中英文状态,所以英文导出的台账可以原样导回。
+  var t = Core.t;
 
   // 工作表名:去掉非法字符,最长 31
   function sheetName(s) { return String(s).replace(/[\\\/\?\*\[\]:]/g, '_').slice(0, 31) || 'Sheet1'; }
@@ -21,56 +25,55 @@
 
   function scheduleSheet(data, ym) {
     var n = Core.daysInMonth(ym), types = data.shiftTypes;
-    var head1 = ['姓名'], head2 = [''];
-    for (var d = 1; d <= n; d++) { head1.push(String(d)); head2.push('周' + Core.weekName(ym, d)); }
-    types.forEach(function (t) { head1.push(t.name + '天数'); head2.push(''); });
-    head1.push('夜班次数'); head2.push('');
-    var aoa = [[ym + ' 排班表'], head1, head2];
+    var head1 = [t('c.name')], head2 = [''];
+    for (var d = 1; d <= n; d++) { head1.push(String(d)); head2.push(Core.weekFull(ym, d)); }
+    types.forEach(function (st) { head1.push(t('x.shiftDays', { name: Core.shiftName(st) })); head2.push(''); });
+    head1.push(t('sched.nightCount')); head2.push('');
+    var aoa = [[t('x.schedTitle', { ym: ym })], head1, head2];
     var m = data.schedule[ym] || {};
     data.staff.forEach(function (s) {
       var row = [s.name];
-      for (var d = 1; d <= n; d++) { var t = Core.shiftById(types, (m[s.id] || {})[d]); row.push(t ? t.name : ''); }
+      for (var d = 1; d <= n; d++) { var st = Core.shiftById(types, (m[s.id] || {})[d]); row.push(st ? Core.shiftName(st) : ''); }
       var c = Core.countShifts(m, s.id, types, ym);
-      types.forEach(function (t) { row.push(c.byShift[t.id]); });
+      types.forEach(function (st) { row.push(c.byShift[st.id]); });
       row.push(c.night);
       aoa.push(row);
     });
     var cols = [{ wch: 10 }]; for (var i = 0; i < n; i++) cols.push({ wch: 5 });
     types.forEach(function () { cols.push({ wch: 9 }); }); cols.push({ wch: 9 });
     // 冻结标题行 + 两行表头和姓名列,横向滚到月底时仍能看到姓名和日期
-    return { name: sheetName(ym + ' 排班'), aoa: aoa, cols: cols, freeze: { rows: 3, cols: 1 } };
+    return { name: sheetName(t('x.schedSheet', { ym: ym })), aoa: aoa, cols: cols, freeze: { rows: 3, cols: 1 } };
   }
 
   function attendanceSheet(data, ym) {
-    var aoa = [[ym + ' 考勤统计'], ['姓名',
-      '出勤(自动)', '夜班类(自动)', '休息(自动)', '请假(自动)',
-      '白班类微调', '夜班类微调', '休息微调', '请假微调',
-      '出勤(最终)', '夜班类(最终)', '休息(最终)', '请假(最终)', '微调标注', '核对提示']];
+    var aoa = [[t('x.attTitle', { ym: ym })], [t('c.name')].concat(['attendAuto', 'nightAuto', 'restAuto', 'leaveAuto',
+      'workAdj', 'nightAdj', 'restAdj', 'leaveAdj',
+      'attendFinal', 'nightFinal', 'restFinal', 'leaveFinal', 'note', 'warn'].map(function (k) { return t('x.a.' + k); }))];
     Core.attendance(data, ym).forEach(function (r) {
       aoa.push([r.name, r.auto.attend, r.auto.night, r.auto.rest, r.auto.leave,
         r.adj.work, r.adj.night, r.adj.rest, r.adj.leave,
-        r.final.attend, r.final.night, r.final.rest, r.final.leave, r.note, r.warnings.join(';')]);
+        r.final.attend, r.final.night, r.final.rest, r.final.leave, r.note, r.warnings.join(t('c.sep2'))]);
     });
     var rows = Core.attendance(data, ym);
     if (rows.length) {
-      var t = Core.attendanceTotals(rows);
-      aoa.push(['合计(' + t.count + ' 人)', t.auto.attend, t.auto.night, t.auto.rest, t.auto.leave,
-        t.adj.work, t.adj.night, t.adj.rest, t.adj.leave,
-        t.final.attend, t.final.night, t.final.rest, t.final.leave, '', '']);
+      var tt = Core.attendanceTotals(rows);
+      aoa.push([Core.tn('att.total', tt.count), tt.auto.attend, tt.auto.night, tt.auto.rest, tt.auto.leave,
+        tt.adj.work, tt.adj.night, tt.adj.rest, tt.adj.leave,
+        tt.final.attend, tt.final.night, tt.final.rest, tt.final.leave, '', '']);
     }
-    return { name: sheetName(ym + ' 考勤'), aoa: aoa, cols: [{ wch: 10 }].concat(new Array(12).fill({ wch: 12 })).concat([{ wch: 30 }, { wch: 30 }]), freeze: { rows: 2, cols: 1 } };
+    return { name: sheetName(t('x.attSheet', { ym: ym })), aoa: aoa, cols: [{ wch: 10 }].concat(new Array(12).fill({ wch: 12 })).concat([{ wch: 30 }, { wch: 30 }]), freeze: { rows: 2, cols: 1 } };
   }
 
   function boxesSheet(boxes) {
-    var aoa = [['编号', '名称', '存放位置', '状态', '借出人', '借出日期', '备注']];
-    boxes.forEach(function (b) { aoa.push([b.code, b.name, b.location, b.status, b.borrower, b.borrowDate, b.remark]); });
-    return { name: '档案盒台账', aoa: aoa, cols: [{ wch: 12 }, { wch: 28 }, { wch: 20 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 24 }], freeze: { rows: 1, cols: 0 } };
+    var aoa = [['code', 'name', 'location', 'status', 'borrower', 'borrowDate', 'remark'].map(function (k) { return t('box.col.' + k); })];
+    boxes.forEach(function (b) { aoa.push([b.code, b.name, b.location, Core.statusLabel(b.status), b.borrower, b.borrowDate, b.remark]); });
+    return { name: sheetName(t('x.boxSheet')), aoa: aoa, cols: [{ wch: 12 }, { wch: 28 }, { wch: 20 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 24 }], freeze: { rows: 1, cols: 0 } };
   }
 
   function inspectionSheet(date, rec) {
-    var aoa = [[date + ' 夜间抽查表'], ['时间段', '抽查点位', '情况', '处理', '抽查人']];
-    ((rec && rec.rows) || []).forEach(function (r) { aoa.push([r.slot, r.point, r.situation, r.action, r.inspector]); });
-    return { name: sheetName(date + ' 抽查'), aoa: aoa, cols: [{ wch: 14 }, { wch: 18 }, { wch: 30 }, { wch: 24 }, { wch: 10 }], freeze: { rows: 2, cols: 0 } };
+    var aoa = [[t('insp.printTitle', { date: date })], ['slot', 'point', 'situation', 'action', 'inspector'].map(function (k) { return t('insp.col.' + k); })];
+    ((rec && rec.rows) || []).forEach(function (r) { aoa.push([r.slot, Core.pointName(r.point), r.situation, r.action, r.inspector]); });
+    return { name: sheetName(t('x.inspSheet', { date: date })), aoa: aoa, cols: [{ wch: 14 }, { wch: 18 }, { wch: 30 }, { wch: 24 }, { wch: 10 }], freeze: { rows: 2, cols: 0 } };
   }
 
   // 生成工作簿(XLSX 为 SheetJS 对象);sheets 为上面函数的返回值数组
