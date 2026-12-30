@@ -5,11 +5,11 @@ module.exports = {
     foot: '全部在手机本地完成，不联网、不上传'
   },
   tool_timestamp: {
-    tsTitle: '时间戳 → 日期', tsHint: '10 位按秒、13 位按毫秒自动识别', tsPlaceholder: '例如 1700000000',
-    dtTitle: '日期 → 时间戳', dtHint: '按手机本地时区计算，时间可省略', dtPlaceholder: '例如 2025-01-02 03:04:05', now: '现在',
-    recognized: '识别为', unitSec: '秒', unitMs: '毫秒', local: '本地时间', utc: 'UTC 时间',
+    tsTitle: '时间戳 → 日期', tsHint: '按位数自动识别：10 位秒、13 位毫秒、16 位微秒、19 位纳秒；换算到毫秒时向下取整', tsPlaceholder: '例如 1700000000',
+    dtTitle: '日期 → 时间戳', dtHint: '不带时区按手机本地时区计算，时间可省略；也可以贴回上面的 UTC 时间（如 2025-01-02T03:04:05.123Z、+08:00）', dtPlaceholder: '例如 2025-01-02 03:04:05', now: '现在',
+    recognized: '识别为', unitSec: '秒', unitMs: '毫秒', unitUs: '微秒', unitNs: '纳秒', local: '本地时间', utc: 'UTC 时间', zone: '按时区', zoneLocal: '本机时区',
     empty: '请先输入时间戳', notNumber: '时间戳只能是数字，例如 1700000000 或 1700000000000', tooBig: '数字太大，超出了可表示的日期范围',
-    emptyDate: '请先输入日期时间', badFormat: '格式不对，请写成 2025-01-02 03:04:05（时间可省略）', notExist: '这个日期时间不存在，请检查月份、日期和时分秒'
+    emptyDate: '请先输入日期时间', badFormat: '格式不对，请写成 2025-01-02 03:04:05（时间可省略，可带 .123 毫秒和 Z、+08:00 时区）', notExist: '这个日期时间不存在，请检查月份、日期和时分秒', badZone: '时区写法不对，应在 -14:00 到 +14:00 之间，分钟不超过 59'
   },
   tool_json: {
     inputLabel: '输入 JSON', placeholder: '在这里粘贴 JSON 文本', indent2: '缩进 2 空格', indent4: '缩进 4 空格', indentTab: '缩进 Tab', format: '格式化', minify: '压缩', check: '校验',

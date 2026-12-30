@@ -41,7 +41,7 @@ createPage({
       tsInput: text,
       tsError: '',
       tsRows: [
-        { label: t('tool_timestamp.recognized'), value: r.unit === 's' ? t('tool_timestamp.unitSec') : t('tool_timestamp.unitMs'), copyable: false },
+        { label: t('tool_timestamp.recognized'), value: L.unitName(r.unit), copyable: false },
         { label: t('tool_timestamp.local'), value: d.local, copyable: true },
         { label: t('tool_timestamp.utc'), value: d.utc, copyable: true },
         { label: t('tool_timestamp.unitSec'), value: d.seconds, copyable: true },
@@ -75,8 +75,10 @@ createPage({
       dtInput: text,
       dtError: '',
       dtRows: [
+        { label: t('tool_timestamp.zone'), value: r.zone, copyable: false },
         { label: t('tool_timestamp.unitSec'), value: String(Math.floor(r.ms / 1000)), copyable: true },
-        { label: t('tool_timestamp.unitMs'), value: String(r.ms), copyable: true }
+        { label: t('tool_timestamp.unitMs'), value: String(r.ms), copyable: true },
+        { label: t('tool_timestamp.utc'), value: L.formatUtc(r.ms), copyable: true }
       ]
     });
   },

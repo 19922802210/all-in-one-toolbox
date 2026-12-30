@@ -38,7 +38,8 @@ test('时间戳：空、非数字、超范围给人话提示', () => {
   assert.match(T.parseTimestamp(null).message, /请先输入/);
   assert.match(T.parseTimestamp('abc').message, /只能是数字/);
   assert.match(T.parseTimestamp('12-3').message, /只能是数字/);
-  assert.match(T.parseTimestamp('99999999999999999').message, /太大/);
+  // 第三轮：17 位以下按微秒识别，要更长的数字才会超范围
+  assert.match(T.parseTimestamp('9'.repeat(23)).message, /太大/);
 });
 
 test('时间戳：展示结果与本地时区一致，UTC 为 ISO 格式', () => {

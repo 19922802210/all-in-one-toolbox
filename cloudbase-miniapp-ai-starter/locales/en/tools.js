@@ -5,11 +5,11 @@ module.exports = {
     foot: 'Everything runs on your phone. Nothing goes online or is uploaded'
   },
   tool_timestamp: {
-    tsTitle: 'Timestamp → date', tsHint: '10 digits are read as seconds, 13 digits as milliseconds', tsPlaceholder: 'e.g. 1700000000',
-    dtTitle: 'Date → timestamp', dtHint: 'Uses your phone\'s local time zone. The time part is optional', dtPlaceholder: 'e.g. 2025-01-02 03:04:05', now: 'Now',
-    recognized: 'Read as', unitSec: 'seconds', unitMs: 'milliseconds', local: 'Local time', utc: 'UTC time',
+    tsTitle: 'Timestamp → date', tsHint: 'The unit is detected from the length: 10 digits are seconds, 13 milliseconds, 16 microseconds, 19 nanoseconds. Conversion to milliseconds rounds down', tsPlaceholder: 'e.g. 1700000000',
+    dtTitle: 'Date → timestamp', dtHint: 'Without a time zone it uses your phone\'s local time zone, and the time part is optional. You can also paste back the UTC time shown above (e.g. 2025-01-02T03:04:05.123Z or +08:00)', dtPlaceholder: 'e.g. 2025-01-02 03:04:05', now: 'Now',
+    recognized: 'Read as', unitSec: 'seconds', unitMs: 'milliseconds', unitUs: 'microseconds', unitNs: 'nanoseconds', local: 'Local time', utc: 'UTC time', zone: 'Time zone', zoneLocal: 'Local time zone',
     empty: 'Enter a timestamp first', notNumber: 'A timestamp must be a number, e.g. 1700000000 or 1700000000000', tooBig: 'The number is too large for a valid date',
-    emptyDate: 'Enter a date and time first', badFormat: 'Wrong format. Use 2025-01-02 03:04:05 (the time part is optional)', notExist: 'This date and time does not exist. Check the month, day and time'
+    emptyDate: 'Enter a date and time first', badFormat: 'Wrong format. Use 2025-01-02 03:04:05 (the time is optional, and you can add .123 milliseconds and a Z or +08:00 time zone)', notExist: 'This date and time does not exist. Check the month, day and time', badZone: 'Invalid time zone. It must be between -14:00 and +14:00, with minutes up to 59'
   },
   tool_json: {
     inputLabel: 'JSON input', placeholder: 'Paste JSON text here', indent2: 'Indent 2 spaces', indent4: 'Indent 4 spaces', indentTab: 'Indent with tabs', format: 'Format', minify: 'Minify', check: 'Validate',
