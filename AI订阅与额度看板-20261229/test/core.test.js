@@ -89,7 +89,7 @@ test('导入:坏 JSON、非数组、部分无效、纯数组、id 冲突', () =>
 });
 test('复制卡片', () => {
   const a = mk({ name: '甲' }); const d = C.duplicate(a);
-  assert.notStrictEqual(d.id, a.id); assert.strictEqual(d.name, '甲(副本)');
+  assert.notStrictEqual(d.id, a.id); assert.strictEqual(d.name, '甲（副本）'); // 本轮评审改为全角括号
 });
 function fakeStorage(init) { const m = Object.assign({}, init); return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = v; }, removeItem: k => { delete m[k]; }, m }; }
 test('存储:增删改后新实例(模拟刷新)仍在', () => {

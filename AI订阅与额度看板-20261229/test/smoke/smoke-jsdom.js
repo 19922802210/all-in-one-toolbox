@@ -3,12 +3,14 @@ const { JSDOM } = require('jsdom'); const fs = require('fs'); const path = requi
 const root = path.join(__dirname, '../..');
 function boot(storageDump) {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<script src="[^"]+"><\/script>/g, '');
-  const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/' });
+  const dom = new JSDOM(html, { runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/' });
   const w = dom.window;
   // jsdom 无 dialog 方法,补上
   w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
   w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); if (this.onclose) this.onclose(); };
   if (storageDump) Object.keys(storageDump).forEach(k => w.localStorage.setItem(k, storageDump[k]));
+  // 可控时钟：__shift(ms) 让页面里的「现在」前进，用于验证跨午夜
+  w.eval('(function(){var R=Date,off=0;class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off);}static now(){return R.now()+off;}}window.Date=D;window.__shift=function(ms){off+=ms;};})()');
   ['core', 'store', 'app'].forEach(f => w.eval(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8')));
   return w;
 }
@@ -47,4 +49,72 @@ assert.strictEqual(w.document.querySelectorAll('.card img').length, 0);
 // 损坏数据
 w = boot({ 'ai-quota-board:v1': '{坏' });
 assert(!w.document.getElementById('banner').hidden);
+
+// ---- 2026-12 评审补充 ----
+const cards = () => [...w.document.querySelectorAll('.card')];
+const byName = n => cards().find(c => c.querySelector('h2 .nm').textContent === n);
+// 存储里的脏数据：缺字段、错类型、javascript: 链接；不崩溃、链接不渲染、提示已忽略
+w = boot({ 'ai-quota-board:v1': JSON.stringify([{ id: 'a', name: '好' }, { id: 'b', name: '坏链接', url: 'javascript:alert(1)' }, 7, { name: 'x', category: 'constructor' }]) });
+assert.strictEqual(cards().length, 1, '只显示有效条目');
+assert(/3 条无效/.test(w.document.getElementById('banner').textContent), '无效条目提示');
+assert(w.localStorage.getItem('ai-quota-board:v1:corrupt-backup'), '无效条目原文已备份');
+assert.strictEqual(w.document.querySelectorAll('a[href^="javascript"]').length, 0);
+// 复制：快速连点两次只复制一张，名称带全角副本后缀
+w = boot();
+w.document.getElementById('btnDemo').click();
+const btnCopy = byName('星河对话（演示）').querySelector('[data-act=copy]');
+btnCopy.click();
+byName('星河对话（演示）').querySelector('[data-act=copy]').click(); // 重新渲染后的新按钮
+assert.strictEqual(cards().length, 6, '连点只复制一次');
+assert(byName('星河对话（演示）（副本）'), '副本名称');
+// 再点演示数据不重复添加
+w.document.getElementById('btnDemo').disabled = false; w.document.getElementById('btnDemo').click();
+assert.strictEqual(cards().length, 6, '演示数据不重复');
+// 超额显示
+w.document.getElementById('btnAdd').click(); let fm = w.document.getElementById('form');
+fm.elements.name.value = '超额测试'; fm.elements.total.value = '100'; fm.elements.used.value = '150';
+w.document.getElementById('formOk').disabled = false; fm.dispatchEvent(new w.Event('submit', { cancelable: true }));
+assert(/150%.*已超额/.test(byName('超额测试').textContent), '超额文案');
+assert.strictEqual(byName('超额测试').querySelector('.bar i').style.width, '100%', '进度条封顶');
+// 月支出两位小数
+assert(/USD 40\.00/.test(w.document.getElementById('stats').textContent), '金额两位小数（原卡+副本 2×20）');
+assert(/CNY 49\.00/.test(w.document.getElementById('stats').textContent), '年付 588/12');
+// 跨午夜：日期前进一天后，回到页面时倒计时减一
+assert(/还剩 2 天/.test(byName('星河对话（演示）').textContent));
+w.__shift(86400000); w.document.dispatchEvent(new w.Event('visibilitychange'));
+assert(/还剩 1 天/.test(byName('星河对话（演示）').textContent), '跨午夜更新');
+// 多标签页：别的标签页写入后同步，不用旧数据覆盖
+const other = JSON.parse(w.localStorage.getItem('ai-quota-board:v1')).slice(0, 2);
+w.localStorage.setItem('ai-quota-board:v1', JSON.stringify(other));
+w.dispatchEvent(new w.StorageEvent('storage', { key: 'ai-quota-board:v1' }));
+assert.strictEqual(cards().length, 2, '多标签页同步');
+// 编辑一张在别的标签页已删除的卡：另存为新卡，不丢输入
+const victim = other[0];
+cards().find(c => c.getAttribute('data-id') === victim.id).querySelector('[data-act=edit]').click();
+w.localStorage.setItem('ai-quota-board:v1', JSON.stringify(other.slice(1)));
+w.dispatchEvent(new w.StorageEvent('storage', { key: 'ai-quota-board:v1' }));
+fm = w.document.getElementById('form'); fm.elements.note.value = '改过';
+w.document.getElementById('formOk').disabled = false; fm.dispatchEvent(new w.Event('submit', { cancelable: true }));
+assert.strictEqual(JSON.parse(w.localStorage.getItem('ai-quota-board:v1')).length, 2, '另存为新卡');
+assert(/另存为新卡片/.test(w.document.getElementById('toast').textContent));
+// 重复导入导出文件：提示全部重复，不翻倍
+const exported = w.eval('Core.exportJson(' + w.localStorage.getItem('ai-quota-board:v1') + ')');
+w.document.getElementById('btnImport').click(); w.document.getElementById('impText').value = exported;
+w.document.getElementById('impForm').dispatchEvent(new w.Event('submit', { cancelable: true }));
+assert(/完全相同/.test(w.document.getElementById('impMsg').textContent), '重复导入提示');
+assert.strictEqual(cards().length, 2);
+// 导出空数据：不下载，给提示
+w = boot(); w.document.getElementById('btnExport').click();
+assert(/还没有数据可导出/.test(w.document.getElementById('toast').textContent));
+// 写满：降级提示，空间恢复后提示消失
+w = boot(); w.document.getElementById('btnDemo').click();
+const proto = Object.getPrototypeOf(w.localStorage), realSet = proto.setItem;
+proto.setItem = function (k, v) { if (k === 'ai-quota-board:v1') throw new Error('QuotaExceededError'); return realSet.call(this, k, v); };
+byName('墨云写作（演示）').querySelector('[data-act=copy]').click();
+assert(/已写满/.test(w.document.getElementById('banner').textContent), '写满提示');
+proto.setItem = realSet;
+byName('青岚绘图（演示）').querySelector('[data-act=copy]').click();
+assert(w.document.getElementById('banner').hidden, '恢复后提示消失');
+assert.strictEqual(JSON.parse(w.localStorage.getItem('ai-quota-board:v1')).length, 7, '恢复后写回全部数据');
 console.log('冒烟通过');
+process.exit(0); // 页面里有每分钟检查日期的定时器，主动退出
