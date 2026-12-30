@@ -58,7 +58,9 @@ Replace `<owner>` with the account that hosts the repository. Running the mini p
 3. Set `envId`: Tencent CloudBase console → Environment overview → Environment ID. The environment must have CloudBase enabled and AI quota.
 4. Also change `appid` in `project.config.json` (placeholder `your-appid-here`) to your AppID.
 
-If `config.js` is missing or `envId` is still a placeholder, the app runs in demo mode. You can skip this step to try it first.
+If `config.js` is missing, or `envId` is still a placeholder or clearly malformed (spaces, Chinese characters, quotes, a whole URL and so on), the app runs in demo mode. You can skip this step to try it first. The setup guide page says why the app is in demo mode, including when `config.js` exists but has a syntax error.
+
+> Without `config.js`, `utils/config.js` tries to load it first and then falls back to `config.example.js`. That failure is caught and does not affect the app. Whether DevTools prints a "module not found" message to the console because of it is **not verified**; it goes away once `config.js` exists.
 
 ### Step 3: Import into WeChat DevTools
 
@@ -99,7 +101,7 @@ Third-party API calls (for example from your own server or another client) consu
 | Where | Field | Description |
 |---|---|---|
 | `config.js` (copied from `config.example.js`) | `appid` | Mini program AppID. Optional, shown on the About page |
-| `config.js` | `envId` | CloudBase environment ID. Empty or placeholder (`your-xxx`, `<xxx>`) means demo mode |
+| `config.js` | `envId` | CloudBase environment ID. Empty, placeholder (`your-xxx`, `<xxx>`) or clearly malformed means demo mode. The format check is loose: letters, digits, hyphens or underscores, 3 to 64 characters (the official rule is not verified) |
 | `project.config.json` | `appid` | Read by DevTools. Placeholder `your-appid-here`, change it on import |
 | `project.config.json` | `libVersion` | Debug base library, 3.17.4 |
 | `app.json` | `darkmode` | Set to true so "follow system" theme works |
@@ -121,7 +123,7 @@ All configuration is read through `utils/config.js`. No other source file hardco
 
 | | Demo mode | Real mode |
 |---|---|---|
-| Trigger | No `config.js`, or `envId` empty / placeholder | `config.js` has a real `envId` |
+| Trigger | No `config.js`; `envId` empty, placeholder or malformed; or `config.js` fails to load | `config.js` has a well-formed `envId` |
 | Chat | Built-in sample replies (chosen by the language of your question), typewriter output | Calls CloudBase AI |
 | Image | Local placeholder images marked "Sample" | Calls the image model |
 | Quota | Not used | Uses the free quota |
@@ -135,7 +137,7 @@ To tell: look for the demo banner at the top of a page, check whether Me → Abo
 The model list is defined in `config/models.js` and does not depend on the cloud. An empty dropdown usually means the page did not compile properly. Clear the cache and recompile. If it is still empty, open an issue with the console error.
 
 **2. A call failed. How do I read the error code?**
-The page shows the code and a hint. Common ones: 422 means content moderation rejected the input, so rephrase; 429 means too many requests, so wait; a timeout (60 s for chat, 150 s for images) means tap retry; insufficient quota is covered in question 5. See "Troubleshooting" below for more.
+The page shows the code and a hint. Common ones: 422 means content moderation rejected the input, so rephrase; 429 means too many requests, so wait; a chat timeout (no first chunk within 60 s) means tap retry; for images the app stops waiting after 150 s, but the server may still be generating, so a late image is added to the gallery automatically and generating again in that window asks for confirmation first to avoid using quota twice; insufficient quota is covered in question 5. See "Troubleshooting" below for more.
 
 **3. Which base library version do I need?**
 Text chat needs 3.15.1+, image generation needs 3.17.4+. Raise the debug base library in DevTools, and update WeChat on a real device.
@@ -170,11 +172,14 @@ Me → Language / 语言, choose English. It applies immediately. One-off result
 | Insufficient quota | Quota only counts the three sources above (from 2026-12-24). Check the CloudBase console; the Home number is a local estimate |
 | Content moderation failed (422) | Rephrase and remove sensitive content |
 | Too many requests (429) | Wait and retry. Image generation has limited concurrency |
-| Timeout | Chat times out after 60 s without a reply, images after 150 s. Tap retry. The mini program side timeout limit is not documented (**not verified**) |
+| Timeout | Chat times out when no first chunk arrives within 60 s; tap retry. Image generation stops waiting after 150 s and says the server may still be generating: the original request is awaited for up to 5 more minutes and a late image is added to the gallery automatically; generating again in that window shows a confirmation. The mini program side timeout limit is not documented (**not verified**) |
+| Reply ends with "Interrupted" | Part of the reply arrived, then nothing new came for 30 s, or the stream failed midway. The received part is kept and can be copied, favorited or retried. 30 s is a rule of thumb (**not verified**) |
+| "The request was sent, but no streamed text came back" (E_NO_STREAM) | The request reached the server but the result had no readable text stream. It is not resent automatically to avoid being charged twice; tap retry if you still need it |
+| Image says it "could not be added to the gallery" | Writing to local storage failed (usually full). The image still shows in the generate area; tap to preview and long-press to save. It disappears when you leave the page. Clear some history and try again |
 | `privacy` errors when saving to album, copying or importing a file | The API is not declared in the privacy guide. Add it per the privacy list below and resubmit the trial version |
 | Saving to album does nothing or says no permission | Authorization was denied earlier. The page guides you to the settings page; enable "Save to album" |
 | Image generated but saving fails, or "valid for 12 hours" | Remote image URLs are valid for 12 hours. A failed download is usually an unconfigured downloadFile domain. Add the domain shown on the page under mini program console → Development → Development Settings → Server domain → downloadFile (the image domain is **not verified**, follow the actual message) |
-| Reply shows "downgraded to full response" | The base library has no streaming interface or iterator, so the whole reply returns at once. Content is unaffected, only the typewriter effect is lost |
+| Reply shows "Returned in one piece" | Before sending, the app found that the base library has no streaming interface (or the runtime has no async iterator), so the whole reply returns at once. Content is unaffected, only the typewriter effect is lost. Once a request has been sent it is never downgraded and resent |
 | Parameter error after changing temperature | Whether the base library accepts `temperature` for every model is **not verified**. The app retries once without temperature if it is rejected. If it still fails, reset temperature to default |
 | A deepseek model was replaced by hy4-flash | Both models retire on 2027-01-22. After that the app switches back to `hy4-flash` and tells you |
 | DevTools import reports a `theme.json` error | The project has no `theme.json`. See "Dark mode setup" below |
@@ -189,6 +194,8 @@ Me → Data backup:
 
 - **Export**: produces JSON (version, export time, settings, sessions, favorites, usage, custom prompts, image gallery metadata). Copy the JSON to keep it, or write it to a file and share it to File Transfer.
 - **Import**: paste JSON or pick a `.json` file from a chat. The format and version are validated and a summary is shown, and existing data is only overwritten after you confirm. A failed validation changes nothing, and a failure during writing rolls back.
+- **Per-entry validation**: every session, message, favorite, gallery item, recent entry, draft, usage record and setting is checked for fields and types. Malformed, duplicate or over-limit entries are skipped and the confirmation says "N malformed entries will be skipped". If every entry is malformed the import is refused. Gallery file paths and remote URLs are never taken from a backup, and recents only accept paths starting with `/pages/`.
+- **Rollback failure**: every rollback step is checked too. If some items could not be restored the import result says how many; do not clear the mini program data, and import a backup again.
 - **Image files are not in the backup**: the gallery only backs up prompts, sizes and times. After restore those images show a placeholder and you can only reuse the prompt or delete them. Save important images to the album first.
 - The backup contains no secrets. Older backups without a language field are treated as "Follow system".
 
@@ -197,6 +204,11 @@ Me → Data backup:
 - **Individual-owned mini programs cannot be released**: the official docs say the "Deep synthesis - AI Q&A" category is not available to individuals, so this is for personal trial use only and cannot be submitted for review.
 - **Two deepseek models retire on 2027-01-22**: `deepseek-v4.1-flash` and `-1017` go offline at 2027-01-22 00:00 (UTC+8) and are forwarded to `deepseek-v4.1-flash-1214`, which is **not in the free quota list and may be billed** (whether it uses the free quota is not verified). After that date this project greys out both models and switches to `hy4-flash` before sending a request. It never uses 1214.
 - **Stop does not cancel the server**: "Stop" discards later content and keeps what was generated. The base library docs offer no way to cancel, so the server may keep generating and using quota.
+- **Image timeout does not cancel the server**: after 150 s the app only stops waiting; the server may still generate and use quota. The app keeps waiting for the original request for up to 5 minutes and stores a late image automatically; retrying in that window asks for confirmation. Results that arrive later than that are lost.
+- **The streaming idle timeout is a rule of thumb**: 30 s without new text after the first chunk counts as interrupted, keeping what arrived. There is no official basis for this value (not verified) and a very slow network may trigger it.
+- **The envId format check is loose**: letters, digits, hyphens or underscores, 3 to 64 characters, not checked against the official rule. If your real environment ID is rejected as malformed, please open an issue.
+- **Local files are not cleaned up when writing the gallery fails**: if the image was saved locally but its record could not be written, the file stays in local storage with no way to remove it individually (rare; only when storage is full).
+- **The CI workflow only runs in a standalone repository**: `.github/workflows/ci.yml` lives inside this project folder. GitHub Actions picks it up once this is published as its own repository; inside a subfolder of a larger repository it does not run.
 - **Streaming usage is an estimate**: the streaming API returns text only, no usage. Usage is estimated from character count and marked "estimated". Trust the CloudBase console.
 - **Temperature support is not verified**: handled by retrying without it when rejected.
 - **Working days ignore public holidays**: the date-difference tool only skips Saturday and Sunday.
@@ -247,7 +259,7 @@ There are no runtime npm dependencies.
 Node 20 is recommended (CI uses Node 20):
 
 ```bash
-npm install            # installs dev dependencies such as ESLint only
+npm ci                 # installs dev dependencies such as ESLint from package-lock.json (same as CI)
 npm run lint           # ESLint, must be 0 errors and 0 warnings
 node --test            # unit and flow tests
 node scripts/check.js  # static checks (12 rules: page files, event bindings, secrets, environment ID, model allowlist, locale key parity, etc.)
@@ -266,10 +278,10 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for
 
 ## Self-test results
 
-Run on 2026-12-29 with Node 24 and no WeChat DevTools.
+Run on 2026-12-29 with Node 24 (and once more on Node 20 in a clean clone, following the CI steps), with no WeChat DevTools. The review fixes are recorded in [docs/review-2026-12.md](docs/review-2026-12.md) (Chinese).
 
 | Category | Content |
 |---|---|
-| **Verified** (really executed in Node) | `node --test`: all 328 tests pass (Markdown parsing, storage limits and dedupe, backup export / validate / import / rollback round trip, token estimation, Base64, theme resolution, model retirement, AI error normalization, pure functions of the 11 tools and 12 templates, QR matrix generation and Chinese UTF-8, demo-mode routing and sample data, locale key parity and language switching flows). `node scripts/check.js`: 12 static rules pass. `npx eslint .`: 0 errors, 0 warnings (`utils/qrcode.js` is third-party source and is not linted). `wx.cloud.extend` appears only in `services/ai.js` and no source file hardcodes an environment ID. The sanitization search results are in [docs/脱敏自查.md](docs/脱敏自查.md) (Chinese) |
-| **Simulated** (fake `wx`, injected fake AI, real page objects, not a device) | Chat streaming chunks, stop, downgrade, error retry, regenerate, multiple sessions; image success / timeout / save / gallery; copywriting generation and favorites; data and tap logic of Home, favorites, settings, usage, backup, About and Me; copy and recents in tool pages; full chat and image flows in demo mode; stopping generation on page unload and when going to background |
-| **Not verified** | Importing into DevTools; all WXML/WXSS rendering and the real look of light/dark themes; real device on base library 3.17.4; the real return shape of `wx.cloud.extend.AI`, real streaming and temperature handling; real image generation and saving to album; real cloud calls and quota deduction; clipboard, `chooseMessageFile` and `shareFileMessage` on a device; canvas 2d QR drawing; WXML layout in the English UI, navigation bar titles and custom tab bar refresh on language change; long-press gestures, `textarea` auto height, `showModal editable`; real quota and moderation error objects; real behavior of `darkmode` without `theme.json`; downloadFile domain; an actual GitHub Actions run |
+| **Verified** (really executed in Node) | `node --test`: all 360 tests pass (Markdown parsing, storage limits and dedupe, backup export / validate / import / rollback round trip with per-entry filtering and rollback failure reporting, no resend after a stream request, streaming idle timeout, late image results and retry confirmation, demo mode when envId is malformed, nav bar titles of background pages after a language switch, token estimation, Base64, theme resolution, model retirement, AI error normalization, pure functions of the 11 tools and 12 templates, QR matrix generation and Chinese UTF-8, demo-mode routing and sample data, locale key parity and language switching flows). `node scripts/check.js`: 12 static rules pass. `npx eslint .`: 0 errors, 0 warnings (`utils/qrcode.js` is third-party source and is not linted). `wx.cloud.extend` appears only in `services/ai.js` and no source file hardcodes an environment ID. The sanitization search results are in [docs/脱敏自查.md](docs/脱敏自查.md) (Chinese) |
+| **Simulated** (fake `wx`, injected fake AI, real page objects, not a device) | Chat streaming chunks, stop, downgrade, error retry, regenerate, multiple sessions, interrupted marker; image success / timeout / late arrival / shown even when the gallery write fails / save / gallery; setup page reason text and copy feedback; copywriting generation and favorites; data and tap logic of Home, favorites, settings, usage, backup, About and Me; copy and recents in tool pages; full chat and image flows in demo mode; stopping generation on page unload and when going to background |
+| **Not verified** | Importing into DevTools; all WXML/WXSS rendering and the real look of light/dark themes; real device on base library 3.17.4; the real return shape of `wx.cloud.extend.AI`, real streaming and temperature handling; real image generation and saving to album; real cloud calls and quota deduction; clipboard, `chooseMessageFile` and `shareFileMessage` on a device; canvas 2d QR drawing; WXML layout in the English UI, navigation bar titles and custom tab bar refresh on language change; long-press gestures, `textarea` auto height, `showModal editable`; real quota and moderation error objects; real behavior of `darkmode` without `theme.json`; downloadFile domain; an actual GitHub Actions run; the real effect of `packOptions.ignore` in DevTools; whether DevTools logs a "module not found" message when `config.js` is missing; long-press save in `wx.previewImage`; real server idle gaps while streaming and late image arrivals |
