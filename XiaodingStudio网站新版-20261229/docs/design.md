@@ -36,4 +36,4 @@ test/dom.test.js       jsdom 行为测试(无 jsdom 时跳过)
 `.reveal` 只在 main.js 给 `<html>` 加上 `reveal-on` 后才隐藏,由 IntersectionObserver 加 `.in`;首屏内元素直接显示。reduced-motion、无 IO、脚本失败时不加 `reveal-on`,内容始终可见。
 
 ## 响应式
-mobile-first,容器 `max-width` + `padding`,网格 `auto-fit/minmax(min(100%,Npx),1fr)`,长词 `overflow-wrap:anywhere`,导航在窄屏折叠为可横向换行的菜单。
+mobile-first,容器 `max-width` + `padding`,网格 `auto-fit/minmax(min(100%,Npx),1fr)`,长词 `overflow-wrap:anywhere`,导航在 ≤820px 折叠为「菜单」;≤520px 时语言、主题按钮也收进菜单,顶栏只剩品牌和菜单按钮,保持一行(60px),锚点偏移 `scroll-padding-top: 76px`。中文大标题按字数单独设字号下限,避免末字单独换行。作品 SVG 用 `.f-c1`、`.s-c2` 等 class 着色,不在呈现属性里写 `var()`。社交分享图 `assets/og.png` 由 `tools/og-image.js` 生成。

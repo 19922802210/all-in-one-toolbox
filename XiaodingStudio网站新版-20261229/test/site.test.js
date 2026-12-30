@@ -345,3 +345,79 @@ test('移动端:导航展开排在工具按钮之后,锚点偏移不小于顶栏
   assert.ok(/overflow-wrap: anywhere/.test(css), '长英文单词需可断行');
   for (const m of css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)rem/g)) assert.ok(Number(m[1]) <= 2.4, '超过 2.4rem 的字号应使用 clamp(): ' + m[0]);
 });
+
+/* ---------- 第二轮 ---------- */
+test('手机顶栏:≤520px 时语言/主题收进菜单,只在菜单展开时显示;404 页无导航,按钮留在顶栏', () => {
+  const css = read('css/style.css');
+  const i = css.indexOf('@media (max-width: 520px)');
+  assert.ok(i > -1, '缺 520px 断点');
+  const mq = css.slice(i, css.indexOf('\n}', i));
+  assert.ok(/\.nav ~ \.tools \{[^}]*display: none/.test(mq) && /\.nav ~ \.tools \{[^}]*order: 4/.test(mq), '窄屏工具按钮应隐藏并排在导航之后');
+  assert.ok(/\.nav\.open ~ \.tools \{ display: flex; \}/.test(mq), '菜单展开时应显示工具按钮');
+  for (const p of pages) {
+    const h = read(p);
+    /* .nav ~ .tools 依赖 DOM 顺序:菜单按钮、导航、工具按钮 */
+    assert.ok(h.indexOf('id="menuBtn"') < h.indexOf('id="nav"') && h.indexOf('id="nav"') < h.indexOf('class="tools"'), p + ' 顶栏顺序');
+  }
+  assert.ok(!/id="nav"/.test(read('404.html')) && /class="tools tools-end"/.test(read('404.html')));
+  /* 顶栏单行 60px + 1px 边框,锚点偏移留 15px 余量,不再按两行(88px)预留 */
+  const pad = Number(css.match(/scroll-padding-top:\s*(\d+)px/)[1]);
+  assert.ok(pad >= 76 && pad <= 84, 'scroll-padding-top ' + pad);
+});
+
+test('SVG 着色:呈现属性里不写 var(),改用 class;用到的 class 都有样式', () => {
+  const css = read('css/style.css');
+  for (const p of allPages) {
+    const h = read(p);
+    assert.ok(!/\s(fill|stroke|stop-color|color)="var\(/.test(h), p + ' 呈现属性含 var()');
+    for (const m of h.matchAll(/class="([^"]*)"/g)) {
+      for (const c of m[1].split(/\s+/)) if (/^[fs]-/.test(c)) assert.ok(new RegExp('\\.' + c + ' \\{ (fill|stroke): var\\(--').test(css), '缺样式 .' + c);
+    }
+  }
+});
+
+function pngSize(buf) {
+  assert.strictEqual(buf.slice(0, 8).toString('hex'), '89504e470d0a1a0a', '不是 PNG');
+  assert.strictEqual(buf.slice(12, 16).toString(), 'IHDR');
+  return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+}
+
+test('og:image:本地 PNG 存在、1200×630、≤150KB,元数据齐全且用占位符地址', () => {
+  const buf = fs.readFileSync(path.join(root, 'assets/og.png'));
+  assert.deepStrictEqual(pngSize(buf), [1200, 630]);
+  assert.ok(buf.length <= 150 * 1024, 'og.png ' + buf.length + ' 字节');
+  for (const p of pages) {
+    const h = read(p);
+    const meta = (attr, name) => (h.match(new RegExp('<meta ' + attr + '="' + name + '" content="([^"]*)"')) || [])[1];
+    assert.strictEqual(meta('property', 'og:image'), '{{SITE_URL}}/assets/og.png', p);
+    assert.strictEqual(meta('property', 'og:image:type'), 'image/png', p);
+    assert.strictEqual(meta('property', 'og:image:width'), '1200', p);
+    assert.strictEqual(meta('property', 'og:image:height'), '630', p);
+    assert.strictEqual(unesc(meta('property', 'og:image:alt') || ''), zh['og.alt'], p + ' og:image:alt');
+    assert.strictEqual(meta('name', 'twitter:card'), 'summary_large_image', p);
+    assert.strictEqual(meta('name', 'twitter:image'), '{{SITE_URL}}/assets/og.png', p);
+    assert.ok(/<meta name="twitter:image:alt" content="[^"]+" data-i18n-attr="content:og\.alt">/.test(h), p + ' twitter:image:alt');
+  }
+  assert.ok(en['og.alt'] && !/[\u4e00-\u9fff]/.test(en['og.alt']));
+});
+
+test('og 生成脚本:设计稿文案取自字典,不引用任何外部资源', () => {
+  const { page } = require('../tools/og-image.js');
+  const html = page('');
+  for (const k of ['hero.t1', 'hero.t2', 'hero.eyebrow']) assert.ok(html.includes(en[k]), '缺 en ' + k);
+  assert.ok(html.includes(zh['hero.t1'] + zh['hero.t2']), '缺中文主张');
+  assert.ok(!/https?:\/\/|url\((?!data:)/.test(html), '设计稿含外部引用');
+  assert.ok(!/<img\b/.test(html), '设计稿不应引用图片(不放人物或客户 logo)');
+});
+
+test('_redirects:test/docs/tools 与说明文档不公开,公开页面不受影响', () => {
+  const rules = read('_redirects').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => l.split(/\s+/));
+  for (const r of rules) {
+    /* Cloudflare Pages 的 _redirects 只支持 301/302/303/307/308(和 200 代理),不支持直接返回 404 */
+    assert.ok(r.length === 3 && /^(301|302|303|307|308)$/.test(r[2]), '只支持跳转码: ' + r.join(' '));
+    assert.ok(!fs.existsSync(path.join(root, r[1])), '跳转目标必须不存在才会落到 404: ' + r[1]);
+  }
+  const hit = (p) => rules.some(([src]) => (src.endsWith('/*') ? p.startsWith(src.slice(0, -1)) : p === src));
+  for (const p of ['/test/site.test.js', '/docs/review-2026-12.md', '/tools/og-image.js', '/README.md', '/' + encodeURIComponent('进度.md')]) assert.ok(hit(p), '未屏蔽 ' + p);
+  for (const p of ['/', '/index.html', '/about', '/about.html', '/404.html', '/css/style.css', '/js/main.js', '/js/i18n.js', '/js/boot.js', '/assets/og.png', '/robots.txt', '/sitemap.xml']) assert.ok(!hit(p), '误伤 ' + p);
+});

@@ -50,7 +50,7 @@
   }
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
   font-family: var(--font); line-height: 1.65; font-size: 1rem;
@@ -81,11 +81,14 @@ a { color: inherit; }
   .nav { display: none; order: 3; width: 100%; flex-direction: column; align-items: stretch; margin: 0 0 10px; }
   .nav.open { display: flex; }
   .bar { gap: 8px; }
-  /* 375px 宽时一行放下品牌、菜单、语言、主题:收紧按钮内边距 */
   .btn-ico { padding: 0 10px; }
 }
-@media (max-width: 360px) {
-  .brand span { font-size: .92rem; }
+/* 手机:顶栏只放品牌和菜单按钮(始终一行,高 60px);语言、主题按钮收进菜单,
+   展开时排在导航链接下面。404 页没有导航(.nav ~ 不匹配),按钮照常留在顶栏。 */
+@media (max-width: 520px) {
+  .nav ~ .tools { display: none; order: 4; width: 100%; padding: 10px 0 14px; border-top: 1px solid var(--line); }
+  .nav.open ~ .tools { display: flex; }
+  .nav.open { margin-bottom: 6px; }
 }
 
 /* 按钮 */
@@ -110,6 +113,9 @@ a { color: inherit; }
 .eyebrow { font-size: .85rem; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-text); font-weight: 700; margin: 0 0 18px; }
 .hero h1 { margin: 0; font-size: clamp(2.4rem, 9.5vw, 6.6rem); line-height: 1.04; letter-spacing: -.02em; font-weight: 800; }
 .hero h1 span { display: block; }
+/* 中文标题每个字 1em 宽:窄屏按字数收小字号,避免最后一两个字单独掉到下一行
+   (第二行 9 个字在 320px 宽时需 ≤31px) */
+:root[lang="zh-CN"] .hero h1 { font-size: clamp(1.85rem, 8.6vw, 6.6rem); }
 .hero h1 .hl { color: var(--accent); }
 .hero .sub { max-width: 40rem; color: var(--muted); font-size: clamp(1.02rem, 2.4vw, 1.2rem); margin: 26px 0 32px; }
 .cta { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -156,6 +162,11 @@ h2 { font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1.15; margin: 0 0 12px; l
 .w4 { --c1: #fff; --c2: #2b59ff; --c3: #ffcf33; --c4: #ff5d8f; --c5: #101010; }
 .w5 { --c1: #0e3b4f; --c2: #7fd8e0; --c3: #e7fbff; }
 .w6 { --c1: #f7f4ee; --c2: #8c5a3c; --c3: #2a2a2a; }
+/* SVG 着色用 class 而不是在 fill/stroke 呈现属性里写 var():
+   呈现属性按规范不保证解析 CSS 变量;内联 style 属性又会被 CSP style-src 'self' 拦截。 */
+.f-accent { fill: var(--accent); }
+.f-c1 { fill: var(--c1); } .f-c2 { fill: var(--c2); } .f-c3 { fill: var(--c3); } .f-c4 { fill: var(--c4); } .f-c5 { fill: var(--c5); }
+.s-c1 { stroke: var(--c1); } .s-c2 { stroke: var(--c2); } .s-c3 { stroke: var(--c3); }
 
 /* 弹窗 */
 dialog.modal { border: 1px solid var(--line); border-radius: 18px; padding: 0; width: min(94vw, 760px); max-height: 90vh; overflow: auto; background: var(--card); color: var(--ink); }
@@ -216,6 +227,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: s
 /* 关于页 */
 .page-hero { padding: clamp(48px, 9vw, 110px) 0 24px; }
 .page-hero h1 { font-size: clamp(2.2rem, 8vw, 5rem); line-height: 1.08; margin: 0 0 16px; letter-spacing: -.02em; }
+/* 关于页中文标题 10 个字:320px 宽时一行放下 */
+:root[lang="zh-CN"] .page-hero h1 { font-size: clamp(1.7rem, 8vw, 5rem); }
 .prose { max-width: 40rem; }
 .prose p { margin: 0 0 18px; font-size: 1.08rem; }
 .tools-end { margin-left: auto; }
