@@ -5,17 +5,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>AI 订阅与额度看板</title>
+<script>
+  /* 防闪烁：样式表加载前按已保存的主题设置 data-theme；没有保存或选了"跟随系统"就按系统 */
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('ai-quota-board:theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') { try { t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (e) { t = 'light'; } }
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="top">
   <h1>AI 订阅与额度看板</h1>
   <div class="actions">
-    <button id="btnAdd" class="primary">+ 新增平台</button>
-    <button id="btnDemo">载入演示数据</button>
-    <button id="btnImport">导入 JSON</button>
-    <button id="btnExport">导出 JSON</button>
-    <button id="btnTheme" aria-label="切换主题">切换主题</button>
+    <button type="button" id="btnAdd" class="primary">+ 新增平台</button>
+    <button type="button" id="btnDemo">载入演示数据</button>
+    <button type="button" id="btnImport">导入 JSON</button>
+    <button type="button" id="btnExport">导出 JSON</button>
+    <button type="button" id="btnTheme" aria-label="切换主题，当前：跟随系统">主题：跟随系统</button>
   </div>
 </header>
 <div id="banner" class="banner" hidden></div>
@@ -26,9 +35,9 @@
     <select id="cat" aria-label="分类筛选"><option value="all">全部类别</option><option value="sub">订阅</option><option value="free">免费额度</option><option value="api">API</option></select>
     <select id="sort" aria-label="排序"><option value="expire">按到期日</option><option value="name">按名称</option><option value="price">按价格（同币种月均）</option></select>
   </section>
-  <div id="loading" class="state">加载中…</div>
+  <div id="loading" class="state state-loading" aria-busy="true"><span class="spinner" aria-hidden="true"></span><span>加载中…</span></div>
   <div id="list" class="grid" hidden></div>
-  <div id="empty" class="state" hidden></div>
+  <div id="empty" class="state state-empty" hidden></div>
 </main>
 
 <dialog id="dlgForm"><form id="form" method="dialog" novalidate>
