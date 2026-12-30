@@ -50,7 +50,9 @@ test('HTML 中 data-i18n 与 data-i18n-attr 键均存在', () => {
 
 test('JS 中使用的静态 i18n 键存在', () => {
   const src = read('js/main.js');
-  for (const m of src.matchAll(/(?:tr|say)\('([a-zA-Z.]+)'[,)]/g)) assert.ok(m[1] in zh, '缺键 ' + m[1]);
+  const keys = [...src.matchAll(/'((?:contact|work|works|modal|ctl|nav)\.[a-zA-Z.]+)'/g)].map((m) => m[1]);
+  assert.ok(keys.length >= 5, '应能扫描到 JS 中的键');
+  for (const k of keys) assert.ok(k in zh, '缺键 ' + k);
 });
 
 test('HTML 内预置中文文本与字典一致(无 JS 兜底)', () => {
@@ -152,4 +154,112 @@ test('占位符仅出现在预期文件(不进入 JS/CSS)', () => {
   }
   const known = new Set(['{{SITE_URL}}', '{{CONTACT_EMAIL}}', '{{FIVERR_URL}}']);
   for (const f of expected) for (const m of read(f).matchAll(/\{\{[A-Z_]+\}\}/g)) assert.ok(known.has(m[0]), f + ' 未知占位符 ' + m[0]);
+});
+
+/* ---------- 本轮评审补充 ---------- */
+
+const headers = () => read('_headers');
+const csp = () => (headers().match(/Content-Security-Policy:\s*(.+)/) || [])[1] || '';
+const directive = (name) => {
+  const d = csp().split(';').map((x) => x.trim()).find((x) => x.startsWith(name + ' '));
+  return d || '';
+};
+
+test('CSP:script-src/style-src 不含 unsafe-inline,且页面没有会被 CSP 拦截的内联脚本或样式', () => {
+  assert.ok(csp(), '_headers 缺 CSP');
+  for (const d of ['script-src', 'style-src']) {
+    assert.ok(directive(d), '缺 ' + d);
+    assert.ok(!/unsafe-inline|unsafe-eval/.test(directive(d)), d + ' 不应放开内联');
+  }
+  assert.ok(/object-src 'none'/.test(csp()) && /frame-ancestors 'none'/.test(csp()));
+  for (const p of pages) {
+    const h = read(p);
+    for (const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+      const attrs = m[1];
+      if (/type="application\/ld\+json"/.test(attrs)) continue; /* 数据块,不执行,不受 script-src 约束 */
+      assert.ok(/\ssrc="js\/[\w.-]+\.js"/.test(attrs), p + ' 有内联或非本站脚本: ' + m[0].slice(0, 60));
+      assert.strictEqual(m[2].trim(), '', p + ' 外链脚本标签内不应有代码');
+    }
+    assert.ok(!/<style\b/i.test(h), p + ' 含 <style>,会被 style-src 拦截');
+    assert.ok(!/\sstyle="/i.test(h), p + ' 含 style 属性,会被 style-src 拦截');
+    assert.ok(!/\son[a-z]+="/i.test(h), p + ' 含内联事件,会被 script-src 拦截');
+  }
+  /* JS 中也不能通过 setAttribute('style') 或 innerHTML 注入样式 */
+  for (const f of ['js/main.js', 'js/i18n.js', 'js/boot.js']) {
+    const s = read(f);
+    assert.ok(!/setAttribute\(\s*'style'/.test(s) && !/innerHTML\s*=/.test(s), f + ' 含内联样式/HTML 注入');
+  }
+});
+
+test('脚本顺序:i18n.js 与 boot.js 在 <head> 且在样式表之前,main.js 在 body 末尾', () => {
+  for (const p of pages) {
+    const h = read(p);
+    const head = h.slice(0, h.indexOf('</head>'));
+    const iI = head.indexOf('src="js/i18n.js"'), iB = head.indexOf('src="js/boot.js"'), iC = head.indexOf('href="css/style.css"');
+    assert.ok(iI > -1 && iB > iI && iC > iB, p + ' 首屏脚本顺序不对');
+    assert.ok(h.lastIndexOf('src="js/main.js"') > h.indexOf('<body'), p + ' main.js 位置');
+    assert.ok(/<html lang="zh-CN" class="no-js">/.test(h), p + ' html 不应写死 data-theme');
+  }
+});
+
+test('reveal 只在 html.reveal-on 下隐藏;无 JS 时隐藏无效控件', () => {
+  const css = read('css/style.css');
+  for (const m of css.matchAll(/([^{}]+)\{[^}]*opacity:\s*0\s*;/g)) {
+    if (/\.reveal\b/.test(m[1])) assert.ok(/\.reveal-on\s+\.reveal/.test(m[1]), '裸 .reveal 隐藏: ' + m[1].trim());
+  }
+  assert.ok(/\.no-js[^{]*\.tools/.test(css) && /\.no-js[^{]*\.menu-btn/.test(css) && /\.no-js \.nav \{ display: flex/.test(css));
+  assert.ok(/\.i18n-wait body \{ visibility: hidden/.test(css));
+});
+
+test('作品卡片:<button> 内不嵌块级元素,按钮有可区分的可访问名', () => {
+  const h = read('index.html');
+  for (const m of h.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)) {
+    assert.ok(!/<(div|p|h[1-6]|article|section|ul)\b/.test(m[1]), 'button 内含块级元素');
+  }
+  for (let n = 1; n <= 6; n++) {
+    const b = h.match(new RegExp('<button[^>]*id="wb' + n + '"[^>]*>'));
+    assert.ok(b && b[0].includes('aria-labelledby="wb' + n + ' wn' + n + '"'), '卡片 ' + n + ' 按钮名');
+    assert.ok(h.includes('id="wn' + n + '"'));
+  }
+  assert.ok(!/role="img" aria-hidden="true"/.test(h), '装饰图不应同时 role=img 与 aria-hidden');
+});
+
+test('语言按钮:可见文字即可访问名,并标注其语言', () => {
+  for (const p of pages) {
+    const b = read(p).match(/<button[^>]*id="langBtn"[^>]*>/)[0];
+    assert.ok(!/aria-label=/.test(b), p + ' 语言按钮不应用与可见文字不符的 aria-label');
+    assert.ok(/\slang="en"/.test(b) && /lang:ctl\.langBtnLang/.test(b));
+  }
+  assert.strictEqual(zh['ctl.langBtnLang'], 'en');
+  assert.strictEqual(en['ctl.langBtnLang'], 'zh-CN');
+});
+
+test('对比度:文字用色在两套主题下 ≥ 4.5:1', () => {
+  const css = read('css/style.css');
+  const block = (sel) => {
+    const i = css.indexOf(sel + ' {');
+    return css.slice(i, css.indexOf('}', i));
+  };
+  const vars = (b) => Object.fromEntries([...b.matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,6})/gi)].map((m) => [m[1], m[2]]));
+  const light = vars(block(':root'));
+  const dark = Object.assign({}, light, vars(block(':root[data-theme="dark"]')));
+  const hex = (h) => (h.length === 4 ? '#' + [...h.slice(1)].map((c) => c + c).join('') : h);
+  const lum = (h) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex(h).slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  for (const [name, v] of [['浅色', light], ['深色', dark]]) {
+    for (const bg of ['bg', 'bg2', 'card']) {
+      for (const fg of ['ink', 'muted', 'accent-text', 'err', 'ok']) {
+        assert.ok(ratio(v[fg], v[bg]) >= 4.5, name + ' --' + fg + ' 在 --' + bg + ' 上 ' + ratio(v[fg], v[bg]).toFixed(2));
+      }
+    }
+    assert.ok(ratio(v['accent-ink'], v['accent-text']) >= 4.5, name + ' 按钮文字对比 ' + ratio(v['accent-ink'], v['accent-text']).toFixed(2));
+  }
+  /* 小字号强调色必须用 --accent-text */
+  for (const sel of ['.eyebrow', '.num', '.work .meta small', '.modal-body h4', '.direct a']) {
+    const i = css.indexOf(sel + ' {');
+    assert.ok(i > -1 && /color: var\(--accent-text\)/.test(css.slice(i, css.indexOf('}', i))), sel);
+  }
 });

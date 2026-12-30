@@ -18,9 +18,9 @@
     'nav.contact': '联系',
     'nav.menu': '菜单',
     'nav.label': '主导航',
-    'ctl.lang': '切换语言',
     'ctl.langBtn': 'EN',
-    'ctl.theme': '切换深浅主题',
+    'ctl.langBtnLang': 'en',
+    'ctl.theme': '深色模式',
 
     'hero.eyebrow': '品牌识别 · 视觉设计',
     'hero.t1': '把想法,做成',
@@ -28,7 +28,6 @@
     'hero.sub': '从标志到整套视觉系统,先想清楚品牌要说什么,再决定怎么画。独立工作室,中文和英文都能直接沟通。',
     'hero.cta1': '看看作品',
     'hero.cta2': '聊聊你的项目',
-    'hero.scroll': '向下滚动',
 
     'svc.title': '我们做什么',
     'svc.lead': '围绕「让人记住你」这一件事,提供四类服务。',
@@ -183,9 +182,9 @@
     'nav.contact': 'Contact',
     'nav.menu': 'Menu',
     'nav.label': 'Main navigation',
-    'ctl.lang': 'Switch language',
     'ctl.langBtn': '中文',
-    'ctl.theme': 'Toggle light or dark theme',
+    'ctl.langBtnLang': 'zh-CN',
+    'ctl.theme': 'Dark mode',
 
     'hero.eyebrow': 'Brand identity · Visual design',
     'hero.t1': 'Brands people',
@@ -193,7 +192,6 @@
     'hero.sub': 'From a single logo to a full visual system. We work out what your brand needs to say first, then decide how it looks. An independent studio, happy to work in English or Chinese.',
     'hero.cta1': 'See the work',
     'hero.cta2': 'Tell us about your project',
-    'hero.scroll': 'Scroll down',
 
     'svc.title': 'What we do',
     'svc.lead': 'Four services, all aimed at one thing: being remembered.',
@@ -367,6 +365,7 @@
       });
     });
     root.XD_LANG = lang;
+    if (doc.documentElement.classList) doc.documentElement.classList.remove('i18n-wait');
   }
 
   function set(doc, lang) {

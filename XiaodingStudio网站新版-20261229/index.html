@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light" class="no-js">
+<html lang="zh-CN" class="no-js">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,13 +16,9 @@
 <meta name="twitter:description" content="Xiaoding Studio 专注品牌识别与视觉设计:标志、品牌视觉系统、包装与印刷、社交与网页视觉。中英双语沟通。" data-i18n-attr="content:desc.index">
 <meta name="theme-color" content="#faf9f6">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e4572e'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<script src="js/i18n.js"></script>
+<script src="js/boot.js"></script>
 <link rel="stylesheet" href="css/style.css">
-<script>
-/* 首屏前设置主题,避免闪烁;存储不可用时只跟随系统 */
-(function(){var d=document.documentElement;d.className='';var t=null;try{t=localStorage.getItem('xd-theme')}catch(e){}
-if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
-d.setAttribute('data-theme',t);})();
-</script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -64,12 +60,12 @@ d.setAttribute('data-theme',t);})();
       <a href="#contact" data-i18n="nav.contact">联系</a>
     </nav>
     <div class="tools">
-      <button class="btn-ico" type="button" id="langBtn" aria-label="切换语言" data-i18n-attr="aria-label:ctl.lang" data-i18n="ctl.langBtn">EN</button>
-      <button class="btn-ico" type="button" id="themeBtn" aria-label="切换深浅主题" data-i18n-attr="aria-label:ctl.theme">◐</button>
+      <button class="btn-ico" type="button" id="langBtn" lang="en" data-i18n-attr="lang:ctl.langBtnLang" data-i18n="ctl.langBtn">EN</button>
+      <button class="btn-ico" type="button" id="themeBtn" aria-pressed="false" aria-label="深色模式" data-i18n-attr="aria-label:ctl.theme"><span aria-hidden="true">◐</span></button>
     </div>
   </div>
 </header>
-<main id="main">
+<main id="main" tabindex="-1">
 <section class="hero">
   <div class="dot" aria-hidden="true"></div>
   <div class="wrap">
@@ -112,30 +108,30 @@ d.setAttribute('data-theme',t);})();
     <div class="sec-head reveal"><h2 data-i18n="works.title">作品研究</h2><p class="lead" data-i18n="works.lead">以下是为展示方法而做的概念研究,品牌均为虚构。</p></div>
     <p class="note reveal" data-i18n="works.note">这些都是概念作品(Concept Work),不是客户项目,也不代表任何真实品牌。真实案例会在获得授权后另行展示。</p>
     <div class="grid cols">
-      <button class="card work reveal" type="button" data-work="1" aria-haspopup="dialog">
-        <div class="art w1"><svg viewBox="0 0 200 140" role="img" aria-hidden="true"><rect width="200" height="140" fill="var(--c1)"/><circle cx="100" cy="70" r="42" fill="none" stroke="var(--c2)" stroke-width="9"/><circle cx="108" cy="70" r="27" fill="none" stroke="var(--c3)" stroke-width="6"/><circle cx="116" cy="70" r="11" fill="var(--c2)"/></svg><span class="badge" data-i18n="works.badge">概念作品</span></div>
-        <div class="meta"><small data-i18n="work.1.type">标志 · 图形标</small><h3 data-i18n="work.1.name">Orbit Coffee</h3><p data-i18n="work.1.desc">一家虚构的精品咖啡店,用同心圆表达"绕着一杯咖啡聊天"。</p><span class="more" data-i18n="works.view">查看详情</span></div>
-      </button>
-      <button class="card work reveal" type="button" data-work="2" aria-haspopup="dialog">
-        <div class="art w2"><svg viewBox="0 0 200 140" role="img" aria-hidden="true"><rect width="200" height="140" fill="var(--c1)"/><text x="100" y="56" text-anchor="middle" font-family="Georgia,serif" font-size="22" letter-spacing="9" fill="var(--c3)">MOSS</text><path d="M100 64c16 6 18 24 0 34c-18-10-16-28 0-34z" fill="var(--c2)"/><path d="M100 70v26" stroke="var(--c1)" stroke-width="2"/><text x="100" y="120" text-anchor="middle" font-family="Georgia,serif" font-size="22" letter-spacing="9" fill="var(--c3)">STONE</text></svg><span class="badge" data-i18n="works.badge">概念作品</span></div>
-        <div class="meta"><small data-i18n="work.2.type">字标 · 版式</small><h3 data-i18n="work.2.name">Moss &amp; Stone</h3><p data-i18n="work.2.desc">一家虚构的园艺工作室,以字距与负形传达安静、稳重。</p><span class="more" data-i18n="works.view">查看详情</span></div>
-      </button>
-      <button class="card work reveal" type="button" data-work="3" aria-haspopup="dialog">
-        <div class="art w3"><svg viewBox="0 0 200 140" role="img" aria-hidden="true"><rect width="200" height="140" fill="var(--c1)"/><g stroke="var(--c2)" stroke-width="4" stroke-linecap="round"><path d="M20 120L70 20M40 120L90 20M60 120L110 20"/></g><rect x="100" y="40" width="70" height="70" rx="4" fill="var(--c3)"/><g stroke="var(--c1)" stroke-width="3" stroke-linecap="round"><path d="M112 104l24-56M128 104l24-56"/></g></svg><span class="badge" data-i18n="works.badge">概念作品</span></div>
-        <div class="meta"><small data-i18n="work.3.type">包装 · 延展</small><h3 data-i18n="work.3.name">Northfold</h3><p data-i18n="work.3.desc">一个虚构的文具品牌,用折线图案统一一组纸盒与封套。</p><span class="more" data-i18n="works.view">查看详情</span></div>
-      </button>
-      <button class="card work reveal" type="button" data-work="4" aria-haspopup="dialog">
-        <div class="art w4"><svg viewBox="0 0 200 140" role="img" aria-hidden="true"><rect width="200" height="140" fill="var(--c1)"/><rect x="20" y="20" width="90" height="100" fill="var(--c2)"/><rect x="110" y="20" width="40" height="60" fill="var(--c3)"/><rect x="110" y="80" width="40" height="40" fill="var(--c4)"/><rect x="150" y="20" width="30" height="100" fill="var(--c5)"/></svg><span class="badge" data-i18n="works.badge">概念作品</span></div>
-        <div class="meta"><small data-i18n="work.4.type">色彩 · 视觉系统</small><h3 data-i18n="work.4.name">Kite Studio</h3><p data-i18n="work.4.desc">一个虚构的创意团队,用一组高对比色块建立识别。</p><span class="more" data-i18n="works.view">查看详情</span></div>
-      </button>
-      <button class="card work reveal" type="button" data-work="5" aria-haspopup="dialog">
-        <div class="art w5"><svg viewBox="0 0 200 140" role="img" aria-hidden="true"><rect width="200" height="140" fill="var(--c1)"/><g fill="none" stroke="var(--c2)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M28 56c8-10 16 10 24 0s16 10 24 0"/><circle cx="102" cy="52" r="12"/><path d="M102 64v18M92 74h20"/><path d="M146 40l16 26h-32z"/><path d="M30 104c8-10 16 10 24 0s16 10 24 0"/><circle cx="108" cy="104" r="12"/><path d="M146 92h30v24h-30z"/></g></svg><span class="badge" data-i18n="works.badge">概念作品</span></div>
-        <div class="meta"><small data-i18n="work.5.type">图标 · 图形语言</small><h3 data-i18n="work.5.name">Tide Atlas</h3><p data-i18n="work.5.desc">一套虚构的海洋主题图标,统一线宽与圆角。</p><span class="more" data-i18n="works.view">查看详情</span></div>
-      </button>
-      <button class="card work reveal" type="button" data-work="6" aria-haspopup="dialog">
-        <div class="art w6"><svg viewBox="0 0 200 140" role="img" aria-hidden="true"><rect width="200" height="140" fill="var(--c1)"/><rect x="18" y="30" width="84" height="54" rx="3" fill="#fff" stroke="var(--c3)" stroke-opacity=".25"/><rect x="92" y="62" width="90" height="60" rx="3" fill="#fff" stroke="var(--c3)" stroke-opacity=".25"/><path d="M0 76H200" stroke="var(--c2)" stroke-width="3"/><rect x="28" y="40" width="30" height="5" fill="var(--c3)"/><rect x="102" y="74" width="50" height="5" fill="var(--c3)"/></svg><span class="badge" data-i18n="works.badge">概念作品</span></div>
-        <div class="meta"><small data-i18n="work.6.type">文具 · 印刷</small><h3 data-i18n="work.6.name">Paperlane</h3><p data-i18n="work.6.desc">一家虚构的小型印刷坊,名片与信纸共用一条"纸巷"线条。</p><span class="more" data-i18n="works.view">查看详情</span></div>
-      </button>
+      <article class="card work reveal" data-work="1">
+        <div class="art w1"><svg viewBox="0 0 200 140" aria-hidden="true" focusable="false"><rect width="200" height="140" fill="var(--c1)"/><circle cx="100" cy="70" r="42" fill="none" stroke="var(--c2)" stroke-width="9"/><circle cx="108" cy="70" r="27" fill="none" stroke="var(--c3)" stroke-width="6"/><circle cx="116" cy="70" r="11" fill="var(--c2)"/></svg><span class="badge" data-i18n="works.badge">概念作品</span></div>
+        <div class="meta"><small data-i18n="work.1.type">标志 · 图形标</small><h3 id="wn1" data-i18n="work.1.name">Orbit Coffee</h3><p data-i18n="work.1.desc">一家虚构的精品咖啡店,用同心圆表达"绕着一杯咖啡聊天"。</p><button class="more" type="button" id="wb1" data-open aria-haspopup="dialog" aria-labelledby="wb1 wn1" data-i18n="works.view">查看详情</button></div>
+      </article>
+      <article class="card work reveal" data-work="2">
+        <div class="art w2"><svg viewBox="0 0 200 140" aria-hidden="true" focusable="false"><rect width="200" height="140" fill="var(--c1)"/><text x="100" y="56" text-anchor="middle" font-family="Georgia,serif" font-size="22" letter-spacing="9" fill="var(--c3)">MOSS</text><path d="M100 64c16 6 18 24 0 34c-18-10-16-28 0-34z" fill="var(--c2)"/><path d="M100 70v26" stroke="var(--c1)" stroke-width="2"/><text x="100" y="120" text-anchor="middle" font-family="Georgia,serif" font-size="22" letter-spacing="9" fill="var(--c3)">STONE</text></svg><span class="badge" data-i18n="works.badge">概念作品</span></div>
+        <div class="meta"><small data-i18n="work.2.type">字标 · 版式</small><h3 id="wn2" data-i18n="work.2.name">Moss &amp; Stone</h3><p data-i18n="work.2.desc">一家虚构的园艺工作室,以字距与负形传达安静、稳重。</p><button class="more" type="button" id="wb2" data-open aria-haspopup="dialog" aria-labelledby="wb2 wn2" data-i18n="works.view">查看详情</button></div>
+      </article>
+      <article class="card work reveal" data-work="3">
+        <div class="art w3"><svg viewBox="0 0 200 140" aria-hidden="true" focusable="false"><rect width="200" height="140" fill="var(--c1)"/><g stroke="var(--c2)" stroke-width="4" stroke-linecap="round"><path d="M20 120L70 20M40 120L90 20M60 120L110 20"/></g><rect x="100" y="40" width="70" height="70" rx="4" fill="var(--c3)"/><g stroke="var(--c1)" stroke-width="3" stroke-linecap="round"><path d="M112 104l24-56M128 104l24-56"/></g></svg><span class="badge" data-i18n="works.badge">概念作品</span></div>
+        <div class="meta"><small data-i18n="work.3.type">包装 · 延展</small><h3 id="wn3" data-i18n="work.3.name">Northfold</h3><p data-i18n="work.3.desc">一个虚构的文具品牌,用折线图案统一一组纸盒与封套。</p><button class="more" type="button" id="wb3" data-open aria-haspopup="dialog" aria-labelledby="wb3 wn3" data-i18n="works.view">查看详情</button></div>
+      </article>
+      <article class="card work reveal" data-work="4">
+        <div class="art w4"><svg viewBox="0 0 200 140" aria-hidden="true" focusable="false"><rect width="200" height="140" fill="var(--c1)"/><rect x="20" y="20" width="90" height="100" fill="var(--c2)"/><rect x="110" y="20" width="40" height="60" fill="var(--c3)"/><rect x="110" y="80" width="40" height="40" fill="var(--c4)"/><rect x="150" y="20" width="30" height="100" fill="var(--c5)"/></svg><span class="badge" data-i18n="works.badge">概念作品</span></div>
+        <div class="meta"><small data-i18n="work.4.type">色彩 · 视觉系统</small><h3 id="wn4" data-i18n="work.4.name">Kite Studio</h3><p data-i18n="work.4.desc">一个虚构的创意团队,用一组高对比色块建立识别。</p><button class="more" type="button" id="wb4" data-open aria-haspopup="dialog" aria-labelledby="wb4 wn4" data-i18n="works.view">查看详情</button></div>
+      </article>
+      <article class="card work reveal" data-work="5">
+        <div class="art w5"><svg viewBox="0 0 200 140" aria-hidden="true" focusable="false"><rect width="200" height="140" fill="var(--c1)"/><g fill="none" stroke="var(--c2)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M28 56c8-10 16 10 24 0s16 10 24 0"/><circle cx="102" cy="52" r="12"/><path d="M102 64v18M92 74h20"/><path d="M146 40l16 26h-32z"/><path d="M30 104c8-10 16 10 24 0s16 10 24 0"/><circle cx="108" cy="104" r="12"/><path d="M146 92h30v24h-30z"/></g></svg><span class="badge" data-i18n="works.badge">概念作品</span></div>
+        <div class="meta"><small data-i18n="work.5.type">图标 · 图形语言</small><h3 id="wn5" data-i18n="work.5.name">Tide Atlas</h3><p data-i18n="work.5.desc">一套虚构的海洋主题图标,统一线宽与圆角。</p><button class="more" type="button" id="wb5" data-open aria-haspopup="dialog" aria-labelledby="wb5 wn5" data-i18n="works.view">查看详情</button></div>
+      </article>
+      <article class="card work reveal" data-work="6">
+        <div class="art w6"><svg viewBox="0 0 200 140" aria-hidden="true" focusable="false"><rect width="200" height="140" fill="var(--c1)"/><rect x="18" y="30" width="84" height="54" rx="3" fill="#fff" stroke="var(--c3)" stroke-opacity=".25"/><rect x="92" y="62" width="90" height="60" rx="3" fill="#fff" stroke="var(--c3)" stroke-opacity=".25"/><path d="M0 76H200" stroke="var(--c2)" stroke-width="3"/><rect x="28" y="40" width="30" height="5" fill="var(--c3)"/><rect x="102" y="74" width="50" height="5" fill="var(--c3)"/></svg><span class="badge" data-i18n="works.badge">概念作品</span></div>
+        <div class="meta"><small data-i18n="work.6.type">文具 · 印刷</small><h3 id="wn6" data-i18n="work.6.name">Paperlane</h3><p data-i18n="work.6.desc">一家虚构的小型印刷坊,名片与信纸共用一条"纸巷"线条。</p><button class="more" type="button" id="wb6" data-open aria-haspopup="dialog" aria-labelledby="wb6 wn6" data-i18n="works.view">查看详情</button></div>
+      </article>
     </div>
   </div>
 </section>
@@ -185,8 +181,10 @@ d.setAttribute('data-theme',t);})();
       <div class="direct">
         <p><strong data-i18n="contact.direct">也可以直接联系</strong></p>
         <p><span data-i18n="contact.mail">邮箱</span>: <a id="mailLink" href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a></p>
-        <p><a data-ext href="{{FIVERR_URL}}" target="_blank" rel="noopener noreferrer" data-i18n="contact.fiverr">Fiverr 主页</a></p>
+        <p><a href="{{FIVERR_URL}}" target="_blank" rel="noopener noreferrer" data-i18n="contact.fiverr">Fiverr 主页</a></p>
+        <p class="status" id="directStatus" role="status" aria-live="polite"></p>
       </div>
+      <noscript><p class="hint">当前浏览器未启用 JavaScript,表单不可用。请直接发邮件到上面的地址。</p></noscript>
     </div>
     <form id="contactForm" class="reveal" novalidate>
       <label><span data-i18n="contact.name">称呼</span><input name="name" type="text" autocomplete="name" required placeholder="怎么称呼你" data-i18n-attr="placeholder:contact.namePh"></label>
@@ -208,7 +206,7 @@ d.setAttribute('data-theme',t);})();
     <p id="mType"></p>
     <h4 data-i18n="modal.idea">思路</h4><p id="mIdea"></p>
     <h4 data-i18n="modal.out">内容</h4><p id="mOut"></p>
-    <p style="margin-top:20px"><a class="btn primary" id="mCta" href="#contact" data-i18n="modal.cta">想做类似的研究?聊聊你的项目</a></p>
+    <p class="modal-cta"><a class="btn primary" id="mCta" href="#contact" data-i18n="modal.cta">想做类似的研究?聊聊你的项目</a></p>
   </div>
 </dialog>
 </main>
@@ -219,7 +217,6 @@ d.setAttribute('data-theme',t);})();
     <span data-i18n="foot.concept">站内作品均为概念作品。</span>
   </div>
 </footer>
-<script src="js/i18n.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
