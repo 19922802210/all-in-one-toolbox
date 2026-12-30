@@ -25,7 +25,7 @@ UMD:`(function(root,f){ if(typeof module==='object'&&module.exports) module.expo
   staff: [{id, name}],                      // 数组顺序即显示顺序
   shiftTypes: [{id, name, color, kind}],    // kind: work|night|rest|leave;数组顺序即点击循环顺序
   schedule: { "2026-12": { <staffId>: { "1": <shiftId>, "2": ... } } },
-  adjustments: { "2026-12": { <staffId>: { work, night, rest, leave, note } } }, // 数值为天数增减
+  adjustments: { "2026-12": { <staffId>: { work, night, rest, leave, note, base } } }, // 数值为天数增减;base 为保存时的自动值快照(2026-12 评审新增,用于"请核对"提示)
   boxes: [{id, code, name, location, status, borrower, borrowDate, remark}],
   inspection: {
     points: [{id, name}],
@@ -37,7 +37,8 @@ UMD:`(function(root,f){ if(typeof module==='object'&&module.exports) module.expo
 ```
 - 版本号 `version`:读取时若低于当前版本走 `migrate`,高于当前版本拒绝并提示。
 - 抽查行内保存点位名称文本(快照),所以改点位不影响历史。
-- 统计类别 kind 决定统计,班次改名/改色不影响统计;删除被引用的班次时,单元格会变为空,删除前确认并提示涉及格数。
+- 统计类别 kind 决定统计,班次改名/改色不影响统计;删除被引用的班次时,单元格会变为空,删除前确认并提示涉及月份和格数。
+- 读取和导入时 `normalizeData` 调用 `cleanData`:清掉不存在的人员/班次、超出当月天数的日号、非法颜色;非借出状态的档案盒清空借出人和日期。
 
 ## 4 纯逻辑(core.js)要点
 - `daysInMonth(ym)`、`weekday(ym,d)`、`prevMonth(ym)`、`pad` 等日期工具,不用时区相关解析。
@@ -45,7 +46,7 @@ UMD:`(function(root,f){ if(typeof module==='object'&&module.exports) module.expo
 - `attendance(...)`:自动值 + 微调 = 最终值,`attend` 最终值 = 最终 work + 最终 night;最终值不低于 0。微调必须有标注(`validateAdjustment`)。
 - `copyMonth(data, fromYm, toYm)`:按日号复制,目标月超出的日号(如 31 日)丢弃,返回新数据与复制格数。
 - 档案盒:`validateBox`、`parseBoxText`(识别制表符/逗号分隔、表头别名、状态别名)、`parseBoxRows`(Excel 读出的二维数组)、`mergeBoxes`(skip/overwrite)。
-- 抽查:`buildInspectionRows(slots, points, existing)`:预填时间段×点位,并合并已有手填内容。
+- 抽查:`buildInspectionRows(slots, points, existing)`:预填时间段×点位,并合并已有手填内容;`nightDate(now)`:0-8 点算作前一天晚上。
 - 备份:`validateBackup(obj)` 返回 `{ok, errors}`;`needBackupReminder(meta, now)`。
 
 ## 5 存储(store.js)
