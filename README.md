@@ -9,14 +9,14 @@
 
 | 项目 | 文件夹 | 类型 | 入口 | 状态 |
 |---|---|---|---|---|
-| 综合工具箱（小程序） | [`综合工具箱-20261229/`](综合工具箱-20261229/) | 微信小程序 | 微信开发者工具导入该文件夹 | 可用；评审修复已合并（#13） |
-| 小程序开源模板 | [`cloudbase-miniapp-ai-starter/`](cloudbase-miniapp-ai-starter/) | 微信小程序模板 | 微信开发者工具导入；未配置时进入演示模式 | 可用；评审修复已合并（#14）；未公开、未发 Release |
-| 商场物业办公工具台 | [`商场物业办公工具台-20261229/`](商场物业办公工具台-20261229/) | 本地网页 | `index.html` | 可用；评审修复已合并（#12） |
-| Xiaoding Studio 网站新版 | [`XiaodingStudio网站新版-20261229/`](XiaodingStudio网站新版-20261229/) | 静态网站 | `index.html`、`about.html` | 可用；评审修复已合并（#11）；**未部署**，占位符待替换 |
-| AI 订阅与额度看板 | [`AI订阅与额度看板-20261229/`](AI订阅与额度看板-20261229/) | 本地网页 | `index.html` | 可用；评审修复已合并（#15） |
-| 接单作品集与报价工具 | [`接单作品集与报价工具-20261229/`](接单作品集与报价工具-20261229/) | 本地网页 | `index.html` | 可用；评审修复 PR #17 待合并 |
-| 个人工具集网页版 | [`个人工具集网页版-20261229/`](个人工具集网页版-20261229/) | 单文件网页 | `index.html` | 可用；评审修复 PR #16 待合并 |
-| 域名与云资源台账看板 | [`域名与云资源台账看板-20261229/`](域名与云资源台账看板-20261229/) | 本地网页 | `index.html` | 可用；评审修复 PR #18 待合并 |
+| 综合工具箱（小程序） | [`综合工具箱-20261229/`](综合工具箱-20261229/) | 微信小程序 | 微信开发者工具导入该文件夹 | 可用；两轮评审已合并（#13、#26） |
+| 小程序开源模板 | [`cloudbase-miniapp-ai-starter/`](cloudbase-miniapp-ai-starter/) | 微信小程序模板 | 微信开发者工具导入；未配置时进入演示模式 | 可用；两轮评审已合并（#14、#29）；未公开、未发 Release |
+| 商场物业办公工具台 | [`商场物业办公工具台-20261229/`](商场物业办公工具台-20261229/) | 本地网页 | `index.html` | 可用；评审、橙色主题、第二轮已合并（#12、#20、#28） |
+| Xiaoding Studio 网站新版 | [`XiaodingStudio网站新版-20261229/`](XiaodingStudio网站新版-20261229/) | 静态网站 | `index.html`、`about.html` | 可用；评审与第二轮已合并（#11、#25）；**未部署**，占位符待替换 |
+| AI 订阅与额度看板 | [`AI订阅与额度看板-20261229/`](AI订阅与额度看板-20261229/) | 本地网页 | `index.html` | 可用；评审与橙色主题已合并（#15、#21） |
+| 接单作品集与报价工具 | [`接单作品集与报价工具-20261229/`](接单作品集与报价工具-20261229/) | 本地网页 | `index.html` | 可用；评审与橙色主题已合并（#17、#23） |
+| 个人工具集网页版 | [`个人工具集网页版-20261229/`](个人工具集网页版-20261229/) | 单文件网页 | `index.html` | 可用；评审与橙色主题已合并（#16、#24） |
+| 域名与云资源台账看板 | [`域名与云资源台账看板-20261229/`](域名与云资源台账看板-20261229/) | 本地网页 | `index.html` | 可用；评审与橙色主题已合并（#18、#22） |
 | 工作记录 | [`dinglaoban-toolbox-work/`](dinglaoban-toolbox-work/) | 文档 | [`总单.md`](dinglaoban-toolbox-work/总单.md) | 原始需求与过程记录，只读 |
 
 “可用”指功能已完成、自动测试通过。各项目 README 的「已知问题」和「自测结果」里如实写了哪些在真实设备上还没验证。
@@ -68,8 +68,31 @@
 
 ## 截图
 
-截图统一放在 [`docs/screenshots/`](docs/screenshots/)，文件名见该目录的 README。
-各网页工具正在做统一橙色主题的界面打磨，截图等打磨合并后再用无头浏览器统一生成，以免截到旧界面。
+桌面深色 / 手机浅色，全部截图和生成方法见 [docs/screenshots/](docs/screenshots/)。
+
+**商场物业办公工具台**（排班表（演示数据））
+
+<img src="docs/screenshots/office-desktop-dark.jpg" width="640" alt="商场物业办公工具台 桌面深色"> <img src="docs/screenshots/office-mobile-light.jpg" width="180" alt="商场物业办公工具台 手机浅色">
+
+**Xiaoding Studio 网站**（首页）
+
+<img src="docs/screenshots/studio-desktop-dark.jpg" width="640" alt="Xiaoding Studio 网站 桌面深色"> <img src="docs/screenshots/studio-mobile-light.jpg" width="180" alt="Xiaoding Studio 网站 手机浅色">
+
+**AI 订阅与额度看板**（载入演示数据后）
+
+<img src="docs/screenshots/aiboard-desktop-dark.jpg" width="640" alt="AI 订阅与额度看板 桌面深色"> <img src="docs/screenshots/aiboard-mobile-light.jpg" width="180" alt="AI 订阅与额度看板 手机浅色">
+
+**接单作品集与报价工具**（报价计算器（Alex，Logo×2，4 次修改））
+
+<img src="docs/screenshots/freelance-desktop-dark.jpg" width="640" alt="接单作品集与报价工具 桌面深色"> <img src="docs/screenshots/freelance-mobile-light.jpg" width="180" alt="接单作品集与报价工具 手机浅色">
+
+**个人工具集网页版**（JSON 格式化示例）
+
+<img src="docs/screenshots/toolset-desktop-dark.jpg" width="640" alt="个人工具集网页版 桌面深色"> <img src="docs/screenshots/toolset-mobile-light.jpg" width="180" alt="个人工具集网页版 手机浅色">
+
+**域名与云资源台账看板**（汇总页（演示数据））
+
+<img src="docs/screenshots/ledger-desktop-dark.jpg" width="640" alt="域名与云资源台账看板 桌面深色"> <img src="docs/screenshots/ledger-mobile-light.jpg" width="180" alt="域名与云资源台账看板 手机浅色">
 
 ## 数据与隐私
 
