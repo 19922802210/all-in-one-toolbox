@@ -40,7 +40,7 @@ NODE_PATH=/opt/kiro-agent/node_modules node --test
 - 无其他第三方代码。
 
 ## 每工具自测数据
-`test/tools.test.js`(13 项)+ `test/review.test.js`(15 项,2026-12 评审回归)共 28 项单元测试;`test/smoke/smoke-jsdom.js` 7 项界面冒烟。带 jsdom 时 35 项全部通过,不带时 28 项通过、7 项跳过。问题编号见 `docs/review-2026-12.md`。
+`test/tools.test.js`(13 项)+ `test/review.test.js`(15 项,2026-12 评审回归)共 28 项单元测试;`test/ui.test.js` 11 项界面规范验收;`test/smoke/smoke-jsdom.js` 8 项界面冒烟。带 jsdom 时 47 项全部通过,不带时 39 项通过、8 项跳过。问题编号见 `docs/review-2026-12.md`。
 
 | 工具 | 输入 | 期望/结果 |
 | --- | --- | --- |
@@ -63,11 +63,21 @@ NODE_PATH=/opt/kiro-agent/node_modules node --test
 | 二维码 | `hello`;`示例公司 张三`;2331 / 2332 个 `a`(M 级) | 21×21;版本 2、19 字节;版本 40 成功 / 报"内容 2332 字节…最大容量 2331 字节" |
 | 界面冒烟 | 11 个工具切换输入;复制成功 / clipboard 失败 / 无 clipboard / 全失败;`<img onerror>` 输入;深色主题下二维码;6 万与 36 万字符 JSON | 均出结果且无脚本错误;前三种"已复制"、第四种提示手动复制,连点三次只复制一次;面板内无 img/script 节点;先填 `#fff` 再画 `#000`,下载名 `二维码-YYYYMMDD-HHMMSS.png`;先显示"处理中";超大文本暂停并可"立即计算" |
 
-另有 `scripts/check.js`:无外链(src/href/url()/@import/网络请求 API)、11 工具齐全、库来源完整、脚本语法正确、ui 脚本无 innerHTML、深色主题有 color-scheme、二维码固定黑码白底。
+另有 `scripts/check.js`:无外链(src/href/url()/@import/网络请求 API)、11 工具齐全、库来源完整、脚本语法正确、ui 脚本无 innerHTML、深色主题有 color-scheme、二维码固定黑码白底、主色必须是规范色(浅色 `#FF7A1A`、深色 `#FF8A33`)。
+
+## 界面与主题
+- 按《网页工具统一界面规范 v1》:橙色令牌(`--bg`、`--primary`、`--accent-text` 等 24 个变量)、间距 `--sp-1..6`、规范字体栈,不加载外部字体。改造前后差距见 `docs/ui-2026-12.md`。
+- 主题三态:右上角按钮显示“主题:跟随系统 / 浅色 / 深色”,点击按这个顺序循环。偏好仍存 `webtoolset.theme`;选回跟随系统时删除该 key,旧版存的 `auto` 值照常按跟随系统读取。`<head>` 里的 boot 脚本在样式表前写好 `data-theme`,首帧不闪;跟随系统时监听系统深浅变化即时切换。
+- 结果区三种状态:空状态(图标 + 说明 + “填入示例”)、处理中(旋转圈,`aria-busy`,5 万字符以上出现)、错误(红底说明 + “清空重来”或“恢复默认”);超大文本暂停时给“立即计算”。
+- JSON 等结果框用等宽字体,长行在框内换行,错误详情(带 `^` 指针)在框内横向滚动。
+- 手机(≤640px)导航为顶部吸顶的横向滚动标签,当前标签自动滚到可见处;按钮、标签、复选框行 ≥44px。
+- 二维码固定黑码白底,不随深色主题变化。打印时白底黑字,隐藏导航与按钮。
+- 减少动效设置下关闭过渡与旋转动画。
 
 ## 测试范围与未验证项
-- 已测:全部纯函数(Node vm,并在 UTC、America/New_York、Asia/Kolkata、Pacific/Chatham 四个时区下通过);jsdom 界面冒烟(见上表)。
-- **未验证**:真实浏览器(沙箱无 chromium/playwright)中的视觉效果、深浅主题配色(包括日期选择器在深色下的效果)、手机与大屏布局、`navigator.clipboard` 与 execCommand 真机复制、PNG 下载(尤其 iOS Safari)、真正断网加载、手机扫码识别。
+- 已测:全部纯函数(Node vm,并在 UTC、America/New_York、Asia/Kolkata、Pacific/Chatham 四个时区下通过);jsdom 界面冒烟(见上表);`test/ui.test.js` 计算浅深两套变量下正文、次要文字、链接色、状态色在 `--bg`/`--bg-2`/`--card`/`--primary-soft` 上,以及按钮字在主色上的对比度,均 ≥4.5:1。
+- 真实浏览器(2026-12,无头 Chromium):11 个工具逐个填入示例后截图,另加 JSON 错误、二维码超容量错误、手机导航,在 320 / 375 / 768 / 1440 宽 × 浅 / 深色下共 120 张;全部无横向溢出、无控制台错误。截图时拦截了所有非 localhost 请求(断网),页面正常加载且没有任何外部请求被拦。打印预览(浅、深两种主题下)均为白底。人工查看了手机浅色、手机深色、桌面深色、JSON 格式化输出、二维码、手机导航和打印截图。
+- **未验证**:Safari 与 Firefox、真机触屏手感、iOS 上的日期选择器样式、`navigator.clipboard` 与 execCommand 真机复制、PNG 下载(尤其 iOS Safari)、手机扫码识别、系统等宽字体下错误指针 `^` 的对齐(截图环境没有中文等宽字体,用 Noto Sans SC 代替)。
 
 ## 已知问题
 - 工作日只排除周六周日,不扣除法定节假日、不计调休上班日。
