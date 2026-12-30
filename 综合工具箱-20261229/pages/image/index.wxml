@@ -35,6 +35,18 @@
         <view class="gen-err" wx:if="{{genError}}">{{genError.text}}{{genError.retryable ? '，点上面的按钮重试' : ''}}</view>
       </view>
 
+      <!-- 已生成但没能存进画廊的图：照常展示，提示先存相册 -->
+      <view class="card" wx:if="{{unsaved}}">
+        <view class="thumb unsaved-pic press" bindtap="onPreviewUnsaved">
+          <image class="pic" src="{{unsaved.src}}" mode="aspectFit" />
+        </view>
+        <view class="gen-err">{{unsaved.notice}}</view>
+        <view class="row between pad-top">
+          <view class="link press" bindtap="onSaveUnsaved">保存到相册</view>
+          <view class="link press" bindtap="onCloseUnsaved">关闭</view>
+        </view>
+      </view>
+
       <!-- 生成中的占位 -->
       <view class="card" wx:if="{{generating}}">
         <dl-skeleton image="{{true}}" ratio="{{skeletonRatio}}" rows="1" theme="{{theme}}" />

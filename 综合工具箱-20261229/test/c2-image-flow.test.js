@@ -20,7 +20,7 @@ function setup(opts = {}) {
     setNavigationBarColor() {}, setBackgroundColor() {}, setBackgroundTextStyle() {},
     onAppHide() {}, offAppHide() {},
     getAppBaseInfo: () => ({ SDKVersion: opts.sdk || '3.17.4' }),
-    cloud: { extend: { AI: { createModel: () => ({ generateText: async (req) => { log.calls.push(req); if (opts.fail) throw opts.fail; return { choices: [{ delta: { image: PNG } }] }; } }) } } },
+    cloud: { extend: { AI: { createModel: () => ({ generateText: async (req) => { log.calls.push(req); if (opts.generate) return opts.generate(req); if (opts.fail) throw opts.fail; return { choices: [{ delta: { image: PNG } }] }; } }) } } },
     showModal: (o) => o.success({ confirm: log.confirm }),
     previewImage: (o) => log.preview.push(o.urls[0]),
     downloadFile: (o) => (log.downloadFail ? o.fail({ errMsg: log.downloadFail }) : o.success({ statusCode: 200, tempFilePath: 'tmp://dl.png' })),
@@ -189,5 +189,68 @@ test('页面文件齐全，wxml 里的事件都有对应方法', () => {
     const names = [...wxml.matchAll(/\b(?:bind|catch)(?:tap|input|longpress|retry|action)="(\w+)"/g)].map((m) => m[1]);
     assert.ok(names.length >= 8);
     names.forEach((n) => assert.strictEqual(typeof env.inst[n], 'function', n));
+  } finally { cleanup(); }
+});
+
+// ---- 2026-12 评审补充 ----
+
+test('生成成功但画廊写入失败：图照常展示并提示，可保存到相册，不会丢图', async () => {
+  const env = setup();
+  try {
+    const real = global.wx.setStorageSync;
+    global.wx.setStorageSync = (k, v) => { if (k === 'dl:gallery') throw new Error('exceed storage max size'); return real(k, v); };
+    tap(env.inst, 'onInput', {}, { detail: { value: '示例海报' } });
+    await env.inst.onGenerate();
+    assert.strictEqual(env.inst.data.gallery.length, 0);
+    assert.ok(env.inst.data.unsaved, '展示没能入库的图');
+    assert.strictEqual(env.inst.data.unsaved.src, 'wxfile://saved.png');
+    assert.match(env.inst.data.unsaved.notice, /没能存进画廊/);
+    assert.strictEqual(env.inst.data.genError, null);
+    assert.ok(env.log.toasts.some((t) => /没能存进画廊/.test(t)));
+    await env.inst.onSaveUnsaved();
+    assert.deepStrictEqual(env.log.album, ['wxfile://saved.png']);
+    env.inst.onPreviewUnsaved();
+    assert.deepStrictEqual(env.log.preview, ['wxfile://saved.png']);
+    env.inst.onCloseUnsaved();
+    assert.strictEqual(env.inst.data.unsaved, null);
+  } finally { cleanup(); }
+});
+
+test('生图超时：提示不建议马上重试；再点生成先确认；晚到结果自动进画廊且不重发', async () => {
+  let resolveLate = null;
+  const env = setup({ generate: () => new Promise((r) => { resolveLate = () => r({ choices: [{ delta: { image: PNG } }] }); }) });
+  try {
+    env.inst.imageTimeoutMs = 20;
+    tap(env.inst, 'onInput', {}, { detail: { value: '慢慢画' } });
+    await env.inst.onGenerate();
+    assert.match(env.inst.data.genError.text, /E_IMAGE_TIMEOUT/);
+    assert.strictEqual(env.inst.data.genError.retryable, false);
+    assert.strictEqual(env.log.calls.length, 1);
+
+    // 超时后马上再点：弹确认，用户取消就不发请求
+    env.log.confirm = false;
+    await env.inst.onGenerate();
+    assert.strictEqual(env.log.calls.length, 1, '取消后没有重发');
+
+    // 原请求晚到：存进画廊，提示，之后再生成不再确认
+    resolveLate();
+    for (let i = 0; i < 50 && !env.inst.data.gallery.length; i++) await new Promise((r) => setTimeout(r, 5));
+    assert.strictEqual(env.inst.data.gallery.length, 1);
+    assert.ok(env.log.toasts.some((t) => /上次超时的图片生成好了/.test(t)));
+    assert.strictEqual(env.inst.data.genError, null);
+    assert.strictEqual(env.inst._lateAt, 0);
+  } finally { cleanup(); }
+});
+
+test('生图超时后用户确认仍要生成，才发第二次请求', async () => {
+  const env = setup({ generate: () => new Promise(() => {}) });
+  try {
+    env.inst.imageTimeoutMs = 15;
+    env.inst.imageLateWaitMs = 30;
+    tap(env.inst, 'onInput', {}, { detail: { value: '慢慢画' } });
+    await env.inst.onGenerate();
+    env.log.confirm = true;
+    await env.inst.onGenerate();
+    assert.strictEqual(env.log.calls.length, 2);
   } finally { cleanup(); }
 });

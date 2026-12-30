@@ -135,3 +135,28 @@ test('超过 100 张时被挤掉的本地文件会被删除', async () => {
   assert.strictEqual(storage.listGallery().length, 100);
   assert.deepStrictEqual(removed, ['wxfile://old0']);
 });
+
+// ---- 2026-12 评审补充 ----
+
+test('入库失败不抛错：返回 stored:false 与图片地址，unsavedCard 给出可用的展示数据', async () => {
+  const { storage } = memory();
+  const full = Object.assign({}, storage, { addGallery: () => ({ ok: false, code: 'E_STORAGE', message: '存储空间不足，请清理历史' }) });
+  const a = mkAi();
+  const r = await L.generate({ ai: a.ai, storage: full, prompt: '示例海报', size: '960x1280' });
+  assert.strictEqual(r.stored, false);
+  assert.strictEqual(r.item, null);
+  assert.strictEqual(r.saved.path, 'wxfile://saved1.png');
+  assert.strictEqual(r.storeError.code, 'E_STORAGE');
+  const card = L.unsavedCard(r, '示例海报', '960x1280');
+  assert.deepStrictEqual([card.src, card.remote, card.usable, card.aspect], ['wxfile://saved1.png', false, true, '960 / 1280']);
+  assert.match(card.notice, /存储空间不足/);
+  assert.strictEqual(L.albumPlan(card), 'local');
+
+  // 文件也没存下：用远程地址，并提示有效期
+  const b = mkAi({ domainFail: true });
+  const r2 = await L.generate({ ai: b.ai, storage: full, prompt: 'p', size: '1024x1024' });
+  const card2 = L.unsavedCard(r2, 'p', '1024x1024');
+  assert.strictEqual(card2.src, PNG.url);
+  assert.strictEqual(L.albumPlan(card2), 'download');
+  assert.match(card2.notice, /12 小时/);
+});
