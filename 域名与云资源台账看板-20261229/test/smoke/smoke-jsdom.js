@@ -115,5 +115,58 @@ $('btnAdd').click(); setField('name', '连按云'); submit(); submit();
 assert.strictEqual([...cards()].filter(c => c.querySelector('h3').textContent === '连按云').length, 1, '连按保存只新增一条');
 // hidden 属性不能被 .grid/.toolbar 的 display 覆盖(真实浏览器里汇总页曾仍显示卡片;jsdom 不算样式,这里检查规则存在)
 assert(/\[hidden\]\{display:none!important\}/.test(fs.readFileSync(path.join(root, 'css/style.css'), 'utf8')), 'hidden 规则');
+
+// ===== 2026-12 界面打磨补充 =====
+// 主题三态：跟随系统 → 浅色 → 深色 → 跟随系统；沿用旧键，旧版存的 dark 直接生效
+w = boot(); $ = id => w.document.getElementById(id);
+const html = w.document.documentElement, TK = 'domain-cloud-ledger:theme';
+assert.strictEqual($('btnTheme').textContent, '主题：跟随系统', '默认跟随系统');
+$('btnTheme').click(); assert.strictEqual(html.dataset.theme, 'light'); assert.strictEqual(w.localStorage.getItem(TK), 'light');
+$('btnTheme').click(); assert.strictEqual(html.dataset.theme, 'dark'); assert.strictEqual($('btnTheme').getAttribute('aria-label'), '切换主题，当前：深色');
+$('btnTheme').click(); assert.strictEqual(w.localStorage.getItem(TK), null, '跟随系统时删除键'); assert.strictEqual($('btnTheme').textContent, '主题：跟随系统');
+w = boot({ [TK]: 'dark' }); $ = id => w.document.getElementById(id);
+assert.strictEqual(w.document.documentElement.dataset.theme, 'dark', '旧键兼容'); assert.strictEqual($('btnTheme').textContent, '主题：深色');
+// 空状态：三个区域都有可用按钮
+w = boot(); $ = id => w.document.getElementById(id);
+assert($('loading').hidden, '加载状态结束后隐藏'); assert(/state-loading/.test($('loading').className) && $('loading').getAttribute('aria-busy') === 'true');
+assert($('empty').classList.contains('state-empty'));
+const stateBtns = () => [...$('empty').querySelectorAll('.state-actions button')].map(b => b.textContent);
+assert.deepStrictEqual(stateBtns(), ['+ 新增域名', '载入演示数据', '导入 JSON'], '域名空状态按钮');
+w.document.querySelector('[data-tab=cloud]').click();
+assert.deepStrictEqual(stateBtns(), ['+ 新增云资源', '载入演示数据', '导入 JSON'], '云资源空状态按钮');
+$('empty').querySelector('.primary').click();
+assert($('dlgForm').hasAttribute('open') && $('formTitle').textContent === '新增云资源', '空状态新增按钮可用'); $('formCancel').click();
+w.document.querySelector('[data-tab=sum]').click();
+assert($('summary').classList.contains('state-empty') && !$('annual'), '汇总无数据时显示空状态');
+[...$('summary').querySelectorAll('button')].find(b => b.textContent === '载入演示数据').click();
+assert(!$('summary').classList.contains('state-empty') && $('annual'), '汇总空状态载入演示数据可用');
+// 搜索无结果：清除搜索按钮
+w.document.querySelector('[data-tab=domain]').click();
+$('q').value = '不存在的关键词'; $('q').dispatchEvent(new w.Event('input'));
+assert.deepStrictEqual(stateBtns(), ['清除搜索'], '无结果时给清除搜索');
+$('empty').querySelector('button').click(); assert.strictEqual(cards().length, 4, '清除搜索后恢复列表'); assert.strictEqual($('q').value, '');
+// 汇总表格：倒计时为标签，表格在横向滚动容器里
+w.document.querySelector('[data-tab=sum]').click();
+assert($('summary').querySelector('.tbl[data-scroll-x] td .cd.red'), '汇总表倒计时标签');
+// 渲染出的界面文字不混用半角标点（评审 L11）：三个标签页 + 新增表单 + 导入弹窗
+const halfIn = (t) => (t.replace(/[a-z]+:\/\//gi, '').match(/.{0,8}[,:;?()].{0,8}/g) || []);
+const seen = [];
+for (const t of ['domain', 'cloud', 'sum']) { w.document.querySelector('[data-tab=' + t + ']').click(); seen.push(...halfIn(w.document.querySelector('main').textContent)); }
+$('btnAdd').click(); seen.push(...halfIn($('dlgForm').textContent)); $('formCancel').click();
+w.document.querySelector('[data-tab=cloud]').click(); $('btnAdd').click(); seen.push(...halfIn($('dlgForm').textContent)); $('formCancel').click();
+seen.push(...halfIn($('dlgImport').textContent), ...halfIn(w.document.querySelector('header').textContent));
+assert.deepStrictEqual(seen, [], '界面文字含半角标点');
+// 错误状态：渲染抛错时显示 state-error 和可用操作
+const realFS = w.Core.filterSort; w.Core.filterSort = () => { throw new Error('模拟'); };
+w.document.querySelector('[data-tab=domain]').click();
+assert($('empty').classList.contains('state-error') && /页面显示出错：模拟/.test($('empty').textContent), '错误状态');
+$('empty').querySelector('.primary').click(); assert($('dlgExport').hasAttribute('open') && /demo\.example\.com/.test($('exportText').value), '错误状态下可导出备份');
+$('exportClose').click(); w.Core.filterSort = realFS;
+// 表单有未保存内容时 Esc 先确认
+let asked = 0; w.confirm = () => { asked++; return false; };
+$('btnAdd').click(); setField('name', 'draft.example.com'); w.document.querySelector('[name=name]').dispatchEvent(new w.Event('input', { bubbles: true }));
+const ev = new w.Event('cancel', { cancelable: true }); $('dlgForm').dispatchEvent(ev);
+assert(asked === 1 && ev.defaultPrevented, '有未保存内容时 Esc 先确认，取消则不关闭');
+$('formCancel').click(); w.confirm = () => true;
 wins.forEach(x => x.close());
 console.log('冒烟通过');
