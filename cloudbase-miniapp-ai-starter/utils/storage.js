@@ -193,7 +193,8 @@ function createStorage(adapter = wxAdapter, opts = {}) {
       favs: (k) => k === 'favs',
       recent: (k) => k === 'recent',
       drafts: (k) => k.startsWith('draft:'),
-      'all-data': (k) => k !== 'settings'
+      // 写入画廊失败的孤儿文件清单（utils/orphans.js）也保留，下次启动时凭它删掉文件
+      'all-data': (k) => k !== 'settings' && k !== 'orphanFiles'
     }[scope];
     if (!match) return err('E_PARAM', t('storage.unknownScope'));
     const failed = allKeys().filter(match).map(remove).find((r) => !r.ok);

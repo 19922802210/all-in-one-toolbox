@@ -552,7 +552,7 @@ test('英文界面下的工具逻辑文案', () => {
   i18n.setLang('en');
   const json = require('../pages/tools/json/logic');
   assert.strictEqual(json.run('').message, 'Enter or paste JSON first');
-  assert.match(json.run('{"a":}').message, /^Line 1, column 6: unexpected character "}"/);
+  assert.match(json.run('{"a":}').message, /^Line 1, column 6: a value is needed here .*found unexpected character "}"\. Near: \{"a":▶\}$/);
   assert.strictEqual(json.run('[1,2]', 'check').message, 'Valid JSON (array, 2 items)');
   assert.strictEqual(json.run('{"a":1}', 'minify').message, 'Minified (object, 1 properties)');
   const unit = require('../pages/tools/unit/logic');
@@ -576,7 +576,7 @@ test('英文界面下的工具逻辑文案', () => {
   const url = require('../pages/tools/url/logic');
   assert.strictEqual(url.run('', 'encode', 'component').message, 'Enter the text to process first');
   const cs = require('../pages/tools/case/logic');
-  assert.deepStrictEqual(cs.modeRows().map((m) => m.name), ['UPPERCASE', 'lowercase', 'Title Case', 'camelCase', 'snake_case', 'kebab-case']);
+  assert.deepStrictEqual(cs.modeRows().map((m) => m.name), ['UPPERCASE', 'lowercase', 'Title Case', 'camelCase', 'PascalCase', 'snake_case', 'kebab-case']);
   const tl = require('../pages/tools/textlines/logic');
   assert.strictEqual(tl.process('').message, 'Enter the text to process first, one item per line');
   const tools = require('../pages/tools/logic');

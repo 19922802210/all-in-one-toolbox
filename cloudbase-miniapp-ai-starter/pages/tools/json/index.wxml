@@ -6,6 +6,7 @@
       <view class="opts">
         <view class="chip press {{indent === 2 ? 'active' : ''}}" data-n="2" bindtap="onPickIndent">{{t.indent2}}</view>
         <view class="chip press {{indent === 4 ? 'active' : ''}}" data-n="4" bindtap="onPickIndent">{{t.indent4}}</view>
+        <view class="chip press {{indent === 'tab' ? 'active' : ''}}" data-n="tab" bindtap="onPickIndent">{{t.indentTab}}</view>
       </view>
       <view class="acts">
         <button class="btn" bindtap="onFormat">{{t.format}}</button>

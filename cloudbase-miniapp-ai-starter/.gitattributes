@@ -1,0 +1,11 @@
+# 文本文件统一用 LF 入库（现有文件全部是 LF，加这条不会改动已有文件）
+* text=auto eol=lf
+
+# 二进制文件：不做换行转换、不做文本 diff
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.zip binary

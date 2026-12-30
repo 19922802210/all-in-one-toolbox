@@ -193,7 +193,7 @@ test('时间戳页：现在按钮同时填两个框；非法输入提示；复�
   assert.match(s.inst.data.dtError, /不存在/);
   s.tap('onNowTs');
   assert.ok(s.inst.data.tsRows.length === 5);
-  assert.ok(s.inst.data.dtRows.length === 2);
+  assert.ok(s.inst.data.dtRows.length === 4); // 第三轮：多了「按时区」和 UTC 时间两行
   assert.strictEqual(s.inst.data.tsError, '');
   s.input('onTsInput', '0');
   await s.inst.onCopyRow({ currentTarget: { dataset: { value: '0' } } });

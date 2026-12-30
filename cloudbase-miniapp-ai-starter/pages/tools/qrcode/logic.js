@@ -11,6 +11,7 @@ const levelItem = (id) => ({ id, get name() { return t('tool_qrcode.level' + id)
 const LEVELS = [levelItem('L'), levelItem('M'), levelItem('Q'), levelItem('H')];
 const levelRows = () => LEVELS.map((l) => ({ id: l.id, name: l.name }));
 const LONG_TEXT = 1000; // 超过这个字符数给出提示
+const CAPACITY = { L: 2953, M: 2331, Q: 1663, H: 1273 }; // 版本 40 按字节模式的容量（字节）
 
 // 文本过长的提示（不阻止生成）
 function lengthWarning(text) {
@@ -18,11 +19,20 @@ function lengthWarning(text) {
   return n > LONG_TEXT ? t('tool_qrcode.long', { n, max: LONG_TEXT }) : '';
 }
 
-// 生成矩阵：{ ok, size, modules(二维布尔数组), version }
+// 生成矩阵：{ ok, size, modules(二维布尔数组), version, bytes }
+// 第三轮（对照自用版第二轮 R14 独立实现）：
+// - 库的 UTF-8 转换遇到不成对的代理（残缺的表情）会把下一个字符一起吞掉，先替换成 U+FFFD；
+// - 先按 UTF-8 字节数预检容量，提示里给出字节数和该等级上限；生成时的其他异常如实报告，不再一律说「内容太长」。
+const fixSurrogates = (s) => s.replace(/[\ud800-\udbff](?![\udc00-\udfff])|(^|[^\ud800-\udbff])[\udc00-\udfff]/g, (m, p) => (p || '') + '\ufffd');
+const tooLong = (bytes, lv) => t('tool_qrcode.tooLong', { n: bytes, lv, max: CAPACITY[lv] });
+
 function makeMatrix(text, level = 'M') {
-  const s = String(text == null ? '' : text);
-  if (!s.trim()) return { ok: false, message: t('tool_qrcode.empty') };
+  const raw = String(text == null ? '' : text);
+  if (!raw.trim()) return { ok: false, message: t('tool_qrcode.empty') };
+  const s = fixSurrogates(raw);
   const lv = LEVELS.some((l) => l.id === level) ? level : 'M';
+  const bytes = qrcode.stringToBytes(s).length;
+  if (bytes > CAPACITY[lv]) return { ok: false, tooLong: true, bytes, message: tooLong(bytes, lv) };
   try {
     const qr = qrcode(0, lv); // 0 = 自动选择版本
     qr.addData(s);
@@ -34,9 +44,11 @@ function makeMatrix(text, level = 'M') {
       for (let c = 0; c < size; c += 1) row.push(qr.isDark(r, c));
       modules.push(row);
     }
-    return { ok: true, size, modules, version: (size - 17) / 4, warning: lengthWarning(s) };
+    return { ok: true, size, modules, version: (size - 17) / 4, bytes, warning: lengthWarning(s) };
   } catch (e) {
-    return { ok: false, message: t('tool_qrcode.tooLong') };
+    const msg = String((e && e.message) || e);
+    if (/overflow/i.test(msg)) return { ok: false, tooLong: true, bytes, message: tooLong(bytes, lv) };
+    return { ok: false, message: t('tool_qrcode.genFailed', { msg }) };
   }
 }
 
@@ -66,4 +78,4 @@ function darkRects(modules, canvasPx, quiet = 4) {
   return rects;
 }
 
-module.exports = { levelRows, LEVELS, LONG_TEXT, lengthWarning, makeMatrix, layout, darkRects };
+module.exports = { levelRows, LEVELS, LONG_TEXT, CAPACITY, lengthWarning, makeMatrix, layout, darkRects, fixSurrogates };

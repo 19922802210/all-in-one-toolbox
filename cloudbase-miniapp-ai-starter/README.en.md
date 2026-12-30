@@ -1,12 +1,13 @@
 # CloudBase AI Starter
 
-English | [简体中文](README.md)
-
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](package.json)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![CI](https://img.shields.io/badge/CI-github%20actions-lightgrey.svg)](.github/workflows/ci.yml)
 
-> The badges are placeholders. After the repository is published, point the CI badge to `https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg`.
+[中文](README.md) | **English**
+
+> The badges are static shields.io images. They only appear in the README and are not part of the mini program package (`*.md` is excluded in `packOptions.ignore`). The CI badge is a placeholder: after the repository is published, point it to `https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg`. The Node badge matches `engines` in `package.json` and the Node 20 used by CI. Node is only needed for linting and tests during development, not to run the mini program.
 
 CloudBase AI Starter is a native WeChat mini program template (WXML/WXSS/JS, no build step, no runtime npm dependencies). It calls Tencent CloudBase AI models only through the built-in `wx.cloud.extend.AI` API, so there are no cloud functions to deploy, no database to create and no secrets in the code. Everything you create is stored on the device.
 
@@ -31,7 +32,7 @@ Models: `hy4-flash` (default, fast), `hy4` (stronger), `deepseek-v4.1-flash`, `d
 
 ## Screenshots
 
-Put screenshots in `docs/screenshots/` (currently only a `.gitkeep` placeholder). Please capture these 6, exported at **750x1334** (for example the iPhone 6/7/8 simulator at 375x667 exported at 2x, or real-device shots cropped to that size):
+There are no screenshots in the repository yet. This project was built without WeChat DevTools, so screenshots have to be **taken by hand in WeChat DevTools** (or on a real device), saved in `docs/screenshots/` (currently only a `.gitkeep` placeholder), and linked here with a relative path such as `![Home](docs/screenshots/home.png)`. Use demo mode so no environment ID, AppID or personal data shows up. Please capture these 6, exported at **750x1334** (for example the iPhone 6/7/8 simulator at 375x667 exported at 2x, or real-device shots cropped to that size):
 
 1. `home.png`: Home
 2. `chat.png`: AI chat with a Markdown reply
@@ -196,7 +197,7 @@ Me → Data backup:
 - **Import**: paste JSON or pick a `.json` file from a chat. The format and version are validated and a summary is shown, and existing data is only overwritten after you confirm. A failed validation changes nothing, and a failure during writing rolls back.
 - **Per-entry validation**: every session, message, favorite, gallery item, recent entry, draft, usage record and setting is checked for fields and types. Malformed, duplicate or over-limit entries are skipped and the confirmation says "N malformed entries will be skipped". If every entry is malformed the import is refused. Gallery file paths and remote URLs are never taken from a backup, and recents only accept paths starting with `/pages/`.
 - **Rollback failure**: every rollback step is checked too. If some items could not be restored the import result says how many; do not clear the mini program data, and import a backup again.
-- **Image files are not in the backup**: the gallery only backs up prompts, sizes and times. After restore those images show a placeholder and you can only reuse the prompt or delete them. Save important images to the album first.
+- **Image files are not in the backup**: the gallery only backs up prompts, sizes and times. After restore those images show a placeholder and you can only reuse the prompt or delete them. Save important images to the album first. Demo-mode sample images are files inside the mini program package, so the backup stores their package path and they still show after a restore. Older backups without that path are matched by the sample prompt.
 - The backup contains no secrets. Older backups without a language field are treated as "Follow system".
 
 ## Known issues
@@ -207,7 +208,9 @@ Me → Data backup:
 - **Image timeout does not cancel the server**: after 150 s the app only stops waiting; the server may still generate and use quota. The app keeps waiting for the original request for up to 5 minutes and stores a late image automatically; retrying in that window asks for confirmation. Results that arrive later than that are lost.
 - **The streaming idle timeout is a rule of thumb**: 30 s without new text after the first chunk counts as interrupted, keeping what arrived. There is no official basis for this value (not verified) and a very slow network may trigger it.
 - **The envId format check is loose**: letters, digits, hyphens or underscores, 3 to 64 characters, not checked against the official rule. If your real environment ID is rejected as malformed, please open an issue.
-- **Local files are not cleaned up when writing the gallery fails**: if the image was saved locally but its record could not be written, the file stays in local storage with no way to remove it individually (rare; only when storage is full).
+- **Image files that could not be added to the gallery are deleted later**: if the image was saved on the phone but its gallery record could not be written (usually because storage is full), the page still shows it. Its file is deleted once the next image replaces it, when the page unloads, or on the next launch, and never while the preview is open. If even the small cleanup list cannot be written (storage completely full), the file stays on the phone with no way to remove it individually. Whether `onShow` always fires when the preview closes is **not verified on a real device**.
+- **The timestamp unit is guessed from the length**: about 10 digits are seconds, 13 milliseconds, 16 microseconds and 19 nanoseconds. There is no manual unit switch, and millisecond timestamps before March 1973 are read as seconds.
+- **Grapheme counting and word splitting are home-made**: they do not use `Intl.Segmenter`. They cover combined emoji, flags, skin tones and combining accents, but rare scripts may differ from the system's segmentation. JS engines without `\p{...}` support fall back to code point ranges for common scripts. Support across WeChat's engines is **not verified on real devices**.
 - **The CI workflow only runs in a standalone repository**: `.github/workflows/ci.yml` lives inside this project folder. GitHub Actions picks it up once this is published as its own repository; inside a subfolder of a larger repository it does not run.
 - **Streaming usage is an estimate**: the streaming API returns text only, no usage. Usage is estimated from character count and marked "estimated". Trust the CloudBase console.
 - **Temperature support is not verified**: handled by retrying without it when rejected.
@@ -262,7 +265,7 @@ Node 20 is recommended (CI uses Node 20):
 npm ci                 # installs dev dependencies such as ESLint from package-lock.json (same as CI)
 npm run lint           # ESLint, must be 0 errors and 0 warnings
 node --test            # unit and flow tests
-node scripts/check.js  # static checks (12 rules: page files, event bindings, secrets, environment ID, model allowlist, locale key parity, etc.)
+node scripts/check.js  # static checks (13 rules: page files, event bindings, secrets, environment ID, model allowlist, locale key parity, community files, etc.)
 node scripts/pack.js   # optional: build a zip in the parent folder (not committed)
 ```
 
@@ -270,7 +273,15 @@ Layout: `pages/` (each page has `index.*` plus pure-function `logic.js`), `compo
 
 ## Contributing
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the process and code style, and [CHANGELOG.md](CHANGELOG.md) for release notes.
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the process and code style, and [CHANGELOG.md](CHANGELOG.md) for release notes. New issues must use a template (bug report or feature request). For how-to questions, use Discussions (the link is in `.github/ISSUE_TEMPLATE/config.yml`; replace `<owner>/<repo>` once the repository is published).
+
+## Security
+
+Please **do not** report security vulnerabilities in public issues. Follow [SECURITY.md](SECURITY.md) to report them privately through GitHub Private vulnerability reporting, which a maintainer has to enable in the repository settings. This project has no server and no cloud functions, and stores no secrets in the source.
+
+## Code of conduct
+
+By taking part in this project you agree to follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (Contributor Covenant 2.1, English original plus the official Chinese translation).
 
 ## License
 
@@ -278,10 +289,10 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for
 
 ## Self-test results
 
-Run on 2026-12-29 with Node 24 (and once more on Node 20 in a clean clone, following the CI steps), with no WeChat DevTools. The review fixes are recorded in [docs/review-2026-12.md](docs/review-2026-12.md) (Chinese).
+Run on 2026-12-30 (round 3) with Node 24 (and once more on Node 20 in a clean clone, following the CI steps), with no WeChat DevTools. The review fixes are recorded in [docs/review-2026-12.md](docs/review-2026-12.md) (Chinese).
 
 | Category | Content |
 |---|---|
-| **Verified** (really executed in Node) | `node --test`: all 360 tests pass (Markdown parsing, storage limits and dedupe, backup export / validate / import / rollback round trip with per-entry filtering and rollback failure reporting, no resend after a stream request, streaming idle timeout, late image results and retry confirmation, demo mode when envId is malformed, nav bar titles of background pages after a language switch, token estimation, Base64, theme resolution, model retirement, AI error normalization, pure functions of the 11 tools and 12 templates, QR matrix generation and Chinese UTF-8, demo-mode routing and sample data, locale key parity and language switching flows). `node scripts/check.js`: 12 static rules pass. `npx eslint .`: 0 errors, 0 warnings (`utils/qrcode.js` is third-party source and is not linted). `wx.cloud.extend` appears only in `services/ai.js` and no source file hardcodes an environment ID. The sanitization search results are in [docs/脱敏自查.md](docs/脱敏自查.md) (Chinese) |
+| **Verified** (really executed in Node) | `node --test`: all 437 tests pass (round 3 adds tool alignment, orphan file cleanup, demo image restore and community file checks; Markdown parsing, storage limits and dedupe, backup export / validate / import / rollback round trip with per-entry filtering and rollback failure reporting, no resend after a stream request, streaming idle timeout, late image results and retry confirmation, demo mode when envId is malformed, nav bar titles of background pages after a language switch, token estimation, Base64, theme resolution, model retirement, AI error normalization, pure functions of the 11 tools and 12 templates, QR matrix generation and Chinese UTF-8, demo-mode routing and sample data, locale key parity and language switching flows). `node scripts/check.js`: 13 static rules pass (rule 13 checks the community files). `npx eslint .`: 0 errors, 0 warnings (`utils/qrcode.js` is third-party source and is not linted). `wx.cloud.extend` appears only in `services/ai.js` and no source file hardcodes an environment ID. The sanitization search results are in [docs/脱敏自查.md](docs/脱敏自查.md) (Chinese) |
 | **Simulated** (fake `wx`, injected fake AI, real page objects, not a device) | Chat streaming chunks, stop, downgrade, error retry, regenerate, multiple sessions, interrupted marker; image success / timeout / late arrival / shown even when the gallery write fails / save / gallery; setup page reason text and copy feedback; copywriting generation and favorites; data and tap logic of Home, favorites, settings, usage, backup, About and Me; copy and recents in tool pages; full chat and image flows in demo mode; stopping generation on page unload and when going to background |
-| **Not verified** | Importing into DevTools; all WXML/WXSS rendering and the real look of light/dark themes; real device on base library 3.17.4; the real return shape of `wx.cloud.extend.AI`, real streaming and temperature handling; real image generation and saving to album; real cloud calls and quota deduction; clipboard, `chooseMessageFile` and `shareFileMessage` on a device; canvas 2d QR drawing; WXML layout in the English UI, navigation bar titles and custom tab bar refresh on language change; long-press gestures, `textarea` auto height, `showModal editable`; real quota and moderation error objects; real behavior of `darkmode` without `theme.json`; downloadFile domain; an actual GitHub Actions run; the real effect of `packOptions.ignore` in DevTools; whether DevTools logs a "module not found" message when `config.js` is missing; long-press save in `wx.previewImage`; real server idle gaps while streaming and late image arrivals |
+| **Not verified** | Rendering of the round-3 additions (the "Encode (URL-safe)", "Indent with tabs" and "PascalCase" buttons and the "UTF-8 bytes" count); whether `onShow` fires after the preview closes and when orphan files get deleted; `removeSavedFile` on a real device; support for `\p{...}`, sticky regexes and `Intl.Collator` across WeChat's JS engines; importing into DevTools; all WXML/WXSS rendering and the real look of light/dark themes; real device on base library 3.17.4; the real return shape of `wx.cloud.extend.AI`, real streaming and temperature handling; real image generation and saving to album; real cloud calls and quota deduction; clipboard, `chooseMessageFile` and `shareFileMessage` on a device; canvas 2d QR drawing; WXML layout in the English UI, navigation bar titles and custom tab bar refresh on language change; long-press gestures, `textarea` auto height, `showModal editable`; real quota and moderation error objects; real behavior of `darkmode` without `theme.json`; downloadFile domain; an actual GitHub Actions run; the real effect of `packOptions.ignore` in DevTools; whether DevTools logs a "module not found" message when `config.js` is missing; long-press save in `wx.previewImage`; real server idle gaps while streaming and late image arrivals |

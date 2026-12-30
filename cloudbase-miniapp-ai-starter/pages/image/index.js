@@ -5,6 +5,7 @@ const ai = require('../../services/ai');
 const { ERRORS } = require('../../services/ai-core');
 const { t } = require('../../utils/i18n');
 const L = require('./logic');
+const orphans = require('../../utils/orphans');
 
 const DEFAULT_RATIO = '1:1';
 
@@ -45,6 +46,9 @@ createPage({
   },
 
   onShow() {
+    // 从图片预览回来：预览期间推迟删除的孤儿文件现在可以删了（R17）
+    this._previewing = false;
+    this.flushOrphans();
     if (this.data.state !== 'ready') return;
     this.refreshGallery(); // 导入备份、别处删除后回到本页要刷新
     this.takePendingPrompt();
@@ -53,6 +57,7 @@ createPage({
   // 生图请求无法中途取消：离开页面后结果仍会入库，只是不再刷新界面
   onUnload() {
     this._dead = true;
+    this.dropShownOrphan();
   },
 
   // ---------- 初始化 ----------
@@ -157,11 +162,15 @@ createPage({
   // 生成结果上屏：入库成功刷新画廊；入库失败仍显示图片并提示保存失败（late：是否为超时后迟到的结果）
   showResult(r, late) {
     if (!r.item) {
+      const prev = this._shownOrphan;
       this.setData({ latest: { src: L.displaySrc(r), prompt: r.image.prompt || '' }, genError: null });
+      this._shownOrphan = r.orphan || '';
+      if (prev && prev !== this._shownOrphan) this.releaseOrphan(prev); // 上一张没入库的图已被替换下屏
       this.$toast(t('image.recordFailedShown', { msg: r.recordError.message }), 'error', 4000);
       return;
     }
     this.setData({ latest: null });
+    this.dropShownOrphan();
     this.refreshGallery();
     if (late) this.setData({ genError: null });
     if (!r.saved.persisted) this.$toast(this.unsavedText(r.saved), 'warn', 4000);
@@ -180,7 +189,32 @@ createPage({
   onPreviewLatest() {
     const src = this.data.latest && this.data.latest.src;
     if (!src) return;
+    this._previewing = true; // 预览关闭时页面 onShow 会清掉这个标记
     wx.previewImage({ urls: [src], current: src, fail: () => this.$toast(t('image.previewFailed'), 'error') });
+  },
+
+  // ---------- 没能写入画廊的本机文件（R17） ----------
+
+  // 正在显示的那张没入库的图不再显示了：删掉它的本机文件
+  dropShownOrphan() {
+    const p = this._shownOrphan;
+    this._shownOrphan = '';
+    if (p) this.releaseOrphan(p);
+  },
+
+  // 预览打开期间不删，等预览关闭（onShow）后再删，避免预览里的图失效
+  releaseOrphan(path) {
+    if (this._previewing) {
+      this._pendingOrphans = (this._pendingOrphans || []).concat(path);
+      return;
+    }
+    orphans.release(storage, path, (p) => this.removeFile(p));
+  },
+
+  flushOrphans() {
+    const list = this._pendingOrphans || [];
+    this._pendingOrphans = [];
+    list.forEach((p) => { if (p !== this._shownOrphan) this.releaseOrphan(p); });
   },
 
   // 图片没存进本机时的说明

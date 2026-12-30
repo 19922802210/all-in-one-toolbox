@@ -48,7 +48,8 @@ test('Base64：空输入、非法字符、长度不对、二进制数据', () =>
   assert.match(B.run('  ', 'decode').message, /请先输入/);
   assert.match(B.run('abc$', 'decode').message, /解码失败/);
   assert.match(B.run('A', 'decode').message, /解码失败/);
-  assert.match(B.run('/w==', 'decode').message, /解码失败/); // 0xFF 不是合法 UTF-8
+  // 第三轮：0xFF 不是合法 UTF-8，改为按十六进制显示（原来报解码失败）
+  assert.deepStrictEqual([B.run('/w==', 'decode').binary, B.run('/w==', 'decode').text], [true, 'ff']);
 });
 
 // ---------- 随机密码 ----------

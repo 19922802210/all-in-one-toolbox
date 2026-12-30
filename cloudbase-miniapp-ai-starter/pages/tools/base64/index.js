@@ -11,7 +11,8 @@ createPage({
   data: {
     input: '',
     output: '',
-    error: ''
+    error: '',
+    note: '' // 解码结果说明（字节数、是否按十六进制显示）
   },
 
   onLoad() {
@@ -22,17 +23,18 @@ createPage({
     this.setData({ input: e.detail.value });
   },
 
-  // 执行：action 为 encode / decode
+  // 执行：action 为 encode / encodeUrl / decode
   run(action) {
     const r = L.run(this.data.input, action);
     if (!r.ok) {
-      this.setData({ error: r.message, output: '' });
+      this.setData({ error: r.message, output: '', note: '' });
       return;
     }
-    this.setData({ error: '', output: r.text });
+    this.setData({ error: '', output: r.text, note: r.note || '' });
   },
 
   onEncode() { this.run('encode'); },
+  onEncodeUrl() { this.run('encodeUrl'); },
   onDecode() { this.run('decode'); },
 
   // 把结果放回输入框，方便反向验证
@@ -41,7 +43,7 @@ createPage({
       this.$toast(t('tool_base64.noResult'), 'warn');
       return;
     }
-    this.setData({ input: this.data.output, output: '' });
+    this.setData({ input: this.data.output, output: '', note: '' });
   },
 
   onCopy() {
@@ -53,6 +55,6 @@ createPage({
   },
 
   onClear() {
-    this.setData({ input: '', output: '', error: '' });
+    this.setData({ input: '', output: '', error: '', note: '' });
   }
 });

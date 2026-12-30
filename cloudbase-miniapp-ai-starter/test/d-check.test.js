@@ -38,18 +38,35 @@ function makeGood() {
   write(root, 'pages/home/index.wxss', '.a{color:red}');
   for (const ext of ['json', 'wxml', 'wxss']) write(root, 'components/dl-empty/index.' + ext, ext === 'json' ? '{"component":true}' : '');
   write(root, 'components/dl-empty/index.js', "Component({ methods: { tap() { this.triggerEvent('action'); } } });\n");
+  // 规则 13：开源标配文件直接用本项目的真实文件
+  COMMUNITY.forEach((f) => write(root, f, fs.readFileSync(path.join(PROJECT, f), 'utf8')));
   return root;
+}
+
+const COMMUNITY = ['LICENSE', 'README.md', 'README.en.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', '.editorconfig', '.gitattributes',
+  '.github/ISSUE_TEMPLATE/config.yml', '.github/ISSUE_TEMPLATE/bug_report.md', '.github/ISSUE_TEMPLATE/feature_request.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/workflows/ci.yml',
+  'package.json', 'project.config.json'];
+// 改写 JSON 文件
+function editJson(root, file, fn) {
+  const full = path.join(root, file);
+  const data = JSON.parse(fs.readFileSync(full, 'utf8'));
+  fn(data);
+  fs.writeFileSync(full, JSON.stringify(data, null, 2));
+}
+function editText(root, file, fn) {
+  const full = path.join(root, file);
+  fs.writeFileSync(full, fn(fs.readFileSync(full, 'utf8')));
 }
 
 function failedIds(root) {
   return runChecks(root).filter((r) => r.errors.length).map((r) => r.id);
 }
 
-test('当前项目：check.js 退出码 0，12 条规则全部通过', () => {
+test('当前项目：check.js 退出码 0，13 条规则全部通过', () => {
   const r = run(PROJECT);
   assert.strictEqual(r.status, 0, r.stdout);
   assert.deepStrictEqual(failedIds(PROJECT), []);
-  assert.strictEqual(runChecks(PROJECT).length, 12);
+  assert.strictEqual(runChecks(PROJECT).length, 13);
 });
 
 test('最小好样例通过', () => {
@@ -82,7 +99,21 @@ const BAD = [
   ['json 页面标题写中文（规则12）', 12, (root) => write(root, 'pages/home/index.json', '{"navigationBarTitleText":"首页"}')],
   ['语言包缺 key（规则11）', 11, (root) => { write(root, 'locales/zh.js', "module.exports = { a: { b: '一' }, c: '二' };\n"); write(root, 'locales/en.js', "module.exports = { a: { b: 'one' } };\n"); }],
   ['语言包有空值（规则11）', 11, (root) => { write(root, 'locales/zh.js', "module.exports = { a: '一' };\n"); write(root, 'locales/en.js', "module.exports = { a: '' };\n"); }],
-  ['邮箱（规则10）', 10, (root) => write(root, 'utils/p.js', "module.exports = 'a@example.com';\n")]
+  ['邮箱（规则10）', 10, (root) => write(root, 'utils/p.js', "module.exports = 'a@example.com';\n")],
+  ['缺少 SECURITY.md（规则13）', 13, (root) => fs.unlinkSync(path.join(root, 'SECURITY.md'))],
+  ['SECURITY.md 是空壳（规则13）', 13, (root) => write(root, 'SECURITY.md', '# Security Policy\n\nTODO\n')],
+  ['SECURITY.md 没写 Private vulnerability reporting（规则13）', 13, (root) => editText(root, 'SECURITY.md', (s) => s.split('Private vulnerability reporting').join('private reports'))],
+  ['CODE_OF_CONDUCT 不是 Contributor Covenant（规则13）', 13, (root) => editText(root, 'CODE_OF_CONDUCT.md', (s) => s.split('Contributor Covenant').join('Our Rules'))],
+  ['缺少 .editorconfig（规则13）', 13, (root) => fs.unlinkSync(path.join(root, '.editorconfig'))],
+  ['.gitattributes 没有 eol=lf（规则13）', 13, (root) => write(root, '.gitattributes', '* text=auto\n*.png binary\n')],
+  ['Issue 允许空白模板（规则13）', 13, (root) => editText(root, '.github/ISSUE_TEMPLATE/config.yml', (s) => s.replace('blank_issues_enabled: false', 'blank_issues_enabled: true'))],
+  ['README 没链接安全策略（规则13）', 13, (root) => editText(root, 'README.en.md', (s) => s.split('SECURITY.md').join('security policy'))],
+  ['package.json 缺 engines（规则13）', 13, (root) => editJson(root, 'package.json', (p) => { delete p.engines; })],
+  ['package.json 的 engines 与 CI 不一致（规则13）', 13, (root) => editJson(root, 'package.json', (p) => { p.engines.node = '>=18'; })],
+  ['package.json 缺 repository（规则13）', 13, (root) => editJson(root, 'package.json', (p) => { delete p.repository; })],
+  ['package.json 的 license 不是 MIT（规则13）', 13, (root) => editJson(root, 'package.json', (p) => { p.license = 'ISC'; })],
+  ['.editorconfig 会进小程序包（规则13）', 13, (root) => editJson(root, 'project.config.json', (c) => { c.packOptions.ignore = c.packOptions.ignore.filter((x) => x.value !== '.editorconfig'); })],
+  ['md 文件会进小程序包（规则13）', 13, (root) => editJson(root, 'project.config.json', (c) => { c.packOptions.ignore = c.packOptions.ignore.filter((x) => x.value !== '.md'); })]
 ];
 
 for (const [name, id, mutate] of BAD) {
@@ -115,7 +146,8 @@ test('规则 6：在真实 git 仓库里用 git check-ignore 校验 utils/config
 
 test('排除范围：README、test、.kiro、utils/qrcode.js 里的敏感字样不报错', () => {
   const root = makeGood();
-  write(root, 'README.md', 'AppSecret hy3 13812345678');
+  // 追加而不是覆盖：README 本身要满足规则 13
+  fs.appendFileSync(path.join(root, 'README.md'), '\nAppSecret hy3 13812345678\n');
   write(root, 'test/x.js', "const AppSecret = 1; 'hy3'");
   write(root, '.kiro/specs/a.md', 'secret');
   write(root, 'utils/qrcode.js', "// secret a@b.com hy3\n");

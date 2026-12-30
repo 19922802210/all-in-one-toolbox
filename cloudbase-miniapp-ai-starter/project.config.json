@@ -21,6 +21,10 @@
       { "type": "file", "value": "eslint.config.js" },
       { "type": "file", "value": "package.json" },
       { "type": "file", "value": "package-lock.json" },
+      { "type": "file", "value": ".editorconfig" },
+      { "type": "file", "value": ".gitattributes" },
+      { "type": "file", "value": ".gitignore" },
+      { "type": "file", "value": "LICENSE" },
       { "type": "suffix", "value": ".md" }
     ]
   }

@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+### 第三轮 / Round 3
+
+- 开源标配：新增 `SECURITY.md`（中英，Private vulnerability reporting 与占位联系方式）、`CODE_OF_CONDUCT.md`（Contributor Covenant 2.1 全文与官方中文译本，CC BY 4.0）、`.editorconfig`、`.gitattributes`、Issue 模板 `config.yml`；`package.json` 补全元数据与 `engines`；README 加徽章、语言切换、安全与行为准则两节；`check.js` 新增规则 13。 / Community files: SECURITY.md, CODE_OF_CONDUCT.md (Contributor Covenant 2.1), .editorconfig, .gitattributes, issue template config, package.json metadata and engines, README badges and sections, and check rule 13.
+- JSON：去 BOM、提示重复键、错误位置按字符计并给出具体原因和附近原文、Tab 缩进；格式化按原文保留大整数和重复键。 / JSON: strips the BOM, reports duplicate keys, gives precise error positions with specific reasons and nearby text, adds tab indentation, and keeps big integers and duplicate keys as written.
+- Base64：URL 安全编码与解码、错误原因细分、二进制按十六进制显示。 / Base64: URL-safe encoding and decoding, specific error reasons, hex view for binary data.
+- 时间戳：识别微秒、纳秒，换算向下取整不经过浮点；ISO 时间（含小数秒和时区）可以贴回。 / Timestamp: microseconds and nanoseconds, truncation without floating point, and ISO times with fractions and offsets can be pasted back.
+- 大小写新增大驼峰并改进拆词；字数按字素计数并统计 UTF-8 字节；去重排序末尾换行不算一行、数字按大小排序；二维码按字节数预检容量。 / Case: PascalCase and better word splitting. Word count: grapheme counting and UTF-8 bytes. Lines: trailing newline ignored, numeric sort. QR code: byte-based capacity check.
+- 写入画廊失败的本机图片文件在不再显示后删除，来不及删的下次启动清理（R17）。 / Image files that could not be added to the gallery are deleted once no longer shown, or on next launch (R17).
+- 备份恢复后演示图照常显示（R18）。 / Demo images show again after restoring a backup (R18).
+- 测试 380 → 437 项。 / Tests: 380 → 437.
+
 ### 第二轮 / Round 2
 
 - 备份导入改为事务式：新数据先写入临时键并逐项读回核对，写提交日志后才替换原数据；暂存失败时原数据不变，替换途中被中断会在下次启动时补完。 / Backup import is now staged and verified before commit; an interrupted import is completed on next launch.
