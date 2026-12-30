@@ -52,7 +52,9 @@ module.exports = {
     morning: 'Good morning', noon: 'Good afternoon', afternoon: 'Good afternoon', evening: 'Good evening',
     weekday: '{d}', weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     div1: '1000000000', unit1: '{n}B', digits1: '2', div2: '1000000', unit2: '{n}M', digits2: '1', div3: '1000', unit3: '{n}K', digits3: '1',
-    base64Invalid: 'Not valid Base64 text'
+    base64Invalid: 'Not valid Base64 text',
+    base64BadChar: 'it contains "{c}", which is not allowed in Base64 (character {n})', base64Mixed: 'it mixes the standard alphabet (+ /) with the URL-safe one (- _)', base64PadPos: '= can only appear at the end, at most twice',
+    base64PadLen: 'with = padding the length must be a multiple of 4. A character may have been lost or added when copying', base64Len: 'the length is wrong (without =, it leaves a remainder of 1 when divided by 4). A character may have been lost when copying', base64NotUtf8: 'the decoded data is not UTF-8 text'
   },
   menu: { cancel: 'Cancel' }
 };

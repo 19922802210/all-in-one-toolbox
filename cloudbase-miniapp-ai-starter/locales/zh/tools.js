@@ -44,9 +44,9 @@ module.exports = {
     badAt: '这段文本不是有效的 URL 编码：第 {n} 个字符「{frag}」处，{why}', whyHex: '% 后面应该是两位十六进制数', whyUtf8: '这组 %XX 拼不成合法的 UTF-8 文字'
   },
   tool_base64: {
-    inputLabel: '输入文本', placeholder: '例如 你好，世界 或 5L2g5aW9', hint: '支持中文和表情（UTF-8），解码时可粘贴带换行的 Base64', encode: '编码', decode: '解码',
+    inputLabel: '输入文本', placeholder: '例如 你好，世界 或 5L2g5aW9', hint: '支持中文和表情（UTF-8）。解码时可粘贴带换行的 Base64，标准写法和 URL 安全写法（- _）都认，末尾的 = 可以省略，data:...;base64, 前缀会自动去掉', encode: '编码', encodeUrl: '编码（URL 安全）', decode: '解码',
     noResult: '还没有可用的结果', copyEmpty: '还没有可复制的结果，请先编码或解码', empty: '请先输入要处理的文本',
-    badBase64: '解码失败：Base64 只能包含字母、数字、+、/，末尾可有 =；也可能原文是图片等二进制数据，不是 UTF-8 文字', badUtf8: '解码后不是有效的 UTF-8 文字，可能原文是图片或其他二进制数据'
+    decodeFailed: '解码失败：{why}', noteText: '共 {n} 字节，按 UTF-8 解码', noteBinary: '解码结果不是 UTF-8 文字（可能是图片等二进制数据），已按十六进制显示，共 {n} 字节', noteCut: '，只显示前 {max} 字节'
   },
   tool_password: {
     length: '长度：{n} 位', lengthPre: '长度：', lengthPost: ' 位', include: '包含', hint: '每个选中的类型至少出现一次。易混淆字符指 O 0 o I l 1 |', generate: '生成密码', resultLabel: '结果（长按可选中）', strength: '强度：',

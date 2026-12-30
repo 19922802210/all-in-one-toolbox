@@ -44,9 +44,9 @@ module.exports = {
     badAt: 'This is not valid URL encoding: at character {n} ("{frag}"), {why}', whyHex: '% must be followed by two hex digits', whyUtf8: 'this run of %XX bytes is not valid UTF-8 text'
   },
   tool_base64: {
-    inputLabel: 'Input text', placeholder: 'e.g. Hello, world or SGVsbG8=', hint: 'Chinese and emoji are supported (UTF-8). When decoding you can paste Base64 with line breaks', encode: 'Encode', decode: 'Decode',
+    inputLabel: 'Input text', placeholder: 'e.g. Hello, world or SGVsbG8=', hint: 'Chinese and emoji are supported (UTF-8). When decoding you can paste Base64 with line breaks. Both the standard and the URL-safe alphabet (- _) work, the trailing = is optional, and a data:...;base64, prefix is removed automatically', encode: 'Encode', encodeUrl: 'Encode (URL-safe)', decode: 'Decode',
     noResult: 'No result to use yet', copyEmpty: 'Nothing to copy yet. Encode or decode first', empty: 'Enter the text to process first',
-    badBase64: 'Decoding failed. Base64 can only contain letters, digits, + and /, optionally ending with =. The original may also be binary data such as an image, not UTF-8 text', badUtf8: 'The decoded data is not valid UTF-8 text. The original may be an image or other binary data'
+    decodeFailed: 'Decoding failed: {why}', noteText: 'Decoded as UTF-8. Byte count: {n}', noteBinary: 'The result is not UTF-8 text (it may be binary data such as an image), so it is shown as hex. Byte count: {n}', noteCut: '. Only the first {max} bytes are shown'
   },
   tool_password: {
     length: 'Length: {n}', lengthPre: 'Length: ', lengthPost: ' characters', include: 'Include', hint: 'Every selected type appears at least once. Ambiguous characters are O 0 o I l 1 |', generate: 'Generate password', resultLabel: 'Result (long press to select)', strength: 'Strength: ',

@@ -52,7 +52,9 @@ module.exports = {
     morning: '早上好', noon: '中午好', afternoon: '下午好', evening: '晚上好',
     weekday: '星期{d}', weekdays: ['日', '一', '二', '三', '四', '五', '六'],
     div1: '100000000', unit1: '{n} 亿', digits1: '2', div2: '10000', unit2: '{n} 万', digits2: '1', div3: '0', unit3: '{n}', digits3: '0',
-    base64Invalid: '不是有效的 Base64 文本'
+    base64Invalid: '不是有效的 Base64 文本',
+    base64BadChar: '含有 Base64 不允许的字符「{c}」（第 {n} 个字符）', base64Mixed: '标准写法（+ /）和 URL 安全写法（- _）混在了一起', base64PadPos: '= 只能出现在末尾，而且最多两个',
+    base64PadLen: '带 = 填充时总长度应是 4 的倍数，可能复制时少了或多了字符', base64Len: '长度不对（去掉 = 后长度除以 4 余 1），可能复制时少了字符', base64NotUtf8: '解码出的内容不是 UTF-8 文字'
   },
   menu: { cancel: '取消' }
 };

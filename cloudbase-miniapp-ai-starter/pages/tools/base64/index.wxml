@@ -6,6 +6,7 @@
       <view class="hint">{{t.hint}}</view>
       <view class="acts">
         <button class="btn" bindtap="onEncode">{{t.encode}}</button>
+        <button class="btn ghost" bindtap="onEncodeUrl">{{t.encodeUrl}}</button>
         <button class="btn" bindtap="onDecode">{{t.decode}}</button>
         <button class="btn ghost" bindtap="onClear">{{t.clear}}</button>
       </view>
@@ -15,6 +16,7 @@
     <view class="card" wx:if="{{output}}">
       <view class="lab">{{t.result}}</view>
       <text class="out mono" user-select>{{output}}</text>
+      <view class="note" wx:if="{{note}}">{{note}}</view>
       <view class="acts">
         <button class="btn" bindtap="onCopy">{{t.copyResult}}</button>
         <button class="btn ghost" bindtap="onUseOutput">{{t.useOutput}}</button>
