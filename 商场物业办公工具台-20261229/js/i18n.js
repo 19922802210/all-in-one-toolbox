@@ -28,7 +28,7 @@
     ['theme.auto', '跟随系统', 'System'],
     ['theme.light', '浅色', 'Light'],
     ['theme.dark', '深色', 'Dark'],
-    ['theme.btn', '主题:{name}', 'Theme: {name}'],
+    ['theme.pre', '主题:', 'Theme: '],
     ['theme.aria', '切换主题,当前:{name}', 'Switch theme, current: {name}'],
     ['theme.ariaAuto', '切换主题,当前:{name}({mode})', 'Switch theme, current: {name} ({mode})'],
     ['theme.title', '点击切换:跟随系统 → 浅色 → 深色', 'Click to cycle: System → Light → Dark'],

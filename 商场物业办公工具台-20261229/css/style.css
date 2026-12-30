@@ -187,6 +187,10 @@ table.tbl { border-collapse: collapse; width: 100%; }
   :root { --gutter: 12px; }
   .topbar { position: static; flex-wrap: wrap; gap: var(--sp-2); }
   .brand { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* 顶栏有主题和语言两个按钮:窄屏上名称允许折成两行(英文名较长),主题按钮只显示图标和当前主题 */
+  .brand { white-space: normal; font-size: 15px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #theme-btn .theme-pre { display: none; }
+  #theme-btn::before { content: "◐"; margin-right: 6px; }
   .nav { order: 3; flex: 1 0 100%; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--sp-1); }
   .nav a { flex: 0 0 auto; }
   .grid { grid-template-columns: minmax(0, 1fr); }

@@ -48,7 +48,9 @@
     document.documentElement.setAttribute('data-theme', resolved);
     var b = document.getElementById('theme-btn');
     var name = t('theme.' + p);
-    b.textContent = t('theme.btn', { name: name });
+    // "主题:" 前缀单独一段:窄屏上隐藏前缀、改用图标(css),按钮文字仍是完整的"主题:浅色"
+    PMUI.clear(b).appendChild(h('span', { class: 'theme-pre' }, t('theme.pre')));
+    b.appendChild(document.createTextNode(name));
     b.setAttribute('aria-label', p === 'auto' ? t('theme.ariaAuto', { name: name, mode: t('theme.' + resolved) }) : t('theme.aria', { name: name }));
     b.title = t('theme.title');
   }
