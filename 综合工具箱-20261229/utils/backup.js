@@ -183,11 +183,62 @@ function rescueText(snapshot) {
   }
 }
 
-// 覆盖写入；任一步失败回滚到原数据，并核对回滚是否完整。
-// 返回 { ok:true } 或 { ok:false, error, rolledBack, lost?, rescue? }
+// ---- 导入的暂存与提交（2026-12 第二轮，L13）----
+// 小程序 storage 没有事务，也没有改名操作。做法：
+// 1. 暂存：新数据先逐键写到 `imp~<键>`，原数据不动。任一键写失败就删掉暂存，原数据原样保留。
+// 2. 校验：逐键读回暂存，和要写的内容逐字比对，不一致同样放弃。
+// 3. 提交：写提交日志 `imp~journal`（列出新数据的全部键），然后删掉不再需要的旧键，
+//    再逐键「删旧值 → 写新值 → 删暂存」。日志写成之后，即使小程序在中途被杀，
+//    下次启动 recoverImport() 也能凭暂存把导入做完，不会停在半套数据上。
+// 4. 提交途中写失败（空间不足）：删掉暂存和日志，用内存快照写回原数据并核对，写不全时给出救援备份。
+// 代价：暂存阶段要多占一份「新数据」大小的空间，空间不够时直接放弃导入并提示，原数据不受影响。
+const STAGE = 'imp~';
+const JOURNAL = STAGE + 'journal';
+const isStageKey = (k) => k.indexOf(STAGE) === 0;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// 把提交日志里列出的导入做完（幂等，可重复执行）。返回 { ok, failed: [键] }
+function finishCommit(storage, keys) {
+  const keep = new Set(keys);
+  storage.allKeys().filter((k) => !isStageKey(k) && !keep.has(k)).forEach((k) => storage.remove(k));
+  const failed = [];
+  keys.forEach((k) => {
+    const staged = storage.get(STAGE + k, undefined);
+    if (staged === undefined) return; // 已经搬过了
+    storage.remove(k);
+    if (!storage.set(k, staged).ok) { failed.push(k); return; }
+    storage.remove(STAGE + k);
+  });
+  if (failed.length) return { ok: false, failed };
+  storage.remove(JOURNAL);
+  return { ok: true, failed };
+}
+
+const dropStage = (storage) => storage.allKeys().filter(isStageKey).forEach((k) => storage.remove(k));
+
+// 启动时调用：处理上次被中断的导入。
+// 有提交日志：凭暂存把导入做完；没有日志只有暂存：说明在暂存阶段被中断，删掉暂存，原数据本来就没动。
+// 返回 { action: 'none' | 'cleaned' | 'resumed' | 'resume-failed', failed? }
+function recoverImport(storage) {
+  const keys = storage.allKeys();
+  if (!keys.some(isStageKey)) return { action: 'none' };
+  const journal = storage.get(JOURNAL, null);
+  if (journal && Array.isArray(journal.keys) && journal.keys.every((k) => typeof k === 'string' && !isStageKey(k))) {
+    const res = finishCommit(storage, journal.keys);
+    return res.ok ? { action: 'resumed' } : { action: 'resume-failed', failed: res.failed };
+  }
+  dropStage(storage);
+  return { action: 'cleaned' };
+}
+
+// 覆盖导入。返回 { ok:true } 或 { ok:false, error, rolledBack, untouched?, lost?, rescue? }
+// untouched=true 表示失败发生在暂存阶段，原数据一个键都没动过
 function applyBackup(storage, backup) {
   const check = validateBackup(backup);
   if (!check.ok) return { ok: false, error: check.errors.join('；') };
+  // 上次被中断的导入先收尾（能做完就做完），剩下的暂存清掉，免得混进本次
+  recoverImport(storage);
+  dropStage(storage);
   const snapshot = {};
   storage.allKeys().forEach((k) => { snapshot[k] = storage.get(k, null); });
   const d = check.data;
@@ -198,22 +249,45 @@ function applyBackup(storage, backup) {
   storage.listGallery().forEach((g) => { local[g.id] = g; });
   next.gallery = d.gallery.map((g) => local[g.id] || g);
   d.sessions.forEach((s) => { next['s:' + s.id] = d.messages[s.id] || []; });
-  Object.keys(d.drafts).forEach((n) => { next['draft:' + n] = d.drafts[n]; });
+  // 空草稿等于没有草稿（storage.get 会把空串当成不存在），不写
+  Object.keys(d.drafts).forEach((n) => { if (d.drafts[n] !== '') next['draft:' + n] = d.drafts[n]; });
+  const keys = Object.keys(next);
 
-  const wipe = () => storage.allKeys().forEach((k) => storage.remove(k));
-  wipe();
-  for (const key of Object.keys(next)) {
-    const res = storage.set(key, next[key]);
+  // 1. 暂存
+  for (const key of keys) {
+    const res = storage.set(STAGE + key, next[key]);
     if (!res.ok) {
-      wipe();
-      const lost = Object.keys(snapshot).filter((k) => !storage.set(k, snapshot[k]).ok);
-      // 清不掉的新数据键也算回滚不完整
-      const extra = storage.allKeys().filter((k) => !(k in snapshot));
-      if (!lost.length && !extra.length) return { ok: false, error: res.message, rolledBack: true };
-      return { ok: false, error: res.message, rolledBack: false, lost: lost.concat(extra), rescue: rescueText(snapshot) };
+      dropStage(storage);
+      const error = res.code === 'E_STORAGE'
+        ? '存储空间不足：导入时要临时多占一份备份大小的空间。原数据没有改动，可先到「设置」清理画廊或历史后再试'
+        : res.message;
+      return { ok: false, error, rolledBack: true, untouched: true };
     }
   }
-  return { ok: true };
+  // 2. 读回比对
+  const bad = keys.find((k) => !same(storage.get(STAGE + k, null), next[k]));
+  if (bad) {
+    dropStage(storage);
+    return { ok: false, error: `暂存的数据读回来不一致（${bad}），已放弃导入。原数据没有改动`, rolledBack: true, untouched: true };
+  }
+  // 3. 提交
+  const j = storage.set(JOURNAL, { v: 1, ts: Date.now(), keys });
+  if (!j.ok) {
+    dropStage(storage);
+    return { ok: false, error: j.message, rolledBack: true, untouched: true };
+  }
+  const done = finishCommit(storage, keys);
+  if (done.ok) return { ok: true };
+
+  // 4. 提交途中失败：放弃本次导入，写回原数据并核对
+  dropStage(storage);
+  storage.allKeys().forEach((k) => storage.remove(k));
+  const lost = Object.keys(snapshot).filter((k) => !storage.set(k, snapshot[k]).ok);
+  // 清不掉的新数据键也算回滚不完整
+  const extra = storage.allKeys().filter((k) => !(k in snapshot));
+  const error = '存储空间不足，写入新数据时失败';
+  if (!lost.length && !extra.length) return { ok: false, error, rolledBack: true };
+  return { ok: false, error, rolledBack: false, lost: lost.concat(extra), rescue: rescueText(snapshot) };
 }
 
 // 写成文件并分享到聊天（如文件传输助手）。不支持时返回 ok:false，页面改用复制
@@ -250,4 +324,4 @@ function readFromChosenFile() {
   });
 }
 
-module.exports = { buildBackup, validateBackup, applyBackup, exportToFile, readFromChosenFile };
+module.exports = { buildBackup, validateBackup, applyBackup, recoverImport, exportToFile, readFromChosenFile };

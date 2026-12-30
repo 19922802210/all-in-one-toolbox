@@ -132,11 +132,10 @@ test('备份回滚：写回也失败时如实报告并给出原数据备份文�
   const dst = filled();
   const good = goodBackup();
   let failing = false;
-  let n = 0;
   const broken = createStorage(Object.assign({}, dst.adapter, {
     set: (k, v) => {
-      n += 1;
-      if (n === 2) failing = true; // 导入写到第 2 个键时空间满了，之后写回也一直失败
+      // 暂存与提交日志都写成了，提交阶段写正式键时空间满了，之后写回也一直失败（第二轮起暂存阶段失败不会动原数据）
+      if (dst.map.has('dl:imp~journal') && !k.startsWith('dl:imp~')) failing = true;
       if (failing && k !== 'dl:settings') throw new Error('full');
       dst.adapter.set(k, v);
     }
