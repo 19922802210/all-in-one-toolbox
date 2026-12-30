@@ -23,18 +23,18 @@ module.exports = {
     noteSep: '；', bomRemoved: '已去掉开头看不见的 BOM 字符（U+FEFF）', duplicates: '有 {n} 处重复的键：{list}{more}，已全部原样保留；很多程序读取时只保留最后一个', dupItem: '「{k}」（第 {line} 行）', dupSep: '、', dupMore: ' 等', unsafeNumber: '含超出 JS 精度的数字，已按原文保留'
   },
   tool_wordcount: {
-    placeholder: '在这里输入或粘贴文字，下面实时统计', emptyHint: '还没有内容，下面的数字都是 0', hint: '字符数按字计，一个表情算 1 个；英文词包含数字和 don\'t 这类写法',
+    placeholder: '在这里输入或粘贴文字，下面实时统计', emptyHint: '还没有内容，下面的数字都是 0', hint: '字符数按看到的字计，组合表情（如 👨‍👩‍👧）、国旗、带声调的字母都算 1 个；末尾的一个换行不另算一行；英文词包含数字、带重音的字母和 don\'t 这类写法',
     copyStats: '复制统计结果', copyEmpty: '请先输入要统计的文字', copied: '已复制统计结果', inputLabel: '输入文字',
-    chars: '字符数', charsNoSpace: '不含空格', cjk: '中文字', words: '英文词', lines: '行数', paragraphs: '段落数'
+    chars: '字符数', charsNoSpace: '不含空格', cjk: '中文字', words: '英文词', lines: '行数', paragraphs: '段落数', bytes: 'UTF-8 字节'
   },
   tool_textlines: {
-    inputLabel: '每行一条', placeholder: '每行写一条，例如客户名单', hint: '中文按拼音排序', run: '开始处理', emptyOut: '处理后没有剩下内容', copyEmpty: '还没有可复制的结果，请先点「开始处理」',
+    inputLabel: '每行一条', placeholder: '每行写一条，例如客户名单', hint: '中文按拼音排序，数字按大小（第2条 排在 第10条 前面）；末尾的一个换行不算一行', run: '开始处理', emptyOut: '处理后没有剩下内容', copyEmpty: '还没有可复制的结果，请先点「开始处理」',
     optTrim: '去首尾空格', optRemoveEmpty: '去空行', optDedupe: '去重（保留首次出现）', optIgnoreCase: '去重忽略大小写', sortNone: '不排序', sortAsc: '正序', sortDesc: '倒序',
     note: '处理前 {before} 行，处理后 {after} 行，去掉 {removed} 行', empty: '请先输入要处理的文本，每行一条'
   },
   tool_case: {
-    inputLabel: '输入文字', placeholder: '例如 hello world 或 getUserName', modeLabel: '转换方式', run: '转换', hint: '驼峰、下划线、短横线会逐行处理；中文不受影响', copyEmpty: '还没有可复制的结果，请先点「转换」',
-    upper: '全大写', lower: '全小写', title: '首字母大写', camel: '驼峰', snake: '下划线', kebab: '短横线', empty: '请先输入要转换的文字', noMode: '请选择一种转换方式'
+    inputLabel: '输入文字', placeholder: '例如 hello world 或 getUserName', modeLabel: '转换方式', run: '转换', hint: '驼峰、下划线、短横线会逐行处理；字母和数字以外的字符（空格、_ - . / 标点、表情）都当作分隔符，中文按文字保留', copyEmpty: '还没有可复制的结果，请先点「转换」',
+    upper: '全大写', lower: '全小写', title: '首字母大写', camel: '小驼峰', pascal: '大驼峰', snake: '下划线', kebab: '短横线', empty: '请先输入要转换的文字', noMode: '请选择一种转换方式', noWords: '没有可转换的字母或数字（命名风格只保留文字和数字，符号会被去掉）'
   },
   tool_url: {
     inputLabel: '输入文本', placeholder: '例如 https://example.com/搜索?q=张三', modeLabel: '模式', hint: '参数值模式用于 ?a=这里 的内容；整条网址模式只转义中文和空格等', encode: '编码', decode: '解码',
@@ -74,7 +74,7 @@ module.exports = {
   tool_qrcode: {
     inputLabel: '二维码内容', placeholder: '网址、文字、电话都可以，支持中文', levelLabel: '纠错等级', hint: '等级越高越耐脏污，但图案越密；一般选 M', make: '生成二维码', save: '保存到相册', copyContent: '复制内容',
     emptyHint: '生成后在这里显示二维码，可保存到相册', levelL: 'L 约 7%', levelM: 'M 约 15%', levelQ: 'Q 约 25%', levelH: 'H 约 30%',
-    long: '内容有 {n} 个字符，超过 {max}，二维码会非常密，手机可能扫不出来，建议缩短', empty: '请先输入要生成二维码的内容', tooLong: '内容太长，装不下这个纠错等级。请缩短内容，或把纠错等级调低（L 容量最大）',
+    long: '内容有 {n} 个字符，超过 {max}，二维码会非常密，手机可能扫不出来，建议缩短', empty: '请先输入要生成二维码的内容', tooLong: '内容太长：约 {n} 字节，超过 {lv} 级的容量（最多约 {max} 字节，一个汉字占 3 字节）。请缩短内容，或把纠错等级调低（L 容量最大）', genFailed: '生成失败：{msg}',
     noCanvas: '没有找到画布', canvasNotReady: '画布没有准备好，请稍后再点一次', info: '版本 {v}，{s} × {s} 格', makeFirst: '请先生成二维码', saved: '已保存到相册', permTitle: '需要相册权限', permBody: '保存二维码需要「添加到相册」的权限，请在设置里允许后再试。', goSettings: '去设置', saveFailed: '保存失败，请重试',
     copyEmpty: '还没有内容可复制', contentCopied: '已复制内容'
   }

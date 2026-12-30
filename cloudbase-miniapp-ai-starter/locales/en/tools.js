@@ -23,18 +23,18 @@ module.exports = {
     noteSep: '. ', bomRemoved: 'Removed the invisible BOM character (U+FEFF) at the start', duplicates: '{n} duplicate keys: {list}{more}. All are kept as written, but many programs only keep the last one', dupItem: '"{k}" (line {line})', dupSep: ', ', dupMore: ' and more', unsafeNumber: 'Contains numbers beyond JavaScript precision, kept as written'
   },
   tool_wordcount: {
-    placeholder: 'Type or paste text here. Counts update below', emptyHint: 'Nothing yet. All numbers below are 0', hint: 'Characters are counted one by one, an emoji counts as 1. English words include numbers and forms like don\'t',
+    placeholder: 'Type or paste text here. Counts update below', emptyHint: 'Nothing yet. All numbers below are 0', hint: 'Characters are counted as you see them: combined emoji (like 👨‍👩‍👧), flags and accented letters each count as 1. A single line break at the end does not start a new line. English words include numbers, accented letters and forms like don\'t',
     copyStats: 'Copy stats', copyEmpty: 'Enter some text to count first', copied: 'Stats copied', inputLabel: 'Input text',
-    chars: 'Characters', charsNoSpace: 'Without spaces', cjk: 'Chinese characters', words: 'English words', lines: 'Lines', paragraphs: 'Paragraphs'
+    chars: 'Characters', charsNoSpace: 'Without spaces', cjk: 'Chinese characters', words: 'English words', lines: 'Lines', paragraphs: 'Paragraphs', bytes: 'UTF-8 bytes'
   },
   tool_textlines: {
-    inputLabel: 'One item per line', placeholder: 'One item per line, e.g. a customer list', hint: 'Chinese is sorted by pinyin', run: 'Process', emptyOut: 'Nothing left after processing', copyEmpty: 'Nothing to copy yet. Tap "Process" first',
+    inputLabel: 'One item per line', placeholder: 'One item per line, e.g. a customer list', hint: 'Chinese is sorted by pinyin and numbers by value (item2 comes before item10). A single line break at the end does not count as a line', run: 'Process', emptyOut: 'Nothing left after processing', copyEmpty: 'Nothing to copy yet. Tap "Process" first',
     optTrim: 'Trim spaces', optRemoveEmpty: 'Remove empty lines', optDedupe: 'Remove duplicates (keep the first)', optIgnoreCase: 'Ignore case when deduping', sortNone: 'No sorting', sortAsc: 'Ascending', sortDesc: 'Descending',
     note: '{before} lines before, {after} after, {removed} removed', empty: 'Enter the text to process first, one item per line'
   },
   tool_case: {
-    inputLabel: 'Input text', placeholder: 'e.g. hello world or getUserName', modeLabel: 'Convert to', run: 'Convert', hint: 'Camel, snake and kebab case are applied line by line. Chinese is not affected', copyEmpty: 'Nothing to copy yet. Tap "Convert" first',
-    upper: 'UPPERCASE', lower: 'lowercase', title: 'Title Case', camel: 'camelCase', snake: 'snake_case', kebab: 'kebab-case', empty: 'Enter the text to convert first', noMode: 'Pick a conversion'
+    inputLabel: 'Input text', placeholder: 'e.g. hello world or getUserName', modeLabel: 'Convert to', run: 'Convert', hint: 'Camel, Pascal, snake and kebab case are applied line by line. Anything other than letters and digits (spaces, _ - . /, punctuation, emoji) separates words. Chinese characters are kept as words', copyEmpty: 'Nothing to copy yet. Tap "Convert" first',
+    upper: 'UPPERCASE', lower: 'lowercase', title: 'Title Case', camel: 'camelCase', pascal: 'PascalCase', snake: 'snake_case', kebab: 'kebab-case', empty: 'Enter the text to convert first', noMode: 'Pick a conversion', noWords: 'There are no letters or digits to convert. Naming styles keep only letters and digits and drop symbols'
   },
   tool_url: {
     inputLabel: 'Input text', placeholder: 'e.g. https://example.com/search?q=Zhang San', modeLabel: 'Mode', hint: 'Parameter mode is for the value in ?a=here. Full URL mode only escapes Chinese characters, spaces and similar', encode: 'Encode', decode: 'Decode',
@@ -74,7 +74,7 @@ module.exports = {
   tool_qrcode: {
     inputLabel: 'QR code content', placeholder: 'A URL, text or phone number. Chinese is supported', levelLabel: 'Error correction', hint: 'Higher levels survive more smudges but make a denser pattern. M is usually fine', make: 'Make QR code', save: 'Save to album', copyContent: 'Copy content',
     emptyHint: 'The QR code shows here once generated, and can be saved to your album', levelL: 'L about 7%', levelM: 'M about 15%', levelQ: 'Q about 25%', levelH: 'H about 30%',
-    long: 'The content has {n} characters, over {max}. The QR code will be very dense and may not scan. Consider shortening it', empty: 'Enter the content for the QR code first', tooLong: 'The content is too long for this error correction level. Shorten it or lower the level (L holds the most)',
+    long: 'The content has {n} characters, over {max}. The QR code will be very dense and may not scan. Consider shortening it', empty: 'Enter the content for the QR code first', tooLong: 'The content is too long: about {n} bytes, more than level {lv} can hold (about {max} bytes; a Chinese character takes 3 bytes). Shorten it or lower the level (L holds the most)', genFailed: 'Could not generate the QR code: {msg}',
     noCanvas: 'Canvas not found', canvasNotReady: 'The canvas is not ready. Please tap again in a moment', info: 'Version {v}, {s} × {s} modules', makeFirst: 'Generate a QR code first', saved: 'Saved to album', permTitle: 'Album permission needed', permBody: 'Saving the QR code needs the "add to album" permission. Allow it in Settings and try again.', goSettings: 'Settings', saveFailed: 'Could not save. Please retry',
     copyEmpty: 'Nothing to copy yet', contentCopied: 'Content copied'
   }
