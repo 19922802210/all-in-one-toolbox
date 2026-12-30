@@ -117,7 +117,7 @@
     };
     $('btnDemo').onclick = function () {
       if (busy) return; busy = true;
-      items = C.mergeImport(items, demo()); persist(); render(); busy = false;
+      items = C.mergeImport(items, demo()).items; persist(); render(); busy = false;
     };
     $('list').onclick = function (e) {
       var btn = e.target.closest('button[data-act]'); if (!btn) return;
@@ -148,7 +148,7 @@
       var res = C.parseImport($('importText').value);
       if (!res.ok) { $('importErr').hidden = false; $('importErr').textContent = res.error; $('importOk').disabled = false; busy = false; return; }
       if (!res.items.length && res.skipped.length) { $('importErr').hidden = false; $('importErr').textContent = '没有可导入的有效记录(跳过 ' + res.skipped.length + ' 条)'; $('importOk').disabled = false; busy = false; return; }
-      items = C.mergeImport(items, res.items); persist(); $('dlgImport').close(); busy = false; render();
+      items = C.mergeImport(items, res.items).items; persist(); $('dlgImport').close(); busy = false; render();
       banner('已导入 ' + res.items.length + ' 条' + (res.skipped.length ? ',跳过无效 ' + res.skipped.length + ' 条(第 ' + res.skipped.map(function (s) { return s.index; }).join('、') + ' 条)' : ''), res.skipped.length > 0);
     };
     // 导出
@@ -165,7 +165,7 @@
     try { var th = localStorage.getItem('domain-cloud-ledger:theme'); if (th) document.documentElement.dataset.theme = th; else if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark'; } catch (e) {}
     var st; try { st = window.localStorage; } catch (e) { st = null; }
     store = Store.create(st);
-    items = store.load();
+    items = C.sanitizeList(store.load()).items;
     if (store.isMemory()) banner('浏览器存储不可用,数据只在本次页面内有效,请及时导出 JSON 备份。', true);
     else if (store.isCorrupt()) banner('本地数据损坏,已备份原文到 corrupt-backup 键并以空台账启动。', true);
     bind(); render();

@@ -1,4 +1,4 @@
-// 运行:node --test test/
+// 运行:node --test test/*.test.js
 const test = require('node:test'); const assert = require('assert');
 const C = require('../js/core.js'); const S = require('../js/store.js');
 
@@ -36,24 +36,25 @@ test('导出后可重新导入,坏条目被跳过', () => {
   const bad = C.parseImport(JSON.stringify([a, { kind: 'x' }]));
   assert.strictEqual(bad.items.length, 1); assert.strictEqual(bad.skipped.length, 1);
   assert(!C.parseImport('{oops').ok); assert(!C.parseImport('{"a":1}').ok);
+  // 评审修复(重复导入翻倍):完全相同的条目再导入应跳过
   const merged = C.mergeImport([a], [a]);
-  assert.strictEqual(merged.length, 2); assert.notStrictEqual(merged[0].id, merged[1].id);
+  assert.strictEqual(merged.items.length, 1); assert.strictEqual(merged.same, 1);
 });
 
 test('排序:到期升序,未设置排最后', () => {
   const mk = (n, d) => C.normalize({ kind: 'domain', name: n, expireDate: d }).item;
-  const out = C.filterSort([mk('c', ''), mk('b', '2027-01-01'), mk('a', '2026-12-30')], {});
-  assert.deepStrictEqual(out.map(x => x.name), ['a', 'b', 'c']);
+  const out = C.filterSort([mk('c.example.com', ''), mk('b.example.com', '2027-01-01'), mk('a.example.com', '2026-12-30')], {});
+  assert.deepStrictEqual(out.map(x => x.name), ['a.example.com', 'b.example.com', 'c.example.com']);
   assert.strictEqual(C.filterSort([mk('c.example.com', '')], { q: 'EXAMPLE' }).length, 1);
 });
 
 test('汇总:30/90 天与年度估算(跨年)', () => {
   const T = '2026-12-29';
   const items = [
-    C.normalize({ kind: 'domain', name: 'a', expireDate: '2027-01-10', price: 60 }).item,       // 12天
+    C.normalize({ kind: 'domain', name: 'a.example.com', expireDate: '2027-01-10', price: 60 }).item,       // 12天
     C.normalize({ kind: 'cloud', name: 'b', cycle: 'month', price: 10, expireDate: '2027-02-20' }).item, // 53天
     C.normalize({ kind: 'cloud', name: 'c', cycle: 'year', price: 100, expireDate: '2027-06-01' }).item, // >90
-    C.normalize({ kind: 'domain', name: 'd', expireDate: '2026-12-01', price: 999 }).item        // 已过期不计费
+    C.normalize({ kind: 'domain', name: 'd.example.com', expireDate: '2026-12-01', price: 999 }).item        // 已过期不计费
   ];
   const s = C.summary(items, T);
   assert.strictEqual(s.within30.length, 1); assert.strictEqual(s.within90.length, 2);
