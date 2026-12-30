@@ -92,7 +92,7 @@ test('JSON：空输入与非法输入给出行列', () => {
   assert.strictEqual(single.line, 1);
   assert.strictEqual(single.column, 2);
   assert.match(single.message, /双引号/);
-  assert.match(J.run('{"a":1,}').message, /双引号|意外/);
+  assert.match(J.run('{"a":1,}').message, /多了一个逗号/); // 第三轮：尾逗号单独提示并指向逗号本身
   assert.match(J.run('[1,2').message, /文本意外结束/);
   assert.match(J.run('{"a":1} x').message, /已经结束/);
   assert.match(J.run('{"a":"b').message, /引号/);

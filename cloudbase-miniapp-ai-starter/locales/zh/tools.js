@@ -12,13 +12,15 @@ module.exports = {
     emptyDate: '请先输入日期时间', badFormat: '格式不对，请写成 2025-01-02 03:04:05（时间可省略）', notExist: '这个日期时间不存在，请检查月份、日期和时分秒'
   },
   tool_json: {
-    inputLabel: '输入 JSON', placeholder: '在这里粘贴 JSON 文本', indent2: '缩进 2 空格', indent4: '缩进 4 空格', format: '格式化', minify: '压缩', check: '校验',
-    hint: '超过 16 位的整数在格式化后精度可能丢失', noResult: '还没有可用的结果', copyEmpty: '还没有可复制的结果，请先格式化或压缩',
-    empty: '请先输入或粘贴 JSON', position: '第 {line} 行第 {col} 列：{reason}', invalid: '这段文本不是合法的 JSON', valid: 'JSON 合法', minified: '已压缩', formatted: '已格式化',
+    inputLabel: '输入 JSON', placeholder: '在这里粘贴 JSON 文本', indent2: '缩进 2 空格', indent4: '缩进 4 空格', indentTab: '缩进 Tab', format: '格式化', minify: '压缩', check: '校验',
+    hint: '数字和字符串按原文保留，超过 16 位的大整数不会丢精度，重复的键也不会被合并（会提示）；开头的 BOM 会自动去掉', noResult: '还没有可用的结果', copyEmpty: '还没有可复制的结果，请先格式化或压缩',
+    empty: '请先输入或粘贴 JSON', position: '第 {line} 行第 {col} 列：{reason}。附近原文：{near}', invalid: '这段文本不是合法的 JSON', valid: 'JSON 合法', minified: '已压缩', formatted: '已格式化',
     sumArray: '（数组，{n} 项）', sumObject: '（对象，{n} 个属性）', sumValue: '（单个值）',
     unexpectedEnd: '文本意外结束', unexpectedChar: '出现了意外的字符「{c}」',
-    errUnicode: '\\u 后面需要 4 位十六进制数', errEscape: '不认识的转义写法', errControl: '字符串里不能直接换行或写控制字符', errStringEnd: '字符串没有结束的引号', errNumber: '数字写法不对', errDepth: '嵌套层数太多',
-    errKeyQuote: '对象的属性名必须用双引号括起来，{d}', errColon: '属性名后面需要冒号「:」，{d}', errCommaObj: '这里需要逗号「,」或右花括号「}」，{d}', errCommaArr: '这里需要逗号「,」或右方括号「]」，{d}', errTrailing: '内容在这里应该已经结束，{d}', errParse: '无法解析'
+    errUnicode: '\\u 后面需要 4 位十六进制数', errEscape: '不认识的转义写法，反斜杠后只能是 " \\ / b f n r t u', errNewline: '字符串里不能直接换行，请写成 \\n', errControl: '字符串里不能直接写控制字符（如 Tab），请写成 \\t 等转义', errStringEnd: '字符串没有结束的引号', errNumber: '数字写法不对', errMinus: '负号后面需要数字', errLeadingZero: '数字不能以 0 开头（例如 01），需要的话写成字符串 "01"', errDecimal: '小数点后面需要数字', errDepth: '嵌套层数太多（超过 500 层）',
+    errKeyQuote: '这里需要用双引号括起来的属性名，{d}', errKeyBare: '属性名必须用双引号括起来，例如 "name"', errColon: '属性名后面需要冒号「:」，{d}', errCommaObj: '这里需要逗号「,」或右花括号「}」，{d}', errCommaArr: '这里需要逗号「,」或右方括号「]」，{d}', errTrailing: '内容在这里应该已经结束，{d}', errTrailingComma: '最后一项后面多了一个逗号「,」，请删掉', needValue: '这里需要一个值（字符串、数字、对象、数组、true、false 或 null），{d}', errParse: '无法解析',
+    expEnd: '文本意外结束，可能少了右括号或引号', expSingleQuote: 'JSON 的字符串和属性名要用双引号「"」，不能用单引号', expComment: 'JSON 不支持注释，请删掉 // 或 /* */ 注释', expFullSpace: '这里有一个全角空格，请换成普通空格或删掉', expBom: '这里有一个看不见的 BOM 字符（U+FEFF），请删掉', expCnPunct: '这里是中文标点「{c}」，JSON 要用英文标点', expNonStd: 'JSON 不支持 {w}，可以改成 null 或字符串',
+    noteSep: '；', bomRemoved: '已去掉开头看不见的 BOM 字符（U+FEFF）', duplicates: '有 {n} 处重复的键：{list}{more}，已全部原样保留；很多程序读取时只保留最后一个', dupItem: '「{k}」（第 {line} 行）', dupSep: '、', dupMore: ' 等', unsafeNumber: '含超出 JS 精度的数字，已按原文保留'
   },
   tool_wordcount: {
     placeholder: '在这里输入或粘贴文字，下面实时统计', emptyHint: '还没有内容，下面的数字都是 0', hint: '字符数按字计，一个表情算 1 个；英文词包含数字和 don\'t 这类写法',
