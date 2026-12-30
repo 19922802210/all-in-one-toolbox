@@ -13,7 +13,7 @@ try { ({ JSDOM, VirtualConsole } = require('jsdom')); } catch (e) { /* 未安装
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// 打开页面;opts.clipboard: 'ok' | 'fail' | 'none';opts.exec: execCommand 返回值;opts.theme: 预置主题
+// 打开页面;opts.clipboard: 'ok' | 'fail' | 'none';opts.exec: execCommand 返回值;opts.theme: 预置主题;opts.sysDark: 模拟系统深色(提供 matchMedia 桩)
 function open(opts = {}) {
   const errors = [], fills = [], downloads = [], copied = [];
   const vc = new VirtualConsole();
@@ -32,6 +32,10 @@ function open(opts = {}) {
       w.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,AAAA';
       w.HTMLAnchorElement.prototype.click = function () { downloads.push(this.download); };
       w.scrollTo = () => {};
+      if (opts.sysDark !== undefined) {
+        const mq = { matches: !!opts.sysDark, listeners: [], addEventListener(t, f) { mq.listeners.push(f); } };
+        w.matchMedia = () => mq; w.__mq = mq;
+      }
       if (!w.crypto || !w.crypto.getRandomValues) w.crypto = require('node:crypto').webcrypto;
       const clip = opts.clipboard || 'ok';
       if (clip !== 'none') {
@@ -51,7 +55,7 @@ function open(opts = {}) {
     select(sel, value) { const i = $(sel); i.value = value; i.dispatchEvent(new w.Event('change', { bubbles: true })); },
     check(sel, on) { const i = $(sel); i.checked = on; i.dispatchEvent(new w.Event('change', { bubbles: true })); },
     out() { const p = $('#panel pre.out'); return p ? p.textContent : ''; },
-    err() { const e = $('#panel .err'); return e ? e.textContent : ''; },
+    err() { const e = $('#panel .state-error'); return e ? e.textContent : ''; },
     btn(text) { return Array.from(d.querySelectorAll('#panel button')).find((b) => b.textContent === text); },
     close() { w.close(); }
   };
@@ -77,7 +81,8 @@ test('冒烟:11 个工具输入即算并出结果,无脚本错误', { skip }, as
   for (const [id, val, re] of cases) {
     p.go(id);
     assert.strictEqual(p.$('#nav button.on').getAttribute('aria-current'), 'page');
-    assert.match(p.$('#panel .empty').textContent, /请先输入内容/, id + ' 空状态');
+    assert.match(p.$('#panel .state.state-empty').textContent, /请先输入内容/, id + ' 空状态');
+    assert.ok(p.$('#panel .state-empty svg'), id + ' 空状态图标为内联 SVG');
     assert.ok(p.btn(id === 'qrcode' ? '复制文本' : '复制结果').disabled, id + ' 空状态下复制按钮禁用');
     p.input('#panel textarea, #panel input[type=text]', val);
     await sleep(260);
@@ -123,8 +128,18 @@ test('冒烟:错误显示与 XSS(用户输入只走 textContent)', { skip }, asy
   const p = open();
   p.go('json'); p.input('#f-input', '{"a":1,}'); await sleep(260);
   assert.match(p.err(), /第 1 行,第 7 列/);
-  assert.strictEqual(p.$('#panel .err pre').textContent, '{"a":1,}\n      ^');
+  assert.strictEqual(p.$('#panel .state-error pre').textContent, '{"a":1,}\n      ^');
+  assert.strictEqual(p.$('#panel .state-error').getAttribute('role'), 'alert');
+  assert.strictEqual(p.$('#f-input').getAttribute('aria-invalid'), 'true');
   assert.ok(p.btn('复制结果').disabled);
+  // 错误状态里的“清空重来”真能用:清空输入并回到空状态
+  p.btn('清空重来').click();
+  assert.strictEqual(p.$('#f-input').value, '');
+  assert.ok(p.$('#panel .state-empty'));
+  assert.strictEqual(p.$('#f-input').getAttribute('aria-invalid'), null);
+  // 空状态里的“填入示例”真能用:填入示例并出结果
+  p.btn('填入示例').click();
+  assert.match(p.out(), /"姓名": "张三"/);
   const xss = '<img src=x onerror="window.__x=1"><script>window.__x=2</script>';
   for (const id of ['wordcount', 'textcase', 'textlines', 'url', 'base64', 'qrcode']) {
     p.go(id); p.input('#f-input', xss); await sleep(260);
@@ -145,7 +160,8 @@ test('冒烟:复制三条路径与防重复点击', { skip }, async () => {
     b.click(); b.click(); b.click(); // 连点三次
     if (clip !== 'none') assert.ok(b.disabled, '复制进行中按钮禁用');
     await sleep(60);
-    assert.strictEqual(p.$('#panel .msg').textContent, expect, clip + '/' + exec);
+    assert.strictEqual(p.$('#toast').textContent, expect, clip + '/' + exec);
+    assert.strictEqual(p.$('#toast').getAttribute('role'), 'status');
     assert.ok(!b.disabled);
     if (via) { assert.strictEqual(p.copied.length, 1, '连点只复制一次'); assert.deepStrictEqual(p.copied[0], [via, 'TWFu']); }
     assert.strictEqual(p.d.querySelectorAll('textarea').length, 1, '临时 textarea 已移除');
@@ -169,18 +185,23 @@ test('冒烟:二维码黑码白底、下载文件名、深色主题与脏主题�
   assert.match(p.err(), /超过 H 级容错的最大容量 1273 字节/);
   assert.ok(p.btn('下载 PNG').disabled);
   assert.strictEqual(p.$('#panel canvas'), null);
-  p.select('#theme', 'light');
+  assert.strictEqual(p.$('#theme').textContent, '主题:深色');
+  p.$('#theme').click(); // 深色 → 跟随系统:删除 key
+  assert.strictEqual(p.w.localStorage.getItem('webtoolset.theme'), null);
+  assert.strictEqual(p.$('#theme').textContent, '主题:跟随系统');
+  p.$('#theme').click(); // 跟随系统 → 浅色
   assert.strictEqual(p.w.localStorage.getItem('webtoolset.theme'), 'light');
+  assert.strictEqual(p.d.documentElement.getAttribute('data-theme'), 'light');
   assert.deepStrictEqual(p.errors, []);
   p.close();
+  // 脏值回落跟随系统;data-theme 只写解析后的 light/dark
   const q = open({ theme: 'blue' });
-  assert.strictEqual(q.d.documentElement.getAttribute('data-theme'), 'auto');
-  assert.strictEqual(q.$('#theme').value, 'auto');
+  assert.strictEqual(q.d.documentElement.getAttribute('data-theme'), 'light');
+  assert.strictEqual(q.$('#theme').getAttribute('data-pref'), 'auto');
   q.close();
-  // CSS:三种主题都声明了 color-scheme,原生控件(日期选择器等)跟着变色
+  // CSS:浅深两套都声明了 color-scheme,原生控件(日期选择器等)跟着变色
   assert.match(html, /:root\{color-scheme:light;/);
   assert.match(html, /:root\[data-theme="dark"\]\{color-scheme:dark;/);
-  assert.match(html, /:root\[data-theme="auto"\]\{color-scheme:dark;/);
   assert.match(html, /canvas\{[^}]*background:#fff/);
 });
 
@@ -191,7 +212,7 @@ test('冒烟:大文本先显示处理中,超大文本暂停输入即算', { skip
   const mid = JSON.stringify(rows); // 约 6 万字符
   assert.ok(mid.length > 50000 && mid.length < 300000);
   const seen = [];
-  new p.w.MutationObserver(() => { const l = p.$('#panel .loading'); if (l) seen.push(l.textContent); }).observe(p.$('#panel'), { childList: true, subtree: true });
+  new p.w.MutationObserver(() => { const l = p.$('#panel .state.state-loading[aria-busy], #panel [aria-busy="true"] .state-loading'); if (l) seen.push(l.textContent); }).observe(p.$('#panel'), { childList: true, subtree: true });
   p.input('#f-input', mid); await sleep(300);
   assert.strictEqual(p.out(), '', '大文本防抖放宽到 600ms,300ms 时尚未计算');
   await sleep(500);
@@ -200,11 +221,28 @@ test('冒烟:大文本先显示处理中,超大文本暂停输入即算', { skip
   const huge = JSON.stringify(rows.concat(rows, rows, rows, rows, rows));
   assert.ok(huge.length > 300000);
   p.input('#f-input', huge); await sleep(700);
-  assert.match(p.$('#panel .empty').textContent, /已暂停输入即算/);
+  assert.match(p.$('#panel .state-empty').textContent, /已暂停输入即算/);
   p.btn('立即计算').click(); await sleep(150);
   assert.match(p.out(), /"id": 2999/);
   assert.deepStrictEqual(p.errors, []);
   p.close();
+});
+
+test('冒烟:主题跟随系统、防闪烁与系统切换', { skip }, () => {
+  // 旧版存的 'auto' 与无值一样跟随系统;boot 脚本在样式表前已写入 data-theme
+  const p = open({ theme: 'auto', sysDark: true });
+  assert.strictEqual(p.d.documentElement.getAttribute('data-theme'), 'dark');
+  assert.strictEqual(p.$('#theme').textContent, '主题:跟随系统');
+  assert.match(p.$('#theme').getAttribute('aria-label'), /当前跟随系统,点击切换为浅色/);
+  p.w.__mq.matches = false; p.w.__mq.listeners.forEach((f) => f());
+  assert.strictEqual(p.d.documentElement.getAttribute('data-theme'), 'light', '系统切到浅色即时跟随');
+  p.$('#theme').click(); p.$('#theme').click(); // → 浅色 → 深色
+  p.w.__mq.matches = true; p.w.__mq.listeners.forEach((f) => f());
+  p.w.__mq.matches = false; p.w.__mq.listeners.forEach((f) => f());
+  assert.strictEqual(p.d.documentElement.getAttribute('data-theme'), 'dark', '手动深色不受系统变化影响');
+  assert.deepStrictEqual(p.errors, []);
+  p.close();
+  assert.ok(html.indexOf('<script id="boot">') < html.indexOf('<style>'), 'boot 脚本在样式表之前');
 });
 
 test('冒烟:上次打开的工具与非法记录', { skip }, () => {

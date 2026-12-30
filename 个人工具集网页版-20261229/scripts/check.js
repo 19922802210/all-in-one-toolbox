@@ -39,6 +39,15 @@ if (/\.(?:innerHTML|outerHTML)\b|insertAdjacentHTML|document\.write/.test(ui)) e
 // 深色主题下原生控件配色与二维码白底
 if (!/color-scheme:dark/.test(html)) errors.push('深色主题缺少 color-scheme');
 if (!/fillStyle = '#fff'[\s\S]{0,80}fillStyle = '#000'/.test(ui)) errors.push('二维码必须固定黑码白底');
+// 主色必须是统一界面规范 v1 的橙色:浅色 #FF7A1A,深色 #FF8A33;样式里不得出现其他 --primary 取值
+const style = (/<style>([\s\S]*?)<\/style>/.exec(html) || [])[1] || '';
+const block = (sel) => { const i = style.indexOf(sel + '{'); return i < 0 ? '' : style.slice(i, style.indexOf('}', i)); };
+const prim = (b) => ((/--primary:\s*([^;}]+)/.exec(b) || [])[1] || '').trim().toUpperCase();
+if (prim(block(':root')) !== '#FF7A1A') errors.push('浅色主色必须是规范色 #FF7A1A,当前 ' + (prim(block(':root')) || '未定义'));
+if (prim(block(':root[data-theme="dark"]')) !== '#FF8A33') errors.push('深色主色必须是规范色 #FF8A33,当前 ' + (prim(block(':root[data-theme="dark"]')) || '未定义'));
+for (const m of style.matchAll(/--primary:\s*([^;}]+)/g)) {
+  if (!['#FF7A1A', '#FF8A33'].includes(m[1].trim().toUpperCase())) errors.push('--primary 取值不是规范色:' + m[1].trim());
+}
 
 if (errors.length) { console.error('检查失败:\n- ' + errors.join('\n- ')); process.exit(1); }
-console.log('check 通过:无外链,11 个工具齐全,二维码库来源完整,ui 无 innerHTML,深色主题与二维码配色正确');
+console.log('check 通过:无外链,11 个工具齐全,二维码库来源完整,ui 无 innerHTML,深色主题与二维码配色正确,主色为规范色');
