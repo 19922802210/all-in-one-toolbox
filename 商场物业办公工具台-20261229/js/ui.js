@@ -183,8 +183,7 @@
   }
   function downloadXlsx(sheets, name) {
     if (typeof XLSX === 'undefined') throw new Error('Excel 组件(lib/xlsx.full.min.js)未加载');
-    var wb = root.PMExport.toWorkbook(XLSX, sheets);
-    var out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    var out = root.PMExport.toXlsxBytes(XLSX, sheets); // 含冻结表头
     download(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name);
   }
   function readFile(file, asText) {

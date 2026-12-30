@@ -112,3 +112,18 @@ test('评审:reload 读取其他标签页写入的数据', () => {
   a.reload();
   assert.equal(a.get().staff.length, 1); assert.equal(n, 1);
 });
+
+test('第二轮 R31:markBackedUp 可传入导出时刻,确认前的改动仍算未备份', () => {
+  const mem = { m: {}, getItem(k) { return k in this.m ? this.m[k] : null; }, setItem(k, v) { this.m[k] = String(v); }, removeItem(k) { delete this.m[k]; } };
+  let t = 1000;
+  const st = createStore(mem, { now: () => t });
+  st.update(d => { d.staff.push({ id: 'a', name: '张三' }); });
+  assert.equal(st.needReminder(), true);
+  const exportedAt = t; t = 2000;
+  st.update(d => { d.staff[0].name = '李四'; }); // 导出后、确认前又改了
+  st.markBackedUp(exportedAt);
+  assert.equal(st.get().meta.lastBackupAt, 1000);
+  assert.ok(st.get().meta.lastChangeAt > st.get().meta.lastBackupAt);
+  t = 2000 + 8 * 86400000;
+  assert.equal(st.needReminder(), true);
+});

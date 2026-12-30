@@ -118,3 +118,37 @@ test('评审:考勤 Excel 带核对提示列', () => {
   assert.equal(rows[1][14], '核对提示');
   assert.match(rows[2][14], /核对/); assert.equal(rows[3][14], '');
 });
+
+/* ---------- 第二轮 ---------- */
+function sheetXml(bytes, n) {
+  const cfb = XLSX.CFB.read(bytes, { type: 'array' });
+  const i = cfb.FullPaths.findIndex(p => new RegExp('/xl/worksheets/sheet' + n + '\\.xml$').test(p));
+  return Buffer.from(cfb.FileIndex[i].content).toString('utf8');
+}
+test('第二轮:导出冻结表头(排班冻结 3 行 1 列,档案盒冻结首行),文件仍可读回', () => {
+  const d = C.demoData('2026-12');
+  const sheets = [X.scheduleSheet(d, '2026-12'), X.boxesSheet(d.boxes), X.attendanceSheet(d, '2026-12'), X.inspectionSheet('2026-12-29', { rows: [] })];
+  const bytes = X.toXlsxBytes(XLSX, sheets);
+  assert.match(sheetXml(bytes, 1), /<sheetView workbookViewId="0"><pane xSplit="1" ySplit="3" topLeftCell="B4" activePane="bottomRight" state="frozen"\/><\/sheetView>/);
+  assert.match(sheetXml(bytes, 2), /<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"\/>/);
+  assert.match(sheetXml(bytes, 3), /<pane xSplit="1" ySplit="2" topLeftCell="B3"/);
+  assert.match(sheetXml(bytes, 4), /<pane ySplit="2" topLeftCell="A3"/);
+  const wb = XLSX.read(bytes, { type: 'array' });
+  assert.deepEqual(wb.SheetNames, ['2026-12 排班', '档案盒台账', '2026-12 考勤', '2026-12-29 抽查']);
+  assert.equal(wb.Sheets['档案盒台账'].A2.v, 'DA-001');
+  assert.equal(wb.Sheets['2026-12 排班'].A4.v, '张三');
+  assert.equal(X.paneXml({ rows: 0, cols: 0 }), '');
+  assert.match(X.paneXml({ rows: 0, cols: 27 }), /topLeftCell="AB1" activePane="topRight"/);
+  // 补写失败时返回原文件
+  const raw = new Uint8Array([1, 2, 3]);
+  assert.equal(X.addFreeze(XLSX, raw, sheets), raw);
+});
+test('第二轮:考勤 Excel 末尾有合计行', () => {
+  const rows = XLSX.utils.sheet_to_json(roundTrip([X.attendanceSheet(sample(), '2026-12')]).Sheets['2026-12 考勤'], { header: 1, defval: '' });
+  const last = rows[rows.length - 1];
+  assert.equal(last[0], '合计(2 人)');
+  assert.equal(last[1], 15 + 23); assert.equal(last[5], 1); assert.equal(last[9], 16 + 23);
+  // 没有人员时不加合计行
+  const e = C.emptyData();
+  assert.equal(X.attendanceSheet(e, '2026-12').aoa.length, 2);
+});

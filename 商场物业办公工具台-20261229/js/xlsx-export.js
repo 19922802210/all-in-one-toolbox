@@ -37,7 +37,8 @@
     });
     var cols = [{ wch: 10 }]; for (var i = 0; i < n; i++) cols.push({ wch: 5 });
     types.forEach(function () { cols.push({ wch: 9 }); }); cols.push({ wch: 9 });
-    return { name: sheetName(ym + ' 排班'), aoa: aoa, cols: cols };
+    // 冻结标题行 + 两行表头和姓名列,横向滚到月底时仍能看到姓名和日期
+    return { name: sheetName(ym + ' 排班'), aoa: aoa, cols: cols, freeze: { rows: 3, cols: 1 } };
   }
 
   function attendanceSheet(data, ym) {
@@ -50,19 +51,26 @@
         r.adj.work, r.adj.night, r.adj.rest, r.adj.leave,
         r.final.attend, r.final.night, r.final.rest, r.final.leave, r.note, r.warnings.join(';')]);
     });
-    return { name: sheetName(ym + ' 考勤'), aoa: aoa, cols: [{ wch: 10 }].concat(new Array(12).fill({ wch: 12 })).concat([{ wch: 30 }, { wch: 30 }]) };
+    var rows = Core.attendance(data, ym);
+    if (rows.length) {
+      var t = Core.attendanceTotals(rows);
+      aoa.push(['合计(' + t.count + ' 人)', t.auto.attend, t.auto.night, t.auto.rest, t.auto.leave,
+        t.adj.work, t.adj.night, t.adj.rest, t.adj.leave,
+        t.final.attend, t.final.night, t.final.rest, t.final.leave, '', '']);
+    }
+    return { name: sheetName(ym + ' 考勤'), aoa: aoa, cols: [{ wch: 10 }].concat(new Array(12).fill({ wch: 12 })).concat([{ wch: 30 }, { wch: 30 }]), freeze: { rows: 2, cols: 1 } };
   }
 
   function boxesSheet(boxes) {
     var aoa = [['编号', '名称', '存放位置', '状态', '借出人', '借出日期', '备注']];
     boxes.forEach(function (b) { aoa.push([b.code, b.name, b.location, b.status, b.borrower, b.borrowDate, b.remark]); });
-    return { name: '档案盒台账', aoa: aoa, cols: [{ wch: 12 }, { wch: 28 }, { wch: 20 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 24 }] };
+    return { name: '档案盒台账', aoa: aoa, cols: [{ wch: 12 }, { wch: 28 }, { wch: 20 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 24 }], freeze: { rows: 1, cols: 0 } };
   }
 
   function inspectionSheet(date, rec) {
     var aoa = [[date + ' 夜间抽查表'], ['时间段', '抽查点位', '情况', '处理', '抽查人']];
     ((rec && rec.rows) || []).forEach(function (r) { aoa.push([r.slot, r.point, r.situation, r.action, r.inspector]); });
-    return { name: sheetName(date + ' 抽查'), aoa: aoa, cols: [{ wch: 14 }, { wch: 18 }, { wch: 30 }, { wch: 24 }, { wch: 10 }] };
+    return { name: sheetName(date + ' 抽查'), aoa: aoa, cols: [{ wch: 14 }, { wch: 18 }, { wch: 30 }, { wch: 24 }, { wch: 10 }], freeze: { rows: 2, cols: 0 } };
   }
 
   // 生成工作簿(XLSX 为 SheetJS 对象);sheets 为上面函数的返回值数组
@@ -74,6 +82,41 @@
       XLSX.utils.book_append_sheet(wb, ws, s.name);
     });
     return wb;
+  }
+  // 冻结表头:SheetJS 社区版 0.18.5 写 xlsx 时不输出冻结窗格(<pane>),这里在写出的 zip 里
+  // 给对应的 xl/worksheets/sheetN.xml 补上 <pane state="frozen">。sheetN 的顺序与 book_append_sheet 的顺序一致。
+  // 补写失败时返回原文件(只是不冻结),不影响导出。
+  function paneXml(fr) {
+    var x = fr.cols || 0, y = fr.rows || 0;
+    if (!x && !y) return '';
+    var col = '', c = x; do { col = String.fromCharCode(65 + (c % 26)) + col; c = Math.floor(c / 26) - 1; } while (c >= 0);
+    var active = x && y ? 'bottomRight' : (y ? 'bottomLeft' : 'topRight');
+    return '<pane' + (x ? ' xSplit="' + x + '"' : '') + (y ? ' ySplit="' + y + '"' : '') + ' topLeftCell="' + col + (y + 1) + '" activePane="' + active + '" state="frozen"/>';
+  }
+  function addFreeze(XLSX, bytes, sheets) {
+    try {
+      var cfb = XLSX.CFB.read(bytes, { type: 'array' });
+      var changed = 0;
+      sheets.forEach(function (s, i) {
+        var pane = s.freeze ? paneXml(s.freeze) : ''; if (!pane) return;
+        var idx = -1;
+        cfb.FullPaths.forEach(function (p, j) { if (new RegExp('/xl/worksheets/sheet' + (i + 1) + '\\.xml$').test(p)) idx = j; });
+        if (idx < 0) return;
+        var e = cfb.FileIndex[idx];
+        var xml = new TextDecoder('utf-8').decode(e.content instanceof Uint8Array ? e.content : new Uint8Array(e.content));
+        var next = xml.replace(/<sheetView([^>]*?)\/>/, '<sheetView$1>' + pane + '</sheetView>');
+        if (next === xml) return;
+        var buf = new TextEncoder().encode(next);
+        e.content = buf; e.size = buf.length; changed += 1;
+      });
+      if (!changed) return bytes;
+      return XLSX.CFB.write(cfb, { fileType: 'zip', type: 'array' });
+    } catch (err) { return bytes; }
+  }
+  // 写出 xlsx 字节(Uint8Array 或数组),带冻结表头
+  function toXlsxBytes(XLSX, sheets) {
+    var out = XLSX.write(toWorkbook(XLSX, sheets), { bookType: 'xlsx', type: 'array' });
+    return addFreeze(XLSX, new Uint8Array(out), sheets);
   }
   // 从工作表读出二维数组(档案盒导入用)。与 sheet_to_json(raw) 的区别:
   // 数字单元格带非日期的自定义格式(如 "000" 显示为 001)时取显示文本,避免编号丢前导 0;
@@ -104,5 +147,5 @@
     return rows;
   }
 
-  return { sheetName: sheetName, safeText: safeText, sheetToRows: sheetToRows, scheduleSheet: scheduleSheet, attendanceSheet: attendanceSheet, boxesSheet: boxesSheet, inspectionSheet: inspectionSheet, toWorkbook: toWorkbook };
+  return { paneXml: paneXml, addFreeze: addFreeze, toXlsxBytes: toXlsxBytes, sheetName: sheetName, safeText: safeText, sheetToRows: sheetToRows, scheduleSheet: scheduleSheet, attendanceSheet: attendanceSheet, boxesSheet: boxesSheet, inspectionSheet: inspectionSheet, toWorkbook: toWorkbook };
 });
