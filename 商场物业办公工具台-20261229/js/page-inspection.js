@@ -14,11 +14,26 @@
 
   function generate() {
     flushPending();
-    PMApp.store.update(function (d) {
-      var ins = d.inspection, old = ins.records[date];
-      ins.records[date] = { rows: Core.buildInspectionRows(ins.slots, ins.points, old && old.rows), updatedAt: Date.now() };
-    });
-    PMApp.refresh();
+    var ins0 = PMApp.store.get().inspection, old0 = ins0.records[date];
+    var write = function () {
+      PMApp.store.update(function (d) {
+        var ins = d.inspection, old = ins.records[date];
+        ins.records[date] = { rows: Core.buildInspectionRows(ins.slots, ins.points, old && old.rows), updatedAt: Date.now() };
+      });
+      PMApp.refresh();
+    };
+    if (!old0) { write(); return; }
+    // 已有记录:先预演,没有要补的行就不改动记录
+    var plan = Core.inspectionFillPlan(ins0.slots, ins0.points, old0.rows);
+    if (!plan.addedRows) { PMUI.toast(date + ' 的抽查表已包含当前全部点位和时间段,无需补齐', 'info'); return; }
+    var what = '新增 ' + plan.addedPoints.length + ' 个点位(' + plan.addedPoints.slice(0, 5).join('、') + (plan.addedPoints.length > 5 ? ' 等' : '') + '),共 ' + plan.addedRows + ' 行';
+    var done = function () { write(); PMUI.toast('已补齐:' + what, 'success'); };
+    // R33:历史日期(早于当前这一班的日期)上补齐会修改历史记录,先确认
+    if (date < Core.nightDate(new Date())) {
+      return PMUI.confirm({ title: '补齐历史抽查表', message: date + ' 是历史日期。补齐会在这一天的记录里' + what + ',原有行和已填内容不变。补上的行是空白的,导出和打印时会出现在这一天的表里。', okText: '补齐' })
+        .then(function (ok) { if (ok) done(); });
+    }
+    done();
   }
 
   function openMaintain() {
@@ -122,7 +137,7 @@
       var di = h('input', { type: 'date', class: 'input', value: date, 'aria-label': '抽查日期' });
       di.addEventListener('change', function () { if (Core.isDateStr(di.value)) { date = di.value; history.replaceState(null, '', '#/inspection'); PMApp.refresh(); } });
       view.appendChild(h('div', { class: 'toolbar' }, di,
-        PMUI.button(rec ? '按当前点位补齐' : '生成当天抽查表', { cls: 'btn-primary', title: rec ? '把当前点位和时间段里还没有的行补到这一天的表里,已填内容不变' : '' }, generate),
+        PMUI.button(rec ? '按当前点位补齐' : '生成当天抽查表', { cls: 'btn-primary', title: rec ? '把当前点位和时间段里还没有的行补到这一天的表里,已填内容不变;历史日期会先确认' : '' }, generate),
         h('span', { class: 'spacer' }),
         PMUI.button('维护点位与时间段', {}, openMaintain),
         PMUI.button('导出 Excel', {}, function () {
@@ -131,7 +146,7 @@
         }),
         PMUI.button('打印', {}, function () { if (!rec) { PMUI.toast('这一天还没有生成抽查表', 'error'); return; } window.print(); }),
         rec ? PMUI.button('删除当天记录', { cls: 'btn-danger' }, function () {
-          return PMUI.confirm({ title: '删除记录', message: '删除 ' + date + ' 的抽查记录?无法恢复。', danger: true, okText: '删除' }).then(function (ok) {
+          return PMUI.confirm({ title: '删除抽查记录', message: '删除 ' + date + ' 的抽查记录(含已填写的内容),无法恢复。', danger: true, okText: '删除' }).then(function (ok) {
             if (!ok) return; PMApp.store.update(function (x) { delete x.inspection.records[date]; }); PMApp.refresh();
           });
         }) : null));

@@ -4,7 +4,8 @@
   var h = PMUI.h, Core = PMCore;
   root.PMPages = root.PMPages || {};
 
-  var ym = Core.fmtDate(new Date()).slice(0, 7); // 当前查看的月份(跨重绘保留)
+  var ym = PMUI.viewMonth(); // 当前查看的月份:与考勤页共用(PMUI.viewMonth),每次渲染时同步
+  var focusKey = null; // 键盘焦点所在格子(人员 id|日),重绘后恢复焦点
   var menuEl = null;
   // 触屏长按弹出菜单后,抬手时浏览器可能补发 click(iOS)或 contextmenu(Android)。
   // 用"吞掉下一次点击/右键"的标记代替原来的固定 600ms 时间窗:菜单弹出后继续按住超过 600ms 再松手时,
@@ -12,7 +13,12 @@
   // 标记在任何新的 pointerdown 时清除,所以不会吞掉用户之后的正常点击。
   var suppressClick = false, suppressCtx = false;
 
-  function closeMenu() { if (menuEl && menuEl.parentNode) menuEl.parentNode.removeChild(menuEl); menuEl = null; }
+  var menuReturn = null; // 键盘打开菜单时,关闭后把焦点还给原来的格子
+  function closeMenu() {
+    if (menuEl && menuEl.parentNode) menuEl.parentNode.removeChild(menuEl);
+    menuEl = null;
+    if (menuReturn) { var k = menuReturn; menuReturn = null; focusCell(k); }
+  }
 
   // 设置单元格班次
   function setCell(staffId, day, shiftId) {
@@ -24,12 +30,12 @@
   }
 
   // 弹出班次菜单
-  function openMenu(x, y, staffId, day) {
+  function openMenu(x, y, staffId, day, byKeyboard) {
     closeMenu();
     var d = PMApp.store.get();
     var menu = h('div', { class: 'popmenu', role: 'menu' });
     // 菜单弹在手指位置,长按抬手补发的 click 可能落在菜单项上:此时只消费标记,不选班次
-    var pick = function (id) { return function () { if (suppressClick) { suppressClick = false; return; } closeMenu(); setCell(staffId, day, id); redrawTable(); }; };
+    var pick = function (id) { return function () { if (suppressClick) { suppressClick = false; return; } var back = menuReturn; menuReturn = null; closeMenu(); setCell(staffId, day, id); redrawTable(); if (back) focusCell(back); }; };
     d.shiftTypes.forEach(function (t) {
       menu.appendChild(h('button', { type: 'button', role: 'menuitem', onclick: pick(t.id) },
         h('span', { class: 'swatch', style: 'background:' + t.color, 'aria-hidden': 'true' }), t.name));
@@ -39,7 +45,20 @@
     var w = menu.offsetWidth, hh = menu.offsetHeight;
     menu.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 4)) + 'px';
     menu.style.top = Math.max(4, Math.min(y, window.innerHeight - hh - 4)) + 'px';
+    // 菜单内上下方向键移动
+    menu.addEventListener('keydown', function (e) {
+      var items = Array.prototype.slice.call(menu.querySelectorAll('button')), i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); var j = (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items[j].focus(); }
+      else if (e.key === 'Tab') { e.preventDefault(); closeMenu(); }
+    });
+    if (byKeyboard) { menuReturn = staffId + '|' + day; var first = menu.querySelector('button'); if (first) first.focus(); }
   }
+  function cellByKey(k) {
+    if (!tableHost || !k) return null;
+    var p = k.split('|');
+    return tableHost.querySelector('td.cell[data-sid="' + (window.CSS && CSS.escape ? CSS.escape(p[0]) : p[0]) + '"][data-day="' + p[1] + '"]');
+  }
+  function focusCell(k) { var td = cellByKey(k); if (td) { focusKey = k; td.focus(); } }
   document.addEventListener('click', function (e) {
     if (suppressClick) return; // 长按抬手补发的 click 不关闭刚弹出的菜单(由格子或菜单项的 click 处理器消费标记)
     if (menuEl && !menuEl.contains(e.target)) closeMenu();
@@ -75,6 +94,42 @@
       sx = e.clientX; sy = e.clientY; clearTimeout(timer);
       timer = setTimeout(function () { timer = null; suppressClick = true; suppressCtx = true; openMenu(sx, sy, td.dataset.sid, +td.dataset.day); }, 500);
     });
+    // 键盘操作(格子用"漫游 tabindex":整张表只占一个 Tab 位置,方向键在格子间移动)
+    table.addEventListener('focusin', function (e) {
+      var td = cellOf(e); if (!td) return;
+      var k = td.dataset.sid + '|' + td.dataset.day;
+      if (k !== focusKey) { var old = cellByKey(focusKey); if (old) old.setAttribute('tabindex', '-1'); focusKey = k; }
+      td.setAttribute('tabindex', '0');
+    });
+    table.addEventListener('keydown', function (e) {
+      var td = cellOf(e); if (!td) return;
+      var sid = td.dataset.sid, day = +td.dataset.day, k = sid + '|' + day;
+      var move = function (target) { if (target) { e.preventDefault(); focusCell(target.dataset.sid + '|' + target.dataset.day); } };
+      var row = td.parentNode, cells = Array.prototype.slice.call(row.querySelectorAll('td.cell'));
+      var rows = Array.prototype.slice.call(table.querySelectorAll('tbody tr'));
+      var ri = rows.indexOf(row);
+      var at = function (r, d) { var rr = rows[r]; return rr ? rr.querySelector('td.cell[data-day="' + d + '"]') : null; };
+      switch (e.key) {
+        case 'ArrowLeft': move(cells[cells.indexOf(td) - 1]); return;
+        case 'ArrowRight': move(cells[cells.indexOf(td) + 1]); return;
+        case 'ArrowUp': move(at(ri - 1, day)); return;
+        case 'ArrowDown': move(at(ri + 1, day)); return;
+        case 'Home': move(cells[0]); return;
+        case 'End': move(cells[cells.length - 1]); return;
+        case 'Enter': case ' ': {
+          e.preventDefault();
+          var d = PMApp.store.get(), cur = ((d.schedule[ym] || {})[sid] || {})[day];
+          setCell(sid, day, Core.nextShiftId(d.shiftTypes, cur)); redrawTable(); focusCell(k); return;
+        }
+        case 'Delete': case 'Backspace': e.preventDefault(); setCell(sid, day, ''); redrawTable(); focusCell(k); return;
+        case 'ContextMenu': case 'F10': {
+          if (e.key === 'F10' && !e.shiftKey) return;
+          e.preventDefault();
+          var r = td.getBoundingClientRect(); openMenu(r.left, r.bottom, sid, day, true); return;
+        }
+        default:
+      }
+    });
     table.addEventListener('pointermove', function (e) { if (timer && (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8)) { clearTimeout(timer); timer = null; } });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { table.addEventListener(n, function () { clearTimeout(timer); timer = null; }); });
   }
@@ -97,14 +152,19 @@
         var t = Core.shiftById(types, (m[s.id] || {})[i]);
         var wd = Core.weekday(ym, i), wk = wd === 0 || wd === 6;
         // 班次底色保持用户自定义值,文字颜色按底色亮度自动选深/浅
-        tr.appendChild(h('td', { class: 'cell' + (t ? '' : (wk ? ' wk-empty' : '')), style: t ? PMUI.colorStyle(t.color) : null, dataset: { sid: s.id, day: i }, title: t ? t.name : '未排班' }, t ? t.name.slice(0, 1) : ''));
+        // 屏幕上显示班次简称(R29,未设置时取首字);读屏软件读完整的"张三 12 月 3 日 周四 白班"
+        var label = Core.cellLabel(s.name, ym, i, t);
+        tr.appendChild(h('td', { class: 'cell' + (t ? '' : (wk ? ' wk-empty' : '')), style: t ? PMUI.colorStyle(t.color) : null, dataset: { sid: s.id, day: i },
+          title: label, 'aria-label': label, role: 'gridcell', tabindex: (s.id + '|' + i) === focusKey ? 0 : -1 }, t ? Core.shiftAbbr(t) : ''));
       }
       var c = Core.countShifts(m, s.id, types, ym);
       types.forEach(function (t) { tr.appendChild(h('td', { class: 'stat' }, String(c.byShift[t.id]))); });
       tr.appendChild(h('td', { class: 'stat' }, h('b', null, String(c.night))));
       tbody.appendChild(tr);
     });
-    var table = h('table', { class: 'tbl sched' }, h('thead', null, tr1, tr2), tbody);
+    var table = h('table', { class: 'tbl sched', role: 'grid', 'aria-label': ym.replace('-', ' 年 ') + ' 月排班表' }, h('thead', null, tr1, tr2), tbody);
+    // 整张表只有一个格子可 Tab 聚焦;记住的格子不在本月(换月、删人)时用第一个格子
+    if (!table.querySelector('td.cell[tabindex="0"]')) { var first = table.querySelector('td.cell'); if (first) first.setAttribute('tabindex', '0'); }
     bindTable(table);
     return table;
   }
@@ -122,8 +182,11 @@
     var d = PMApp.store.get(), frag = h('div');
     if (!d.staff.length) return PMUI.emptyOrProblem('还没有人员。先添加人员,再点击格子排班。', PMUI.button('添加人员', { cls: 'btn-primary' }, openStaffModal));
     var legend = h('div', { class: 'legend' }, h('span', { class: 'muted' }, '图例:'));
-    d.shiftTypes.forEach(function (t) { legend.appendChild(PMUI.shiftChip(t)); });
-    legend.appendChild(h('span', { class: 'muted no-print' }, '点击格子切换;右键或长按选择班次。'));
+    // 设置了简称的班次在图例里注明简称,便于对照格子
+    d.shiftTypes.forEach(function (t) { var c = PMUI.shiftChip(t); if (Core.isAbbr(t.abbr)) c.textContent = t.name + '(' + Core.shiftAbbr(t) + ')'; legend.appendChild(c); });
+    legend.appendChild(h('span', { class: 'muted no-print' }, '点击格子切换;右键或长按选择班次。键盘:方向键移动,回车或空格切换,Delete 清空,Shift+F10 选择班次。'));
+    var clash = Core.abbrConflicts(d.shiftTypes);
+    if (clash.length) frag.appendChild(h('p', { class: 'warn-text no-print' }, '⚠ ' + clash.map(function (c) { return '格子里的「' + c.abbr + '」同时代表 ' + c.names.join('、'); }).join(';') + '。可在"班次类型"里给班次设置不同的简称。'));
     frag.appendChild(legend);
     frag.appendChild(h('div', { class: 'table-wrap' }, buildTable()));
     return frag;
@@ -175,20 +238,34 @@
     function draw() {
       PMUI.clear(body);
       var d = PMApp.store.get();
-      body.appendChild(h('p', { class: 'muted' }, '名称和颜色可随意改。"统计类别"决定天数算作白班类、夜班类(两者都计入出勤)、休息还是请假;改名、改色不影响统计,改统计类别会影响所有月份的统计。格子里只显示名称的第一个字,建议各班次首字不同。'));
+      body.appendChild(h('p', { class: 'muted', style: 'white-space:pre-line' }, '名称和颜色可随意改。"统计类别"决定天数算作白班类、夜班类(两者都计入出勤)、休息还是请假;改名、改色不影响统计,改统计类别会影响所有月份的统计。\n"简称"是格子里显示的 1-2 个字,不填时取名称的第一个字;首字相同的班次请设置不同的简称。Excel 导出仍写完整名称。'));
+      var clashHint = h('p', { class: 'warn-text', role: 'status' });
+      var updateClash = function () {
+        var c = Core.abbrConflicts(PMApp.store.get().shiftTypes);
+        clashHint.textContent = c.length ? '⚠ ' + c.map(function (x) { return '「' + x.abbr + '」同时用于 ' + x.names.join('、'); }).join(';') + ',格子里无法区分。' : '';
+      };
+      body.appendChild(clashHint); updateClash();
       d.shiftTypes.forEach(function (t, i) {
         var name = h('input', { class: 'input', value: t.name, maxlength: 8, 'aria-label': '班次名称' });
         name.addEventListener('change', function () {
           var v = name.value.trim(); if (!v) { PMUI.toast('名称不能为空', 'error'); name.value = t.name; return; }
           if (PMApp.store.get().shiftTypes.some(function (o) { return o.id !== t.id && o.name === v; })) { PMUI.toast('已有同名班次', 'error'); name.value = t.name; return; }
-          PMApp.store.update(function (x) { x.shiftTypes.forEach(function (o) { if (o.id === t.id) o.name = v; }); }); redrawTable();
+          PMApp.store.update(function (x) { x.shiftTypes.forEach(function (o) { if (o.id === t.id) o.name = v; }); }); t.name = v; abbr.placeholder = Core.shiftAbbr({ name: v }); updateClash(); redrawTable();
+        });
+        var abbr = h('input', { class: 'input input-abbr', value: Core.isAbbr(t.abbr) ? t.abbr : '', maxlength: Core.ABBR_MAX, placeholder: Core.shiftAbbr({ name: t.name }), 'aria-label': '格子简称(1-2 个字,可不填)', title: '格子简称(1-2 个字,可不填)' });
+        abbr.addEventListener('change', function () {
+          var v = abbr.value.trim();
+          if (v && !Core.isAbbr(v)) { PMUI.toast('简称最多 ' + Core.ABBR_MAX + ' 个字', 'error'); abbr.value = Core.isAbbr(t.abbr) ? t.abbr : ''; return; }
+          PMApp.store.update(function (x) { x.shiftTypes.forEach(function (o) { if (o.id === t.id) { if (v) o.abbr = v; else delete o.abbr; } }); });
+          if (v) t.abbr = v; else delete t.abbr;
+          updateClash(); redrawTable();
         });
         var color = h('input', { type: 'color', value: t.color, 'aria-label': '班次颜色' });
         color.addEventListener('change', function () { PMApp.store.update(function (x) { x.shiftTypes[i].color = color.value; }); redrawTable(); });
         var kind = h('select', { class: 'input', 'aria-label': '统计类别', style: 'flex:0 0 auto' });
         Core.KINDS.forEach(function (k) { kind.appendChild(h('option', { value: k, selected: k === t.kind }, Core.KIND_NAME[k])); });
         kind.addEventListener('change', function () { PMApp.store.update(function (x) { x.shiftTypes[i].kind = kind.value; }); redrawTable(); });
-        body.appendChild(h('div', { class: 'edit-row' }, name, color, kind,
+        body.appendChild(h('div', { class: 'edit-row' }, name, abbr, color, kind,
           PMUI.button('↑', { cls: 'btn-sm' }, function () { PMApp.store.update(function (x) { PMUI.moveItem(x.shiftTypes, i, -1); }); draw(); redrawTable(); }),
           PMUI.button('↓', { cls: 'btn-sm' }, function () { PMApp.store.update(function (x) { PMUI.moveItem(x.shiftTypes, i, 1); }); draw(); redrawTable(); }),
           PMUI.button('删除', { cls: 'btn-sm btn-danger' }, function () {
@@ -238,7 +315,7 @@
     };
     if (Core.monthHasData(d.schedule[ym], d.shiftTypes)) {
       var hasAdj = Object.keys((d.adjustments || {})[ym] || {}).length > 0;
-      return PMUI.confirm({ title: '覆盖本月排班', message: ym + ' 已有排班,复制会覆盖本月全部格子,是否继续?' + (hasAdj ? '\n本月已有考勤微调,覆盖后请到考勤统计页核对。' : ''), danger: true, okText: '覆盖' }).then(function (ok) { if (ok) go(); });
+      return PMUI.confirm({ title: '覆盖本月排班', message: '用 ' + prev + ' 的排班覆盖 ' + ym + ' 的全部格子,本月现有排班无法恢复。' + (hasAdj ? '\n本月已有考勤微调,覆盖后请到考勤统计页核对。' : ''), danger: true, okText: '覆盖' }).then(function (ok) { if (ok) go(); });
     }
     go();
   }
@@ -251,11 +328,13 @@
 
   root.PMPages.schedule = {
     render: function (view) {
+      PMUI.takeMonthFromHash(); ym = PMUI.viewMonth();
       view.appendChild(h('h2', { class: 'page-title' }, '排班表'));
       view.appendChild(h('div', { class: 'print-only' }, ym.replace('-', ' 年 ') + ' 月 安全部排班表'));
       view.appendChild(h('div', { class: 'toolbar' },
-        PMUI.monthBar(ym, function (v) { ym = v; PMApp.refresh(); }),
+        PMUI.monthBar(ym, function (v) { PMUI.setViewMonth(v); PMApp.refresh(); }),
         h('span', { class: 'spacer' }),
+        h('a', { href: '#/attendance?m=' + ym, class: 'btn' }, '看本月考勤'),
         PMUI.button('人员管理', {}, openStaffModal),
         PMUI.button('班次类型', {}, openShiftModal),
         PMUI.button('复制上月', {}, copyPrev),
@@ -264,7 +343,7 @@
       tableHost = h('div'); tableHost.appendChild(buildContent());
       view.appendChild(tableHost);
     },
-    getMonth: function () { return ym; },
-    setMonth: function (v) { ym = v; }
+    getMonth: function () { return PMUI.viewMonth(); },
+    setMonth: function (v) { PMUI.setViewMonth(v); }
   };
 })(window);

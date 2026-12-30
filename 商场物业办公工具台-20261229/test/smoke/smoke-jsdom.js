@@ -106,6 +106,7 @@ async function main() {
   click(btn('确认导入', $('#modal-root'))); await sleep(20);
   assert.ok(App.store.get().boxes.some(b => b.code === 'DA-100'));
   await reviewChecks(App, Core, ym, sid);
+  await round2Checks(App, Core, ym, sid);
   // 7. 抽查
   await go('#/inspection');
   const idate = Core.nightDate(new Date());
@@ -283,3 +284,172 @@ async function reviewChecks(App, Core, ym, sid) {
   store.update(x => { x.shiftTypes.splice(1, 0, { id: 'sn', name: '夜班', color: '#7986cb', kind: 'night' }); x.staff[0].name = '张三'; });
 }
 main().then(() => process.exit(0), e => { console.error('冒烟失败:', e); console.error(errors); process.exit(1); });
+
+/* ---------- 第二轮完善 ---------- */
+async function round2Checks(App, Core, ym, sid) {
+  const store = App.store;
+  const key = (e, opts) => new w.KeyboardEvent('keydown', Object.assign({ key: e, bubbles: true, cancelable: true }, opts || {}));
+  await sleep(COOL);
+
+  // R30:排班页切到上月,考勤页跟着显示上月;跳转链接带月份
+  await go('#/schedule'); App.refresh(); // 上一组断言停在排班页,只改了月份没有重绘
+  click(btn('‹ 上月')); await sleep(20);
+  const prev = Core.prevMonth(ym);
+  assert.equal(App.pages.schedule.getMonth(), prev);
+  const link = $$('#view a.btn').find(a => a.textContent === '看本月考勤');
+  assert.equal(link.getAttribute('href'), '#/attendance?m=' + prev);
+  await go('#/attendance');
+  assert.equal($('#view input[type=month]').value, prev, '考勤页沿用排班页的月份');
+  await go('#/attendance?m=2030-05');
+  assert.equal($('#view input[type=month]').value, '2030-05', '地址里的 m 参数生效');
+  assert.equal(w.location.hash, '#/attendance', '参数用过后从地址里去掉');
+  await go('#/schedule');
+  assert.equal($('#view input[type=month]').value, '2030-05');
+  App.pages.schedule.setMonth(ym); App.refresh(); await sleep(COOL);
+  check.push('R30 排班/考勤共用当前查看月份,跳转链接带月份');
+
+  // 格子 aria-label;R29 简称
+  const c1 = $('td.cell[data-day="1"][data-sid="' + sid + '"]');
+  const name0 = store.get().staff.find(s => s.id === sid).name;
+  assert.match(c1.getAttribute('aria-label'), new RegExp('^' + name0 + ' \\d+ 月 1 日 周. '));
+  assert.equal($('table.sched').getAttribute('role'), 'grid');
+  click(btn('班次类型')); await sleep(10);
+  const ab = $$('#modal-root input[aria-label^="格子简称"]');
+  assert.equal(ab.length, store.get().shiftTypes.length);
+  assert.equal(ab[0].placeholder, '白');
+  // 加一个首字相同的班次,出现冲突提示
+  $('#modal-root input[aria-label="新班次名称"]').value = '白班半天';
+  click(btn('添加班次', $('#modal-root'))); await sleep(10);
+  assert.ok($('#modal-root').textContent.includes('「白」同时用于 白班、白班半天'), $('#modal-root').textContent);
+  const ab2 = $$('#modal-root input[aria-label^="格子简称"]');
+  ab2[ab2.length - 1].value = '半'; ab2[ab2.length - 1].dispatchEvent(new w.Event('change'));
+  assert.ok(!$('#modal-root').textContent.includes('同时用于'), '设置简称后冲突消失');
+  ab2[0].value = '三个字'; ab2[0].dispatchEvent(new w.Event('change'));
+  assert.equal(store.get().shiftTypes[0].abbr, undefined, '超长简称被拒绝');
+  ab2[0].value = '早'; ab2[0].dispatchEvent(new w.Event('change'));
+  assert.equal(store.get().shiftTypes[0].abbr, '早');
+  click($('#modal-root .modal-head button')); await sleep(20);
+  const swCell = $$('td.cell').find(td => store.get().schedule[ym][td.dataset.sid] && store.get().schedule[ym][td.dataset.sid][td.dataset.day] === 'sw');
+  assert.equal(swCell.textContent, '早', '格子显示简称');
+  assert.ok(swCell.getAttribute('aria-label').endsWith(' 白班'), '读屏文字仍是完整名称');
+  assert.ok($('#view .legend').textContent.includes('白班(早)'));
+  // 备份导出再导入,简称保留
+  const json = JSON.parse(store.exportJSON());
+  assert.equal(json.shiftTypes[0].abbr, '早');
+  assert.equal(Core.validateBackup(json).ok, true);
+  // 恢复:去掉简称和新班次
+  store.update(d => { delete d.shiftTypes[0].abbr; d.shiftTypes = d.shiftTypes.filter(t => t.name !== '白班半天'); });
+  App.refresh();
+  check.push('R29 班次简称:冲突提示、格子显示简称、读屏读全名、备份保留');
+
+  // 键盘操作格子
+  const cellAt = d => $('td.cell[data-day="' + d + '"][data-sid="' + sid + '"]');
+  assert.equal($$('td.cell[tabindex="0"]').length, 1, '整张表只有一个 Tab 位置');
+  cellAt(5).focus();
+  cellAt(5).dispatchEvent(key('ArrowRight'));
+  assert.equal(w.document.activeElement, cellAt(6), '方向键右移');
+  const v6 = store.get().schedule[ym][sid][6];
+  cellAt(6).dispatchEvent(key('Enter'));
+  assert.equal(store.get().schedule[ym][sid][6], Core.nextShiftId(store.get().shiftTypes, v6), '回车切换班次');
+  assert.equal(w.document.activeElement, cellAt(6), '重绘后焦点留在原格子');
+  cellAt(6).dispatchEvent(key('F10', { shiftKey: true }));
+  assert.ok($('.popmenu'), 'Shift+F10 弹出班次菜单');
+  assert.ok($('.popmenu').contains(w.document.activeElement), '焦点进入菜单');
+  w.document.activeElement.dispatchEvent(key('ArrowDown'));
+  assert.equal(w.document.activeElement, $$('.popmenu button')[1]);
+  w.document.dispatchEvent(key('Escape'));
+  assert.equal($('.popmenu'), null);
+  assert.equal(w.document.activeElement, cellAt(6), 'Esc 关闭菜单后焦点回到格子');
+  cellAt(6).dispatchEvent(key('Delete'));
+  assert.equal(store.get().schedule[ym][sid][6], undefined, 'Delete 清空');
+  store.update(d => { d.schedule[ym][sid][6] = v6; }); App.refresh();
+  check.push('排班格子键盘操作(方向键、回车、Delete、Shift+F10、Esc 回焦点)');
+
+  // 首页:凌晨显示昨晚夜班(固定时间为今天凌晨 2 点)
+  const orig = Core.lastNightDuty;
+  const t = new w.Date(); const night = new Date(t.getFullYear(), t.getMonth(), t.getDate(), 2, 0);
+  Core.lastNightDuty = (d) => orig(d, night);
+  await go('#/');
+  const exp = orig(store.get(), night);
+  assert.ok($('#view').textContent.includes('昨晚夜班(' + exp.date.slice(5) + ')'), '凌晨显示昨晚夜班');
+  Core.lastNightDuty = (d) => orig(d, new Date(t.getFullYear(), t.getMonth(), t.getDate(), 10, 0));
+  await go('#/schedule'); await go('#/');
+  assert.ok(!$('#view').textContent.includes('昨晚夜班'), '白天不显示');
+  Core.lastNightDuty = orig;
+  assert.ok($('#view').textContent.includes('夜班记在开始的那一天'));
+  check.push('R28 首页凌晨额外显示昨晚夜班');
+
+  // 考勤合计行
+  await go('#/attendance');
+  const tf = $('#view tfoot tr');
+  assert.ok(tf && tf.textContent.startsWith('合计(' + store.get().staff.length + ' 人)'));
+  const rowsA = Core.attendance(store.get(), ym);
+  assert.equal(Number(tf.children[1].firstChild.textContent), rowsA.reduce((a, r) => a + r.final.attend, 0));
+  check.push('考勤合计行');
+
+  // R31:导出备份后需确认才记为已备份
+  await go('#/data');
+  const before = store.get().meta.lastBackupAt;
+  downloads.length = 0;
+  click(btn('导出备份(JSON)')); await sleep(10);
+  assert.ok(downloads.some(x => /^商场物业工具台备份-\d{8}\.json$/.test(x)));
+  assert.equal(store.get().meta.lastBackupAt, before, '导出后未确认前不记为已备份');
+  assert.ok($('#notice').textContent.includes('请确认已保存到安全位置'));
+  click(btn('稍后再说', $('#notice'))); await sleep(10);
+  assert.equal(store.get().meta.lastBackupAt, before, '稍后再说不记为已备份');
+  assert.ok(!$('#notice').textContent.includes('请确认已保存'));
+  await sleep(COOL);
+  click(btn('导出备份(JSON)')); await sleep(10);
+  click(btn('已确认', $('#notice'))); await sleep(10);
+  assert.ok(store.get().meta.lastBackupAt > (before || 0), '点已确认后记为已备份');
+  assert.ok(!$('#notice').textContent.includes('请确认已保存'));
+  assert.ok(!$('#view').textContent.includes('从未备份'), '数据页上次备份时间已更新');
+  check.push('R31 导出备份后在提示条确认,只有"已确认"清除提醒');
+
+  // R32:粘贴含换行的 Excel 单元格
+  await go('#/boxes');
+  click(btn('批量导入')); await sleep(10);
+  $('#modal-root textarea').value = '编号\t名称\t存放位置\t状态\t借出人\t借出日期\t备注\nDA-10\t"示例公司\n多行名称"\tA区\t在库\t\t\t"第一行\n第二行"\nDA-2\t示例公司 台账\tB区\t在库\t\t\t';
+  click(btn('解析预览')); await sleep(30);
+  assert.ok($('#modal-root').textContent.includes('共 2 行:可导入 2 行,有问题 0 行'), $('#modal-root').textContent);
+  click(btn('确认导入', $('#modal-root'))); await sleep(20);
+  const b10 = store.get().boxes.find(b => b.code === 'DA-10');
+  assert.equal(b10.name, '示例公司 多行名称'); assert.equal(b10.remark, '第一行\n第二行');
+  check.push('R32 粘贴 TSV 引号字段(单元格内换行)');
+  // 编号自然排序:DA-2 在 DA-10 前
+  const codes = $$('#view tbody tr').map(tr => tr.children[0].textContent);
+  assert.ok(codes.indexOf('DA-2') < codes.indexOf('DA-10'), codes.join(','));
+  assert.ok(codes.indexOf('DA-004') < codes.indexOf('DA-10'));
+  // 筛选后导出,文件名注明筛选
+  const search = $('input[type=search]'); search.value = 'DA-1'; search.dispatchEvent(new w.Event('input'));
+  downloads.length = 0; await sleep(COOL); click(btn('导出 Excel')); await sleep(10);
+  assert.ok(downloads.some(x => typeof x === 'string' && /^档案盒台账-\d{4}-\d{2}-\d{2}-筛选\.xlsx$/.test(x)), downloads.join(','));
+  search.value = ''; search.dispatchEvent(new w.Event('input'));
+  store.update(d => { d.boxes = d.boxes.filter(b => b.code !== 'DA-10' && b.code !== 'DA-2'); });
+  check.push('档案盒编号自然排序;筛选导出文件名带"筛选"');
+
+  // R33:历史日期补齐先确认,写清日期和新增点位数
+  const hist = '2020-01-01';
+  store.update(d => { d.inspection.records[hist] = { rows: Core.buildInspectionRows(d.inspection.slots, d.inspection.points.slice(0, 4), []) }; });
+  await go('#/inspection?d=' + hist);
+  const n0 = store.get().inspection.records[hist].rows.length;
+  click(btn('按当前点位补齐')); await sleep(10);
+  const dlg = $$('#modal-root .modal').pop();
+  assert.ok(dlg && dlg.textContent.includes(hist) && dlg.textContent.includes('新增 1 个点位(屋顶天台),共 4 行'), dlg && dlg.textContent);
+  click(btn('取消', dlg)); await sleep(10);
+  assert.equal(store.get().inspection.records[hist].rows.length, n0, '取消后不修改历史记录');
+  await sleep(COOL);
+  click(btn('按当前点位补齐')); await sleep(10);
+  click(btn('补齐', $$('#modal-root .modal').pop())); await sleep(20);
+  assert.equal(store.get().inspection.records[hist].rows.length, n0 + 4);
+  await sleep(COOL);
+  click(btn('按当前点位补齐')); await sleep(10);
+  assert.equal($('#modal-root .modal'), null, '无需补齐时不弹确认');
+  assert.ok($('#toast-root').textContent.includes('无需补齐'));
+  click(btn('删除当天记录')); await sleep(10);
+  assert.ok($$('#modal-root .modal').pop().textContent.includes('删除抽查记录'));
+  click($$('button', $$('#modal-root .modal').pop()).find(b => b.textContent === '删除')); await sleep(20);
+  assert.equal(store.get().inspection.records[hist], undefined);
+  await go('#/inspection?d=' + Core.nightDate(new Date()));
+  check.push('R33 历史日期补齐前确认(日期、点位数、行数),无需补齐时不改动');
+}
