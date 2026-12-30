@@ -168,22 +168,42 @@ function savedFilePath(item) {
 
 // ---------- 生成流程 ----------
 
-// 生图 → 保存文件 → 入库。ai、storage、removeFile 由调用方注入，页面和测试共用
-async function generate({ ai, storage, removeFile, prompt, size, onSlow, now = Date.now }) {
-  const image = await ai.image({ prompt, size, onSlow });
+// 保存文件并入库。入库失败不抛错：图片已经生成（也已扣额度），返回 item:null 和 recordError，页面照常显示这张图
+async function persist({ ai, storage, removeFile, prompt, size, image, now }) {
   const saved = await ai.saveImage(image.url);
   const item = buildGalleryItem({ prompt, size, image, saved, now: now() });
   const res = storage.addGallery(item);
   if (!res.ok) {
-    const e = new Error(res.message || t('image.recordFailed'));
-    e.code = res.code || 'E_STORAGE';
-    e.saved = saved;
-    throw e;
+    return { item: null, image, saved, recordError: { code: res.code || 'E_STORAGE', message: res.message || t('image.recordFailed') } };
   }
   // 超出 100 张被挤掉的旧图，把文件一并删除
   const dropped = (res.dropped || []).map(savedFilePath).filter(Boolean);
   if (removeFile) dropped.forEach((p) => removeFile(p));
-  return { item: res.data, saved };
+  return { item: res.data, image, saved };
+}
+
+// 图片在界面上显示用的地址：存进本机就用本机路径，否则用远程地址
+const displaySrc = (r) => (r.saved && r.saved.persisted ? r.saved.path : r.image.url);
+
+/**
+ * 生图 → 保存文件 → 入库。ai、storage、removeFile 由调用方注入，页面和测试共用。
+ * 超时（E_TIMEOUT）时原请求可能仍在服务端运行：抛出的错误带 lateTask，
+ * 它在原请求迟到返回时照常保存入库并 resolve 成 persist 的结果（等不到则为 null），同时回调 onLate。
+ */
+async function generate({ ai, storage, removeFile, prompt, size, onSlow, onLate, timeoutMs, now = Date.now }) {
+  let image;
+  try {
+    image = await ai.image({ prompt, size, onSlow, timeoutMs });
+  } catch (e) {
+    if (e && typeof e.waitLate === 'function') {
+      e.lateTask = e.waitLate()
+        .then((img) => (img ? persist({ ai, storage, removeFile, prompt, size, image: img, now }) : null))
+        .catch(() => null)
+        .then((r) => { if (onLate) onLate(r); return r; });
+    }
+    throw e;
+  }
+  return persist({ ai, storage, removeFile, prompt, size, image, now });
 }
 
 module.exports = {
@@ -192,5 +212,5 @@ module.exports = {
   sizeFor, sizeRows, aspectOf,
   buildGalleryItem, itemStatus, decorateGallery, menuItems, favPayload,
   albumPlan, isAuthDenied, isUserCancel, hostOf, downloadFailText, savedFilePath,
-  generate
+  persist, displaySrc, generate
 };

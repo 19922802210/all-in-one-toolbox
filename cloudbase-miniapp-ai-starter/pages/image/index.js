@@ -30,6 +30,7 @@ createPage({
     slow: false,
     genError: null, // {text, retryable}
     skeletonRatio: DEFAULT_RATIO,
+    latest: null, // 已生成但没能写入画廊的图片 {src, prompt}
     gallery: []
   },
 
@@ -119,28 +120,67 @@ createPage({
     return this.$lock('generate', async () => {
       const v = L.validatePrompt(this.data.prompt);
       if (!v.ok) { this.$toast(v.message, 'warn'); return; }
+      // 上一次超时的请求可能还在服务端生成：先确认，避免误重试重复扣额度
+      if (this.lateTask) {
+        const go = await this.$confirm({ title: t('image.lateTitle'), content: t('image.lateBody'), confirmText: t('image.lateGo') });
+        if (!go) return;
+      }
       const { ratio, styleKey } = this.data;
       this.setData({ generating: true, slow: false, genError: null, skeletonRatio: ratio });
       try {
-        const { saved } = await L.generate({
+        const r = await L.generate({
           ai,
           storage,
           removeFile: (p) => this.removeFile(p),
           prompt: L.composePrompt(v.text, styleKey),
           size: L.sizeFor(ratio),
+          timeoutMs: this.imageTimeoutMs, // 仅测试注入，平时为 undefined，用 ai.image 的默认 150 秒
           onSlow: () => { if (!this._dead) this.setData({ slow: true }); }
         });
         if (this._dead) return;
-        this.refreshGallery();
-        if (saved.persisted) this.$toast(t('image.done'), 'success');
-        else this.$toast(this.unsavedText(saved), 'warn', 4000);
+        this.showResult(r, false);
       } catch (e) {
         if (this._dead) return;
+        if (e && e.code === 'E_TIMEOUT') {
+          // 只是不再等了，原请求可能仍在运行：明确告知，并在它迟到返回时自动入库
+          this.setData({ genError: { text: t('image.timeoutHint'), retryable: false } });
+          if (e.lateTask) this.watchLate(e.lateTask);
+          return;
+        }
         this.setData({ genError: { text: e && e.message ? (e.code ? t('common.withCode', { msg: e.message, code: e.code }) : e.message) : t('image.genFailed'), retryable: !e || e.retryable !== false } });
       } finally {
         if (!this._dead) this.setData({ generating: false, slow: false });
       }
     });
+  },
+
+  // 生成结果上屏：入库成功刷新画廊；入库失败仍显示图片并提示保存失败（late：是否为超时后迟到的结果）
+  showResult(r, late) {
+    if (!r.item) {
+      this.setData({ latest: { src: L.displaySrc(r), prompt: r.image.prompt || '' }, genError: null });
+      this.$toast(t('image.recordFailedShown', { msg: r.recordError.message }), 'error', 4000);
+      return;
+    }
+    this.setData({ latest: null });
+    this.refreshGallery();
+    if (late) this.setData({ genError: null });
+    if (!r.saved.persisted) this.$toast(this.unsavedText(r.saved), 'warn', 4000);
+    else this.$toast(late ? t('image.lateArrived') : t('image.done'), 'success');
+  },
+
+  // 等超时的原请求：迟到的图片照常入库；等不到就清掉标记，之后重试不再询问
+  watchLate(task) {
+    this.lateTask = task;
+    task.then((r) => {
+      if (this.lateTask === task) this.lateTask = null;
+      if (r && !this._dead) this.showResult(r, true);
+    });
+  },
+
+  onPreviewLatest() {
+    const src = this.data.latest && this.data.latest.src;
+    if (!src) return;
+    wx.previewImage({ urls: [src], current: src, fail: () => this.$toast(t('image.previewFailed'), 'error') });
   },
 
   // 图片没存进本机时的说明

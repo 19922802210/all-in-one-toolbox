@@ -254,8 +254,16 @@ function createAi(deps = {}) {
     return { done, stop };
   }
 
-  async function image({ prompt, size = '1024x1024', seed, timeoutMs = 150000, onSlow } = {}) {
+  // 生图。超过 timeoutMs 只是不再等，服务端可能仍在生成并扣额度：
+  // 超时错误带 waitLate()，调用方可以继续等原请求（最多 lateMs），迟到的图片照常记用量并返回，避免用户重试导致重复生成
+  async function image({ prompt, size = '1024x1024', seed, timeoutMs = 150000, lateMs = 300000, onSlow } = {}) {
     let slow = null;
+    let pending = null;
+    const finish = (res) => {
+      const img = core.extractImage(res);
+      if (mock || !isDemo()) usage.record({ model: core.IMAGE_MODEL, kind: 'image' });
+      return Object.assign(img, { size, prompt, usage: res.usage });
+    };
     try {
       const req = core.buildImageRequest(prompt, size, seed);
       if (!mock && !support().image) throw core.coded('E_SDK_MISSING', 'sdk too old');
@@ -265,12 +273,18 @@ function createAi(deps = {}) {
         : isDemo()
           ? new Promise((resolve) => later(() => resolve({ choices: [{ delta: { image: demo.pickImage(prompt) } }] }), demoDelay * 10))
           : getAI().createModel(IMAGE_OPTIONS).generateText(req);
-      const res = await withTimeout(call, timeoutMs);
-      const img = core.extractImage(res);
-      if (mock || !isDemo()) usage.record({ model: core.IMAGE_MODEL, kind: 'image' });
-      return Object.assign(img, { size, prompt, usage: res.usage });
+      pending = Promise.resolve(call);
+      const res = await withTimeout(pending, timeoutMs);
+      return finish(res);
     } catch (e) {
-      throw core.normalizeError(e);
+      const err = core.normalizeError(e);
+      if (err.code === 'E_TIMEOUT' && pending) {
+        const original = pending;
+        let late = null;
+        // 只在调用方需要时才开始计时，返回 null 表示原请求最终失败或 lateMs 内仍没有结果
+        err.waitLate = () => late || (late = withTimeout(original, lateMs).then(finish).catch(() => null));
+      }
+      throw err;
     } finally {
       if (slow) cancel(slow);
     }
