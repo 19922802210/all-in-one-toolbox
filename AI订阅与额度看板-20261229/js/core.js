@@ -1,16 +1,18 @@
 /* 核心纯逻辑：日期、倒计时、校验、导入导出、排序筛选、统计 */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.Core = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
-  var CATEGORIES = { sub: '订阅', free: '免费额度', api: 'API' };
-  var CYCLES = { month: '月付', year: '年付' };
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./i18n.js'));
+  else root.Core = factory(root.I18N);
+})(typeof self !== 'undefined' ? self : this, function (I18N) {
+  var t = I18N.t, tn = I18N.tn;
+  // 数据里存代码（sub/free/api、month/year），值是显示文字的字典 key；显示用 label(...)
+  var CATEGORIES = { sub: 'cat.sub', free: 'cat.free', api: 'cat.api' };
+  var CYCLES = { month: 'cycle.month', year: 'cycle.year' };
   var APP_TAG = 'ai-quota-board';
   var NAME_MAX = 40;
   var MAX_NUM = 1e12;               // 数值上限，防止导入离谱数字
   var MAX_IMPORT_CHARS = 2000000;   // 导入文本上限约 2MB，避免卡死和撑爆 localStorage
   var MAX_IMPORT_ITEMS = 1000;
-  var COPY_RE = /（副本\d*）$/;
+  var COPY_RE = /(（副本\d*）| \(copy(?: \d+)?\))$/; // 中英两种副本后缀都识别
 
   function has(obj, k) { return Object.prototype.hasOwnProperty.call(obj, k); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -35,10 +37,10 @@
   // 倒计时等级：expired 灰 / red ≤3 / yellow ≤7 / notice ≤30 / normal / none
   function countdown(expire, now) {
     var n = diffDays(now || today(), expire);
-    if (n === null) return { days: null, level: 'none', text: '未设置到期日' };
-    if (n < 0) return { days: n, level: 'expired', text: '已过期 ' + (-n) + ' 天' };
+    if (n === null) return { days: null, level: 'none', text: t('cd.none') };
+    if (n < 0) return { days: n, level: 'expired', text: tn('cd.expired', -n) };
     var level = n <= 3 ? 'red' : n <= 7 ? 'yellow' : n <= 30 ? 'notice' : 'normal';
-    return { days: n, level: level, text: n === 0 ? '今天到期' : '还剩 ' + n + ' 天' };
+    return { days: n, level: level, text: n === 0 ? t('cd.today') : tn('cd.left', n) };
   }
 
   // 全角转半角并转小写，用于搜索
@@ -68,38 +70,38 @@
   // 校验并规范化一张卡片；返回 {ok,item,errors}
   function normalize(raw) {
     var errors = [];
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, errors: ['条目不是对象'] };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, errors: [t('err.notObject')] };
     var r = raw;
     function text(k, label) {
       var v = r[k];
       if (empty(v)) return '';
-      if (typeof v !== 'string' && typeof v !== 'number') { errors.push(label + '类型错误'); return ''; }
+      if (typeof v !== 'string' && typeof v !== 'number') { errors.push(t('err.type', { field: t(label) })); return ''; }
       return String(v).trim();
     }
     function amount(k, label) {
       if (empty(r[k])) return 0;
       var n = num(r[k]);
-      if (isNaN(n) || n < 0) { errors.push(label + '需为非负数'); return 0; }
-      if (n > MAX_NUM) { errors.push(label + '过大'); return 0; }
+      if (isNaN(n) || n < 0) { errors.push(t('err.nonNeg', { field: t(label) })); return 0; }
+      if (n > MAX_NUM) { errors.push(t('err.tooBig', { field: t(label) })); return 0; }
       return n === 0 ? 0 : n; // 去掉 -0
     }
-    var name = text('name', '名称');
-    if (!name) errors.push('名称必填');
-    if (name.length > NAME_MAX) errors.push('名称不能超过 ' + NAME_MAX + ' 字');
+    var name = text('name', 'field.name');
+    if (!name) errors.push(t('err.nameRequired'));
+    if (name.length > NAME_MAX) errors.push(t('err.nameTooLong', { max: NAME_MAX }));
     var category = empty(r.category) ? 'sub' : (typeof r.category === 'string' && has(CATEGORIES, r.category) ? r.category : null);
-    if (!category) errors.push('类别无效');
-    var total = amount('total', '总量'), used = amount('used', '已用'), price = round2(amount('price', '价格'));
-    var expire = text('expireDate', '到期日');
-    if (expire && !parseYmd(expire)) errors.push('到期日应为 yyyy-mm-dd 格式的有效日期');
+    if (!category) errors.push(t('err.category'));
+    var total = amount('total', 'field.total'), used = amount('used', 'field.used'), price = round2(amount('price', 'field.price'));
+    var expire = text('expireDate', 'field.expire');
+    if (expire && !parseYmd(expire)) errors.push(t('err.date'));
     var cycle = empty(r.cycle) ? 'month' : (typeof r.cycle === 'string' && has(CYCLES, r.cycle) ? r.cycle : null);
-    if (!cycle) errors.push('计费周期无效');
-    var url = text('url', '官网链接');
-    if (url && !safeUrl(url)) errors.push('官网链接须以 http:// 或 https:// 开头');
+    if (!cycle) errors.push(t('err.cycle'));
+    var url = text('url', 'field.url');
+    if (url && !safeUrl(url)) errors.push(t('err.url'));
     var ar = r.autoRenew, autoRenew = false;
     if (ar === true || ar === 1 || ar === '1' || ar === 'true') autoRenew = true;
-    else if (!(empty(ar) || ar === false || ar === 0 || ar === '0' || ar === 'false')) errors.push('自动续费应为 true 或 false');
-    var plan = text('plan', '套餐'), unit = text('unit', '单位'), note = text('note', '备注');
-    var currency = text('currency', '币种').toUpperCase().slice(0, 6) || 'CNY';
+    else if (!(empty(ar) || ar === false || ar === 0 || ar === '0' || ar === 'false')) errors.push(t('err.autoRenew'));
+    var plan = text('plan', 'field.plan'), unit = text('unit', 'field.unit'), note = text('note', 'field.note');
+    var currency = text('currency', 'field.currency').toUpperCase().slice(0, 6) || 'CNY';
     var id = empty(r.id) ? '' : String(typeof r.id === 'string' || typeof r.id === 'number' ? r.id : '');
     if (errors.length) return { ok: false, errors: errors };
     return {
@@ -145,13 +147,13 @@
   function parseImport(text) {
     var fail = function (msg) { return { ok: false, error: msg, items: [], skipped: [] }; };
     text = String(text == null ? '' : text).replace(/^\uFEFF/, '');
-    if (text.length > MAX_IMPORT_CHARS) return fail('内容过大（超过 ' + Math.round(MAX_IMPORT_CHARS / 1e6) + 'MB），请拆分后再导入');
-    if (!text.trim()) return fail('请先粘贴 JSON 或选择文件');
+    if (text.length > MAX_IMPORT_CHARS) return fail(t('err.importTooBig', { mb: Math.round(MAX_IMPORT_CHARS / 1e6) }));
+    if (!text.trim()) return fail(t('err.importEmpty'));
     var data;
-    try { data = JSON.parse(text); } catch (e) { return fail('JSON 格式错误：' + e.message); }
+    try { data = JSON.parse(text); } catch (e) { return fail(t('err.json', { msg: e.message })); }
     var arr = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : null);
-    if (!arr) return fail('未找到卡片数组（应为数组，或含 items 的对象）');
-    if (arr.length > MAX_IMPORT_ITEMS) return fail('一次最多导入 ' + MAX_IMPORT_ITEMS + ' 张，当前 ' + arr.length + ' 张');
+    if (!arr) return fail(t('err.noArray'));
+    if (arr.length > MAX_IMPORT_ITEMS) return fail(t('err.tooMany', { max: MAX_IMPORT_ITEMS, n: arr.length }));
     var items = [], skipped = [];
     arr.forEach(function (r, i) {
       var res = normalize(r);
@@ -178,14 +180,14 @@
   }
   function mergeImport(existing, incoming) { return mergeImportReport(existing, incoming).items; }
 
-  // 复制：新 id；名称加「（副本）」，已有同名副本时依次编号；总长不超过 40 字
+  // 复制：新 id；名称加「（副本）」（英文界面为 " (copy)"），已有同名副本时依次编号；总长不超过 40 字
   function duplicate(item, existing) {
     var names = Object.create(null);
     (existing || []).forEach(function (x) { names[x.name] = 1; });
     var base = String(item.name).replace(COPY_RE, '');
     var name;
     for (var n = 1; ; n++) {
-      var suffix = n === 1 ? '（副本）' : '（副本' + n + '）';
+      var suffix = n === 1 ? t('card.copySuffix') : t('card.copySuffixN', { n: n });
       name = base.slice(0, NAME_MAX - suffix.length) + suffix;
       if (!names[name]) break;
     }
@@ -238,7 +240,11 @@
     return { spend: spend, soon: soon };
   }
 
-  return { CATEGORIES: CATEGORIES, CYCLES: CYCLES, NAME_MAX: NAME_MAX, MAX_IMPORT_CHARS: MAX_IMPORT_CHARS, MAX_IMPORT_ITEMS: MAX_IMPORT_ITEMS,
+  // 枚举代码 → 当前语言的显示文字；未知值原样显示
+  function catLabel(c) { return has(CATEGORIES, c) ? t(CATEGORIES[c]) : String(c == null ? '' : c); }
+  function cycleLabel(c) { return has(CYCLES, c) ? t(CYCLES[c]) : String(c == null ? '' : c); }
+
+  return { CATEGORIES: CATEGORIES, CYCLES: CYCLES, catLabel: catLabel, cycleLabel: cycleLabel, NAME_MAX: NAME_MAX, MAX_IMPORT_CHARS: MAX_IMPORT_CHARS, MAX_IMPORT_ITEMS: MAX_IMPORT_ITEMS,
     toYmd: toYmd, today: today, parseYmd: parseYmd, diffDays: diffDays, countdown: countdown, normalize: normalize,
     sanitizeList: sanitizeList, usage: usage, usageInfo: usageInfo, exportJson: exportJson, parseImport: parseImport,
     mergeImport: mergeImport, mergeImportReport: mergeImportReport, duplicate: duplicate, filterSort: filterSort,

@@ -7,71 +7,77 @@
 <title>AI 订阅与额度看板</title>
 <script>
   /* 防闪烁：样式表加载前按已保存的主题设置 data-theme；没有保存或选了"跟随系统"就按系统 */
+  /* 同时按已保存的语言（没有就按 navigator.language，zh* 为中文）设置 <html lang> */
   (function () {
-    var t = null;
+    var t = null, l = null;
     try { t = localStorage.getItem('ai-quota-board:theme'); } catch (e) {}
     if (t !== 'light' && t !== 'dark') { try { t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (e) { t = 'light'; } }
     document.documentElement.setAttribute('data-theme', t);
+    try { l = localStorage.getItem('ai-quota-board:lang'); } catch (e) {}
+    if (l !== 'zh' && l !== 'en') { try { l = /^zh/i.test(navigator.language || '') ? 'zh' : 'en'; } catch (e) { l = 'zh'; } }
+    document.documentElement.setAttribute('lang', l === 'en' ? 'en' : 'zh-CN');
   })();
 </script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="top">
-  <h1>AI 订阅与额度看板</h1>
+  <h1 data-i18n="app.title">AI 订阅与额度看板</h1>
   <div class="actions">
-    <button type="button" id="btnAdd" class="primary">+ 新增平台</button>
-    <button type="button" id="btnDemo">载入演示数据</button>
-    <button type="button" id="btnImport">导入 JSON</button>
-    <button type="button" id="btnExport">导出 JSON</button>
-    <button type="button" id="btnTheme" aria-label="切换主题，当前：跟随系统">主题：跟随系统</button>
+    <button type="button" id="btnAdd" class="primary" data-i18n="btn.add">+ 新增平台</button>
+    <button type="button" id="btnDemo" data-i18n="btn.demo">载入演示数据</button>
+    <button type="button" id="btnImport" data-i18n="btn.import">导入 JSON</button>
+    <button type="button" id="btnExport" data-i18n="btn.export">导出 JSON</button>
+    <button type="button" id="btnTheme" data-i18n-js aria-label="切换主题，当前：跟随系统">主题：跟随系统</button>
+    <button type="button" id="btnLang" lang="en" data-i18n="lang.toggle" data-i18n-aria="lang.toggleAria" aria-label="切换到英文">EN</button>
   </div>
 </header>
 <div id="banner" class="banner" hidden></div>
 <main>
-  <section id="stats" class="stats" aria-label="统计"></section>
+  <section id="stats" class="stats" aria-label="统计" data-i18n-aria="aria.stats"></section>
   <section class="toolbar">
-    <input id="q" type="search" placeholder="搜索名称、套餐、备注" aria-label="搜索">
-    <select id="cat" aria-label="分类筛选"><option value="all">全部类别</option><option value="sub">订阅</option><option value="free">免费额度</option><option value="api">API</option></select>
-    <select id="sort" aria-label="排序"><option value="expire">按到期日</option><option value="name">按名称</option><option value="price">按价格（同币种月均）</option></select>
+    <input id="q" type="search" placeholder="搜索名称、套餐、备注" aria-label="搜索" data-i18n-ph="ph.search" data-i18n-aria="aria.search">
+    <select id="cat" aria-label="分类筛选" data-i18n-aria="aria.catFilter"><option value="all" data-i18n="filter.all">全部类别</option><option value="sub" data-i18n="cat.sub">订阅</option><option value="free" data-i18n="cat.free">免费额度</option><option value="api" data-i18n="cat.api">API</option></select>
+    <select id="sort" aria-label="排序" data-i18n-aria="aria.sort"><option value="expire" data-i18n="sort.expire">按到期日</option><option value="name" data-i18n="sort.name">按名称</option><option value="price" data-i18n="sort.price">按价格（同币种月均）</option></select>
   </section>
-  <div id="loading" class="state state-loading" aria-busy="true"><span class="spinner" aria-hidden="true"></span><span>加载中…</span></div>
+  <div id="loading" class="state state-loading" aria-busy="true"><span class="spinner" aria-hidden="true"></span><span data-i18n="state.loading">加载中…</span></div>
   <div id="list" class="grid" hidden></div>
   <div id="empty" class="state state-empty" hidden></div>
 </main>
 
 <dialog id="dlgForm"><form id="form" method="dialog" novalidate>
-  <h2 id="formTitle">新增平台</h2>
+  <h2 id="formTitle" data-i18n="form.add">新增平台</h2>
   <div class="cols">
-    <label>名称*<input name="name" maxlength="40"></label>
-    <label>类别<select name="category"><option value="sub">订阅</option><option value="free">免费额度</option><option value="api">API</option></select></label>
-    <label>套餐<input name="plan" maxlength="40"></label>
-    <label>额度单位<input name="unit" maxlength="12" placeholder="如 次、万字、美元"></label>
-    <label>总量<input name="total" type="number" min="0" step="any"></label>
-    <label>已用<input name="used" type="number" min="0" step="any"></label>
-    <label>到期日<input name="expireDate" type="date"></label>
-    <label>续费价格<input name="price" type="number" min="0" step="any"></label>
-    <label>计费周期<select name="cycle"><option value="month">月付</option><option value="year">年付</option></select></label>
-    <label>币种<input name="currency" maxlength="6" value="CNY" placeholder="CNY / USD"></label>
+    <label><span data-i18n="form.name">名称*</span><input name="name" maxlength="40"></label>
+    <label><span data-i18n="form.category">类别</span><select name="category"><option value="sub" data-i18n="cat.sub">订阅</option><option value="free" data-i18n="cat.free">免费额度</option><option value="api" data-i18n="cat.api">API</option></select></label>
+    <label><span data-i18n="form.plan">套餐</span><input name="plan" maxlength="40"></label>
+    <label><span data-i18n="form.unit">额度单位</span><input name="unit" maxlength="12" placeholder="如 次、万字、美元" data-i18n-ph="ph.unit"></label>
+    <label><span data-i18n="form.total">总量</span><input name="total" type="number" min="0" step="any"></label>
+    <label><span data-i18n="form.used">已用</span><input name="used" type="number" min="0" step="any"></label>
+    <label><span data-i18n="form.expire">到期日</span><input name="expireDate" type="date"></label>
+    <label><span data-i18n="form.price">续费价格</span><input name="price" type="number" min="0" step="any"></label>
+    <label><span data-i18n="form.cycle">计费周期</span><select name="cycle"><option value="month" data-i18n="cycle.month">月付</option><option value="year" data-i18n="cycle.year">年付</option></select></label>
+    <label><span data-i18n="form.currency">币种</span><input name="currency" maxlength="6" value="CNY" placeholder="CNY / USD"></label>
   </div>
-  <label>官网链接<input name="url" type="url" placeholder="https://"></label>
-  <label>备注<textarea name="note" rows="2" maxlength="200"></textarea></label>
-  <label class="inline"><input type="checkbox" name="autoRenew"> 自动续费（仅记录，不会真的扣费）</label>
+  <label><span data-i18n="form.url">官网链接</span><input name="url" type="url" placeholder="https://"></label>
+  <label><span data-i18n="form.note">备注</span><textarea name="note" rows="2" maxlength="200"></textarea></label>
+  <label class="inline"><input type="checkbox" name="autoRenew"> <span data-i18n="form.autoRenew">自动续费（仅记录，不会真的扣费）</span></label>
   <p id="formErr" class="err" role="alert"></p>
-  <div class="row"><button type="button" id="formCancel">取消</button><button type="submit" id="formOk" class="primary">保存</button></div>
+  <div class="row"><button type="button" id="formCancel" data-i18n="btn.cancel">取消</button><button type="submit" id="formOk" class="primary" data-i18n="btn.save">保存</button></div>
 </form></dialog>
 
 <dialog id="dlgImport"><form method="dialog" id="impForm">
-  <h2>粘贴 JSON 批量导入</h2>
-  <p class="hint">支持本工具导出的文件内容，或卡片数组。导入是追加，不会覆盖现有卡片；与现有卡片完全相同的会跳过。单次最多 1000 张、2MB。</p>
-  <textarea id="impText" rows="10" placeholder='[{"name":"示例AI","category":"sub","expireDate":"2027-01-15","price":20,"currency":"USD"}]'></textarea>
-  <input type="file" id="impFile" accept=".json,application/json" aria-label="选择 JSON 文件">
+  <h2 data-i18n="imp.title">粘贴 JSON 批量导入</h2>
+  <p class="hint" data-i18n="imp.hint">支持本工具导出的文件内容，或卡片数组。导入是追加，不会覆盖现有卡片；与现有卡片完全相同的会跳过。单次最多 1000 张、2MB。</p>
+  <textarea id="impText" rows="10" placeholder='[{"name":"示例AI","category":"sub","expireDate":"2027-01-15","price":20,"currency":"USD"}]' data-i18n-ph="ph.import"></textarea>
+  <input type="file" id="impFile" accept=".json,application/json" aria-label="选择 JSON 文件" data-i18n-aria="aria.impFile">
   <p id="impMsg" class="err" role="alert"></p>
-  <div class="row"><button type="button" id="impCancel">取消</button><button type="submit" id="impOk" class="primary">导入</button></div>
+  <div class="row"><button type="button" id="impCancel" data-i18n="btn.cancel">取消</button><button type="submit" id="impOk" class="primary" data-i18n="btn.doImport">导入</button></div>
 </form></dialog>
 
-<dialog id="dlgConfirm"><form method="dialog"><p id="confirmText"></p><div class="row"><button value="no">取消</button><button value="yes" class="danger" id="confirmYes">确认</button></div></form></dialog>
+<dialog id="dlgConfirm"><form method="dialog"><p id="confirmText"></p><div class="row"><button value="no" data-i18n="btn.cancel">取消</button><button value="yes" class="danger" id="confirmYes" data-i18n="btn.confirmDelete">确认</button></div></form></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
+<script src="js/i18n.js"></script>
 <script src="js/core.js"></script>
 <script src="js/store.js"></script>
 <script src="js/app.js"></script>
