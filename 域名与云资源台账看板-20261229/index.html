@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>域名与云资源台账看板</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <h1>域名与云资源台账看板</h1>
+  <div class="actions">
+    <button id="btnAdd" class="primary">+ 新增</button>
+    <button id="btnDemo">载入演示数据</button>
+    <button id="btnImport">导入 JSON</button>
+    <button id="btnExport">导出 JSON</button>
+    <button id="btnTheme">切换主题</button>
+  </div>
+</header>
+<nav class="tabs" role="tablist">
+  <button data-tab="domain" class="on">域名</button>
+  <button data-tab="cloud">云资源</button>
+  <button data-tab="sum">汇总</button>
+</nav>
+<div id="banner" class="banner" hidden></div>
+<main>
+  <section id="toolbar" class="toolbar">
+    <input id="q" type="search" placeholder="搜索名称、注册商、用途、备注" aria-label="搜索">
+    <select id="sort" aria-label="排序"><option value="expire">按到期日</option><option value="name">按名称</option></select>
+  </section>
+  <div id="loading" class="state">加载中…</div>
+  <div id="list" class="grid" hidden></div>
+  <div id="empty" class="state" hidden></div>
+  <div id="summary" hidden></div>
+</main>
+
+<dialog id="dlgForm"><form id="form" method="dialog">
+  <h2 id="formTitle">新增</h2>
+  <div id="fields"></div>
+  <p id="formErr" class="err" role="alert" hidden></p>
+  <div class="row"><button type="button" id="formCancel">取消</button><button id="formSave" class="primary" type="submit">保存</button></div>
+</form></dialog>
+
+<dialog id="dlgImport"><form method="dialog">
+  <h2>导入 JSON</h2>
+  <input type="file" id="file" accept="application/json,.json">
+  <textarea id="importText" rows="8" placeholder="或在此粘贴 JSON" aria-label="JSON 内容"></textarea>
+  <p id="importErr" class="err" role="alert" hidden></p>
+  <div class="row"><button type="button" id="importCancel">取消</button><button type="button" id="importOk" class="primary">导入(追加合并)</button></div>
+</form></dialog>
+
+<dialog id="dlgExport"><form method="dialog">
+  <h2>导出 JSON</h2>
+  <textarea id="exportText" rows="10" readonly aria-label="导出内容"></textarea>
+  <div class="row"><button type="button" id="exportDl">下载文件</button><button type="button" id="exportCopy">复制</button><button type="button" id="exportClose">关闭</button></div>
+</form></dialog>
+<script src="js/core.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
