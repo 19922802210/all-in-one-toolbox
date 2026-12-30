@@ -1,7 +1,7 @@
 <view class="page {{themeClass}}">
   <view class="page-inner has-tabbar">
     <view class="hello">
-      <view class="hello-title">{{greeting}}，丁老板</view>
+      <view class="hello-title">{{greeting}}</view>
       <view class="hint">{{dateText}}</view>
     </view>
 

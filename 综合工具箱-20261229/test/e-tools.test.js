@@ -1,4 +1,4 @@
-// 2026-12 第二轮：对照网页版个人工具集第一轮修复项，找出小程序版同样存在的工具问题（编号见 docs/review-2026-12.md「第二轮」）
+// 2026-12 第二轮：对照综合工具箱网页版第一轮修复项，找出小程序版同样存在的工具问题（编号见 docs/review-2026-12.md「第二轮」）
 const test = require('node:test');
 const assert = require('node:assert');
 const C = require('../pages/tools/case/logic');

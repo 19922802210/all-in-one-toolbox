@@ -275,7 +275,7 @@ function visibleCjk(p) {
 test('冒烟:英文界面 11 个工具(示例、结果、错误、提示)无中文', { skip }, async () => {
   const p = open({ lang: 'en' });
   assert.strictEqual(p.d.documentElement.getAttribute('lang'), 'en');
-  assert.strictEqual(p.d.title, 'Personal Toolkit');
+  assert.strictEqual(p.d.title, 'All-in-One Toolbox (Web)');
   assert.strictEqual(p.$('#lang').textContent, '中文');
   assert.strictEqual(p.$('#lang').getAttribute('aria-label'), 'Switch to Chinese');
   assert.strictEqual(p.$('#lang').getAttribute('lang'), 'zh-CN');
@@ -319,7 +319,7 @@ test('冒烟:切换语言立即重绘、输入保留、刷新后保持', { skip 
   p.$('#lang').click();
   assert.strictEqual(p.d.documentElement.getAttribute('lang'), 'zh-CN');
   assert.strictEqual(p.w.localStorage.getItem('webtoolset.lang'), 'zh');
-  assert.strictEqual(p.d.title, '个人工具集');
+  assert.strictEqual(p.d.title, '综合工具箱（网页版）');
   assert.strictEqual(p.$('#lang').textContent, 'EN');
   assert.strictEqual(p.$('#title').textContent, 'JSON 工具');
   assert.strictEqual(p.$('#nav button[data-id="unit"]').textContent, '单位换算');
@@ -347,5 +347,5 @@ test('冒烟:切换语言立即重绘、输入保留、刷新后保持', { skip 
   const r = open({ lang: null, navLang: 'zh-TW' });
   assert.strictEqual(r.d.documentElement.getAttribute('lang'), 'zh-CN'); assert.strictEqual(r.$('#lang').textContent, 'EN'); r.close();
   const s = open({ lang: null, navLang: 'fr-FR' });
-  assert.strictEqual(s.d.documentElement.getAttribute('lang'), 'en'); assert.strictEqual(s.$('#nav h1').textContent, 'Personal Toolkit'); s.close();
+  assert.strictEqual(s.d.documentElement.getAttribute('lang'), 'en'); assert.strictEqual(s.$('#nav h1').textContent, 'All-in-One Toolbox (Web)'); s.close();
 });

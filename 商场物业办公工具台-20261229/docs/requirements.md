@@ -1,4 +1,4 @@
-# 需求说明:商场物业办公工具台 / Requirements: Mall Property Office Toolbox
+# 需求说明:物业办公工具台 / Requirements: Property Office Toolbox
 
 本地网页,双击 `index.html` 即可使用,断网可用。使用者为商场物业安全部,固定工作有排班、考勤、档案盒管理、夜间抽查。数据存浏览器 localStorage,可导入/导出 JSON 备份,表格可导出 Excel(SheetJS 本地文件 `lib/xlsx.full.min.js`)。
 A local web page: double-click `index.html` to use it, and it works offline. The users are a shopping mall's property security team, whose routine work is shift scheduling, attendance, archive box management and night checks. Data is stored in the browser's localStorage and can be exported to / imported from a JSON backup. Tables can be exported to Excel (SheetJS, bundled locally as `lib/xlsx.full.min.js`).

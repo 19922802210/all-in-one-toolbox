@@ -4,11 +4,11 @@
 
 | 项目 | 画面 | 桌面浅色 | 桌面深色 | 手机浅色 | 手机深色 |
 |---|---|---|---|---|---|
-| 商场物业办公工具台 | 排班表（演示数据） | `office-desktop-light.jpg` | `office-desktop-dark.jpg` | `office-mobile-light.jpg` | `office-mobile-dark.jpg` |
+| 物业办公工具台 | 排班表（演示数据） | `office-desktop-light.jpg` | `office-desktop-dark.jpg` | `office-mobile-light.jpg` | `office-mobile-dark.jpg` |
 | Xiaoding Studio 网站 | 首页 | `studio-desktop-light.jpg` | `studio-desktop-dark.jpg` | `studio-mobile-light.jpg` | `studio-mobile-dark.jpg` |
 | AI 订阅与额度看板 | 载入演示数据后 | `aiboard-desktop-light.jpg` | `aiboard-desktop-dark.jpg` | `aiboard-mobile-light.jpg` | `aiboard-mobile-dark.jpg` |
 | 接单作品集与报价工具 | 报价计算器（Alex，Logo×2，4 次修改） | `freelance-desktop-light.jpg` | `freelance-desktop-dark.jpg` | `freelance-mobile-light.jpg` | `freelance-mobile-dark.jpg` |
-| 个人工具集网页版 | JSON 格式化示例 | `toolset-desktop-light.jpg` | `toolset-desktop-dark.jpg` | `toolset-mobile-light.jpg` | `toolset-mobile-dark.jpg` |
+| 综合工具箱（网页版） | JSON 格式化示例 | `toolset-desktop-light.jpg` | `toolset-desktop-dark.jpg` | `toolset-mobile-light.jpg` | `toolset-mobile-dark.jpg` |
 | 域名与云资源台账看板 | 汇总页（演示数据） | `ledger-desktop-light.jpg` | `ledger-desktop-dark.jpg` | `ledger-mobile-light.jpg` | `ledger-mobile-dark.jpg` |
 | 综合工具箱（小程序） | — | — | — | — | — |
 | 小程序开源模板 | — | — | — | — | — |
@@ -22,5 +22,5 @@
 
 ## 英文界面截图 / English UI screenshots
 
-同一组画面的英文版，文件名加 `-en` 后缀，例如 `aiboard-desktop-dark-en.jpg`。个人工具集和办公工具台的英文截图来自双语 PR #35、#36 的代码，合并后与 main 一致。
-The same views in English, with an `-en` suffix (e.g. `aiboard-desktop-dark-en.jpg`). The toolset and office toolbox English shots were taken from the code in PRs #35 and #36 and match main once those are merged.
+同一组画面的英文版，文件名加 `-en` 后缀，例如 `aiboard-desktop-dark-en.jpg`。#35、#36 已合并，全部英文截图与 main 一致。
+The same views in English, with an `-en` suffix (e.g. `aiboard-desktop-dark-en.jpg`). #35 and #36 are merged, so every English screenshot matches main.

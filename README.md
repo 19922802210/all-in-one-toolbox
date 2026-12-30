@@ -1,8 +1,8 @@
-# 综合工具箱
+# 工具箱中枢 / Toolbox Hub
 
 中文 | [English](README.en.md)
 
-丁老板的个人工具仓库：一个微信小程序、它的开源模板，以及 5 个本地网页工具和 1 个工作室官网。
+个人工具仓库：一个微信小程序、它的开源模板，以及 5 个本地网页工具和 1 个工作室官网。
 每个子项目都在自己的文件夹里，互不依赖。网页工具都是零构建，双击 `index.html` 就能用，数据只存在你自己的浏览器里。
 
 > 仓库请保持**私有**。自用版小程序里有云环境 ID，详见 [docs/脱敏复查-2026-12.md](docs/脱敏复查-2026-12.md)。
@@ -13,15 +13,15 @@
 |---|---|---|---|---|
 | 综合工具箱（小程序） | [`综合工具箱-20261229/`](综合工具箱-20261229/) | 微信小程序 | 微信开发者工具导入该文件夹 | 可用；两轮评审已合并（#13、#26）；界面仅中文（自用版），英文界面用开源模板 |
 | 小程序开源模板 | [`cloudbase-miniapp-ai-starter/`](cloudbase-miniapp-ai-starter/) | 微信小程序模板 | 微信开发者工具导入；未配置时进入演示模式 | 可用；三轮评审已合并（#14、#29、#31）；中英双语界面；未公开、未发 Release |
-| 商场物业办公工具台 | [`商场物业办公工具台-20261229/`](商场物业办公工具台-20261229/) | 本地网页 | `index.html` | 可用；评审、橙色主题、第二轮已合并（#12、#20、#28）；中英双语界面待合并（#36） |
+| 物业办公工具台 | [`商场物业办公工具台-20261229/`](商场物业办公工具台-20261229/) | 本地网页 | `index.html` | 可用；评审、橙色主题、第二轮已合并（#12、#20、#28）；中英双语界面已合并（#36） |
 | Xiaoding Studio 网站新版 | [`XiaodingStudio网站新版-20261229/`](XiaodingStudio网站新版-20261229/) | 静态网站 | `index.html`、`about.html` | 可用；评审与第二轮已合并（#11、#25）；中英双语界面（建站即双语）；**未部署**，占位符待替换 |
 | AI 订阅与额度看板 | [`AI订阅与额度看板-20261229/`](AI订阅与额度看板-20261229/) | 本地网页 | `index.html` | 可用；评审与橙色主题已合并（#15、#21）；中英双语界面已合并（#32） |
 | 接单作品集与报价工具 | [`接单作品集与报价工具-20261229/`](接单作品集与报价工具-20261229/) | 本地网页 | `index.html` | 可用；评审与橙色主题已合并（#17、#23）；中英双语界面已合并（#34） |
-| 个人工具集网页版 | [`个人工具集网页版-20261229/`](个人工具集网页版-20261229/) | 单文件网页 | `index.html` | 可用；评审与橙色主题已合并（#16、#24）；中英双语界面待合并（#35） |
+| 综合工具箱（网页版） | [`个人工具集网页版-20261229/`](个人工具集网页版-20261229/) | 单文件网页 | `index.html` | 可用；评审与橙色主题已合并（#16、#24）；中英双语界面已合并（#35） |
 | 域名与云资源台账看板 | [`域名与云资源台账看板-20261229/`](域名与云资源台账看板-20261229/) | 本地网页 | `index.html` | 可用；评审与橙色主题已合并（#18、#22）；中英双语界面已合并（#33） |
 | 工作记录 | [`dinglaoban-toolbox-work/`](dinglaoban-toolbox-work/) | 文档 | [`总单.md`](dinglaoban-toolbox-work/总单.md) | 原始需求与过程记录，只读 |
 
-“可用”指功能已完成、自动测试通过。各项目 README 的「已知问题」和「自测结果」里如实写了哪些在真实设备上还没验证。“待合并”指对应 PR 还没合并，本分支上的该项目仍是中文界面。
+“可用”指功能已完成、自动测试通过。各项目 README 的「已知问题」和「自测结果」里如实写了哪些在真实设备上还没验证。截至 #38，所有 PR 都已合并，没有未合并分支。
 
 逐项验收结果、测试数字和需要你处理的事项见 [docs/验收清单-2026-12.md](docs/验收清单-2026-12.md)。
 
@@ -38,7 +38,7 @@
 - 运行：复制 `config.example.js` 为 `config.js` 并填 envId；不填时自动进入演示模式。见 [README](cloudbase-miniapp-ai-starter/README.md) / [README.en](cloudbase-miniapp-ai-starter/README.en.md)。
 - 测试：`npm ci && npx eslint . && node --test && node scripts/check.js`。
 
-### 商场物业办公工具台
+### 物业办公工具台
 - 用途：排班表、考勤统计、档案盒台账、夜间抽查表、首页仪表盘；可导出 Excel、A4 横向打印。
 - 运行：双击 `index.html`，断网可用。数据存在浏览器 localStorage。
 - 备份：页面里「导出备份（JSON）」，换电脑时「导入备份」。
@@ -61,7 +61,7 @@
 - 运行：双击 `index.html`。备份：导出 / 导入 JSON。
 - 测试：`node --test test/lib.test.js test/ui.test.js test/i18n.test.js`；jsdom 冒烟见该项目 README。
 
-### 个人工具集网页版
+### 综合工具箱（网页版）
 - 用途：时间戳、JSON、字数统计、去重排序、大小写、URL、Base64、随机密码、日期间隔、单位换算、二维码，共 11 个工具。
 - 运行：单个 `index.html`，可以拷到 U 盘或手机里离线打开。没有需要备份的数据（只记主题偏好）。
 - 测试：`node --test`（不带参数）和 `node scripts/check.js`。
@@ -73,11 +73,11 @@
 
 ## 截图
 
-桌面深色 / 手机浅色，全部截图和生成方法见 [docs/screenshots/](docs/screenshots/)。目前截图都是中文界面；英文界面截图等 #35、#36 合并后再统一生成。
+桌面深色 / 手机浅色，全部截图和生成方法见 [docs/screenshots/](docs/screenshots/)。中文界面和英文界面各 24 张，英文截图文件名带 `-en` 后缀。
 
-**商场物业办公工具台**（排班表（演示数据））
+**物业办公工具台**（排班表（演示数据））
 
-<img src="docs/screenshots/office-desktop-dark.jpg" width="640" alt="商场物业办公工具台 桌面深色"> <img src="docs/screenshots/office-mobile-light.jpg" width="180" alt="商场物业办公工具台 手机浅色">
+<img src="docs/screenshots/office-desktop-dark.jpg" width="640" alt="物业办公工具台 桌面深色"> <img src="docs/screenshots/office-mobile-light.jpg" width="180" alt="物业办公工具台 手机浅色">
 
 **Xiaoding Studio 网站**（首页）
 
@@ -91,9 +91,9 @@
 
 <img src="docs/screenshots/freelance-desktop-dark.jpg" width="640" alt="接单作品集与报价工具 桌面深色"> <img src="docs/screenshots/freelance-mobile-light.jpg" width="180" alt="接单作品集与报价工具 手机浅色">
 
-**个人工具集网页版**（JSON 格式化示例）
+**综合工具箱（网页版）**（JSON 格式化示例）
 
-<img src="docs/screenshots/toolset-desktop-dark.jpg" width="640" alt="个人工具集网页版 桌面深色"> <img src="docs/screenshots/toolset-mobile-light.jpg" width="180" alt="个人工具集网页版 手机浅色">
+<img src="docs/screenshots/toolset-desktop-dark.jpg" width="640" alt="综合工具箱（网页版） 桌面深色"> <img src="docs/screenshots/toolset-mobile-light.jpg" width="180" alt="综合工具箱（网页版） 手机浅色">
 
 **域名与云资源台账看板**（汇总页（演示数据））
 
@@ -109,8 +109,8 @@
 
 | 名称 | 版本 | 用在哪里 | 许可证 |
 |---|---|---|---|
-| SheetJS（xlsx） | 0.18.5 | 商场物业办公工具台导出 / 导入 Excel | Apache-2.0 |
-| qrcode-generator（Kazuhiko Arase） | 1.4.4 | 小程序、开源模板、个人工具集的二维码 | MIT |
+| SheetJS（xlsx） | 0.18.5 | 物业办公工具台导出 / 导入 Excel | Apache-2.0 |
+| qrcode-generator（Kazuhiko Arase） | 1.4.4 | 小程序、开源模板、综合工具箱（网页版）的二维码 | MIT |
 
 各项目 README 里写了具体来源。开源模板的开发依赖（ESLint）只在开发时用，不打进小程序。
 

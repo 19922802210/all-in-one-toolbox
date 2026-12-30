@@ -69,7 +69,7 @@ test('URL 页：+ 当空格开关', () => {
 });
 
 // ---------- L16 日期月末 ----------
-// 参考实现：照网页版个人工具集 daterange.diff 的「开始日加整月，超出月末取月末」锚点算法独立写一份
+// 参考实现：照综合工具箱网页版 daterange.diff 的「开始日加整月，超出月末取月末」锚点算法独立写一份
 function reference(a, b, inclusive) {
   const P = (t) => { const [y, m, d] = t.split('-').map(Number); return { y, m, d, t: Date.UTC(y, m - 1, d) }; };
   const dim = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();

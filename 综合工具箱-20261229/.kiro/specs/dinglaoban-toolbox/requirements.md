@@ -15,7 +15,7 @@
 | 隐私接口 | wx.setClipboardData / getClipboardData、wx.saveImageToPhotosAlbum 属于隐私接口，需在隐私保护指引中声明 |
 
 ## R1 项目约束与合规
-用户故事：作为丁老板，我要一个只在小程序内正常调用 AI、不泄露密钥、不产生费用的工具箱。
+用户故事：作为使用者，我要一个只在小程序内正常调用 AI、不泄露密钥、不产生费用的工具箱。
 
 验收（EARS）：
 1. 系统 SHALL 使用原生 WXML/WXSS/JS，不使用 uni-app/Taro。
