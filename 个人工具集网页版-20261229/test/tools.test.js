@@ -26,7 +26,7 @@ test('JSON:格式化、压缩、校验、错误位置', () => {
   assert.strictEqual(bad.ok, false);
   assert.match(bad.error, /第 3 行/);
   assert.match(bad.error, /第 3 行,第 8 列/);
-  assert.match(T.json.run({ input: '{"a":1,}' }).error, /第 1 行,第 8 列/);
+  assert.match(T.json.run({ input: '{"a":1,}' }).error, /第 1 行,第 7 列/); // 指向多余的逗号本身
   assert.match(T.json.run({ input: '[1, 2' }).error, /第 1 行/);
   assert.strictEqual(T.json.run({ input: '{"a":[1,{"b":null}],"c":"\\u4e2d"}', mode: 'check' }).ok, true);
   assert.strictEqual(T.json.run({ input: '' }).ok, false);
@@ -34,7 +34,7 @@ test('JSON:格式化、压缩、校验、错误位置', () => {
 
 test('字数统计:中英混合', () => {
   const c = T.wordcount.count('张三 hello world 123\n李四');
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(c)), { total: 21, nospace: 17, han: 4, words: 2, digits: 3, lines: 2 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(c)), { total: 21, nospace: 17, han: 4, words: 2, digits: 3, lines: 2, bytes: 29 });
   assert.strictEqual(T.wordcount.run({ input: '' }).ok, false);
   assert.strictEqual(T.wordcount.count('😀a').total, 2);
 });
@@ -75,7 +75,7 @@ test('Base64:ASCII、中文、URL 安全、非法', () => {
   assert.strictEqual(T.base64.run({ input: '4pyT', mode: 'decode' }).text, '✓');
   assert.strictEqual(T.base64.run({ input: '4py-', mode: 'decode' }).ok, true); // URL 安全字符
   assert.strictEqual(T.base64.run({ input: '!!!', mode: 'decode' }).ok, false);
-  assert.strictEqual(T.base64.run({ input: '/w==', mode: 'decode' }).ok, false); // 0xFF 非法 UTF-8
+  assert.strictEqual(T.base64.run({ input: '/w==', mode: 'decode' }).binary, true); // 0xFF 非法 UTF-8,改为十六进制显示
   const round = '你好,示例公司 😀 abc';
   assert.strictEqual(T.base64.run({ input: T.base64.run({ input: round, mode: 'encode' }).text, mode: 'decode' }).text, round);
 });
