@@ -1,12 +1,13 @@
 # CloudBase AI Starter
 
-[English](README.en.md) | 简体中文
-
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](package.json)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![CI](https://img.shields.io/badge/CI-github%20actions-lightgrey.svg)](.github/workflows/ci.yml)
 
-> 徽章是占位：CI 徽章在仓库发布后换成 `https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg`。
+**中文** | [English](README.en.md)
+
+> 徽章是 shields.io 的静态图片，只在 README 里显示，不进小程序包（`*.md` 已在 `packOptions.ignore` 里排除）。CI 徽章目前是占位，仓库发布后换成 `https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg`。Node 徽章对应 `package.json` 的 `engines`，与 CI 使用的 Node 20 一致；Node 只用于开发时跑 lint 和测试，运行小程序不需要。
 
 **English summary.** CloudBase AI Starter is a native WeChat mini program template that calls Tencent CloudBase AI models through the built-in `wx.cloud.extend.AI` API. It has no cloud functions, no database, no build step and no secrets. It ships chat (4 text models, streaming, Markdown), image generation, 12 copywriting templates, 11 local tools, light/dark themes and a Chinese/English UI. Without a config file it runs in demo mode with built-in sample replies, so you can try every page before connecting your own CloudBase environment. See [README.en.md](README.en.md) for the full English documentation.
 
@@ -35,7 +36,7 @@
 
 ## 界面截图
 
-截图放在 `docs/screenshots/`（目前只有占位文件 `.gitkeep`）。建议截以下 6 张，开发者工具里选 iPhone 6/7/8（375x667）并按 2 倍导出，或真机截图后统一裁成 **750x1334**：
+仓库里还没有截图：本项目的开发环境没有微信开发者工具，截图需要在**微信开发者工具里手动截**（或真机截图），放到 `docs/screenshots/`（目前只有占位文件 `.gitkeep`），再在本节用相对路径引用，例如 `![首页](docs/screenshots/home.png)`。截图请用演示模式，不要露出环境 ID、AppID 或个人数据。建议截以下 6 张，开发者工具里选 iPhone 6/7/8（375x667）并按 2 倍导出，或真机截图后统一裁成 **750x1334**：
 
 1. `home.png`：首页
 2. `chat.png`：AI 对话，含一段 Markdown 回复
@@ -266,7 +267,7 @@ Node 20 推荐（CI 使用 Node 20）：
 npm ci                 # 按 package-lock.json 安装 ESLint 等开发依赖（与 CI 一致）
 npm run lint           # ESLint，要求 0 报错 0 警告
 node --test            # 单元与流程测试
-node scripts/check.js  # 静态自检（12 条规则：页面文件、事件绑定、密钥、环境 ID、模型名白名单、语言包 key 一致等）
+node scripts/check.js  # 静态自检（13 条规则：页面文件、事件绑定、密钥、环境 ID、模型名白名单、语言包 key 一致、开源标配文件等）
 node scripts/pack.js   # 可选：在上一级目录生成 zip（不提交到仓库）
 ```
 
@@ -274,7 +275,15 @@ node scripts/pack.js   # 可选：在上一级目录生成 zip（不提交到仓
 
 ## 贡献
 
-欢迎提 Issue 和 PR，流程与代码风格见 [CONTRIBUTING.md](CONTRIBUTING.md)。版本记录见 [CHANGELOG.md](CHANGELOG.md)。
+欢迎提 Issue 和 PR，流程与代码风格见 [CONTRIBUTING.md](CONTRIBUTING.md)。版本记录见 [CHANGELOG.md](CHANGELOG.md)。提 Issue 必须选模板（Bug 报告或功能建议），使用问题请到 Discussions（地址见 `.github/ISSUE_TEMPLATE/config.yml`，发布仓库后把 `<owner>/<repo>` 换成实际地址）。
+
+## 安全
+
+发现安全漏洞请**不要**公开提 Issue，按 [SECURITY.md](SECURITY.md) 私下报告（GitHub 的 Private vulnerability reporting，需要维护者在仓库 Settings 里开启）。本项目没有服务器、没有云函数，源码里不存任何密钥。
+
+## 行为准则
+
+参与本项目即表示同意遵守 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)（Contributor Covenant 2.1，英文原文加官方中文译本）。
 
 ## 许可证
 

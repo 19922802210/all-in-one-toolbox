@@ -1,0 +1,26 @@
+# 编辑器统一设置，与现有代码一致：UTF-8、LF、2 空格缩进、无行尾空白。
+# ESLint（eslint.config.js）没有缩进规则，缩进以本文件和 CONTRIBUTING.md 为准。
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# 页面配置 pages/**/index.json 现在都是单行且没有末尾换行，不强制加，避免编辑器顺手改出无关 diff
+[pages/**/index.json]
+insert_final_newline = unset
+
+# Markdown 行尾两个空格表示换行，不自动删
+[*.md]
+trim_trailing_whitespace = false
+
+# 第三方库原文，保持原样
+[utils/qrcode.js]
+indent_style = unset
+indent_size = unset
+trim_trailing_whitespace = unset
+insert_final_newline = unset

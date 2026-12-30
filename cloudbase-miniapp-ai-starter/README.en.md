@@ -1,12 +1,13 @@
 # CloudBase AI Starter
 
-English | [简体中文](README.md)
-
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](package.json)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![CI](https://img.shields.io/badge/CI-github%20actions-lightgrey.svg)](.github/workflows/ci.yml)
 
-> The badges are placeholders. After the repository is published, point the CI badge to `https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg`.
+[中文](README.md) | **English**
+
+> The badges are static shields.io images. They only appear in the README and are not part of the mini program package (`*.md` is excluded in `packOptions.ignore`). The CI badge is a placeholder: after the repository is published, point it to `https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg`. The Node badge matches `engines` in `package.json` and the Node 20 used by CI. Node is only needed for linting and tests during development, not to run the mini program.
 
 CloudBase AI Starter is a native WeChat mini program template (WXML/WXSS/JS, no build step, no runtime npm dependencies). It calls Tencent CloudBase AI models only through the built-in `wx.cloud.extend.AI` API, so there are no cloud functions to deploy, no database to create and no secrets in the code. Everything you create is stored on the device.
 
@@ -31,7 +32,7 @@ Models: `hy4-flash` (default, fast), `hy4` (stronger), `deepseek-v4.1-flash`, `d
 
 ## Screenshots
 
-Put screenshots in `docs/screenshots/` (currently only a `.gitkeep` placeholder). Please capture these 6, exported at **750x1334** (for example the iPhone 6/7/8 simulator at 375x667 exported at 2x, or real-device shots cropped to that size):
+There are no screenshots in the repository yet. This project was built without WeChat DevTools, so screenshots have to be **taken by hand in WeChat DevTools** (or on a real device), saved in `docs/screenshots/` (currently only a `.gitkeep` placeholder), and linked here with a relative path such as `![Home](docs/screenshots/home.png)`. Use demo mode so no environment ID, AppID or personal data shows up. Please capture these 6, exported at **750x1334** (for example the iPhone 6/7/8 simulator at 375x667 exported at 2x, or real-device shots cropped to that size):
 
 1. `home.png`: Home
 2. `chat.png`: AI chat with a Markdown reply
@@ -262,7 +263,7 @@ Node 20 is recommended (CI uses Node 20):
 npm ci                 # installs dev dependencies such as ESLint from package-lock.json (same as CI)
 npm run lint           # ESLint, must be 0 errors and 0 warnings
 node --test            # unit and flow tests
-node scripts/check.js  # static checks (12 rules: page files, event bindings, secrets, environment ID, model allowlist, locale key parity, etc.)
+node scripts/check.js  # static checks (13 rules: page files, event bindings, secrets, environment ID, model allowlist, locale key parity, community files, etc.)
 node scripts/pack.js   # optional: build a zip in the parent folder (not committed)
 ```
 
@@ -270,7 +271,15 @@ Layout: `pages/` (each page has `index.*` plus pure-function `logic.js`), `compo
 
 ## Contributing
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the process and code style, and [CHANGELOG.md](CHANGELOG.md) for release notes.
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the process and code style, and [CHANGELOG.md](CHANGELOG.md) for release notes. New issues must use a template (bug report or feature request). For how-to questions, use Discussions (the link is in `.github/ISSUE_TEMPLATE/config.yml`; replace `<owner>/<repo>` once the repository is published).
+
+## Security
+
+Please **do not** report security vulnerabilities in public issues. Follow [SECURITY.md](SECURITY.md) to report them privately through GitHub Private vulnerability reporting, which a maintainer has to enable in the repository settings. This project has no server and no cloud functions, and stores no secrets in the source.
+
+## Code of conduct
+
+By taking part in this project you agree to follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (Contributor Covenant 2.1, English original plus the official Chinese translation).
 
 ## License
 

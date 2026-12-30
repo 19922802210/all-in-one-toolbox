@@ -1,4 +1,4 @@
-// 静态自检脚本（design.md §14）：node scripts/check.js [项目根目录]
+// 静态自检脚本（design.md §14，规则 13 为开源标配文件）：node scripts/check.js [项目根目录]
 // 不依赖任何第三方包；任一规则失败退出码为 1。
 const fs = require('fs');
 const path = require('path');
@@ -386,8 +386,98 @@ function runChecks(root) {
     add(12, 'WXML 和 json 无硬编码中文', files.length, errors);
   }
 
+  // 规则 13：开源标配文件齐全且不是空壳
+  {
+    const { errors, count } = checkCommunityFiles(root);
+    add(13, '开源标配文件齐全且不是空壳', count, errors);
+  }
+
   results.sort((a, b) => a.id - b.id);
   return results;
+}
+
+// 开源标配文件：存在、去掉空白后不少于 min 个字符、包含指定字样（证明写了实际内容，不是空壳）
+const COMMUNITY_FILES = [
+  { file: 'LICENSE', min: 500, must: ['MIT License', 'Permission is hereby granted'] },
+  { file: 'README.md', min: 2000, must: ['CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'LICENSE', 'docs/screenshots/'] },
+  { file: 'README.en.md', min: 2000, must: ['CONTRIBUTING.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'LICENSE', 'docs/screenshots/'] },
+  { file: 'CONTRIBUTING.md', min: 500, must: ['npm ci', 'node --test', 'scripts/check.js', 'CODE_OF_CONDUCT.md'] },
+  { file: 'CHANGELOG.md', min: 300, must: ['Unreleased'] },
+  { file: 'SECURITY.md', min: 800, must: ['Private vulnerability reporting', '0.x', '{{SECURITY_CONTACT}}|@'] },
+  { file: 'CODE_OF_CONDUCT.md', min: 2000, must: ['Contributor Covenant', '2.1', 'CC BY 4.0', 'https://www.contributor-covenant.org'] },
+  { file: '.editorconfig', min: 40, must: ['root = true', 'end_of_line = lf', 'charset = utf-8'] },
+  { file: '.gitattributes', min: 20, must: ['eol=lf', 'binary'] },
+  { file: '.github/ISSUE_TEMPLATE/config.yml', min: 60, must: ['blank_issues_enabled: false', 'contact_links', '/discussions', '/security/'] },
+  { file: '.github/ISSUE_TEMPLATE/bug_report.md', min: 100, must: [] },
+  { file: '.github/ISSUE_TEMPLATE/feature_request.md', min: 100, must: [] },
+  { file: '.github/PULL_REQUEST_TEMPLATE.md', min: 100, must: [] },
+  { file: '.github/workflows/ci.yml', min: 100, must: ['npm ci', 'node-version'] }
+];
+// 空壳的常见写法：占位标题之外什么都没写
+const SHELL_WORDS = /\b(TODO|TBD|Lorem ipsum)\b|待补充|待完善/;
+// 这些文件不能进小程序包（project.config.json 的 packOptions.ignore）
+const PACK_MUST_IGNORE = ['.editorconfig', '.gitattributes', '.github/', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'package.json', 'package-lock.json'];
+
+// 文件是否被 packOptions.ignore 排除（只认 folder、file、suffix 三种写法）
+function packIgnored(ignore, file) {
+  return ignore.some((x) => {
+    if (!x || typeof x.value !== 'string') return false;
+    if (x.type === 'folder') return file.startsWith(x.value.replace(/\/$/, '') + '/');
+    if (x.type === 'file') return file === x.value;
+    if (x.type === 'suffix') return file.endsWith(x.value);
+    return false;
+  });
+}
+
+function checkCommunityFiles(root) {
+  const errors = [];
+  let count = 0;
+  for (const spec of COMMUNITY_FILES) {
+    count += 1;
+    const full = path.join(root, spec.file);
+    if (!exists(full)) { errors.push(`缺少 ${spec.file}`); continue; }
+    const text = read(full);
+    const size = text.replace(/\s+/g, '').length;
+    if (size < spec.min) errors.push(`${spec.file} 内容太少（${size} 字符，至少 ${spec.min}），像是空壳`);
+    // 'a|b' 表示两者有其一即可
+    spec.must.forEach((m) => { if (!m.split('|').some((x) => text.includes(x))) errors.push(`${spec.file} 缺少「${m}」字样`); });
+    const shell = SHELL_WORDS.exec(text);
+    if (shell) errors.push(`${spec.file}:${lineOf(text, shell.index)} 含占位字样「${shell[0]}」`);
+  }
+
+  // package.json 元数据
+  count += 1;
+  const pkgRes = exists(path.join(root, 'package.json')) ? readJson(path.join(root, 'package.json')) : { ok: false, error: '文件不存在' };
+  if (!pkgRes.ok) errors.push('package.json 无法读取：' + pkgRes.error);
+  else {
+    const p = pkgRes.data;
+    const nonEmpty = (v) => typeof v === 'string' && v.trim() !== '';
+    if (p.license !== 'MIT') errors.push('package.json 的 license 应为 MIT');
+    if (!nonEmpty(p.description)) errors.push('package.json 缺少 description');
+    if (!Array.isArray(p.keywords) || !p.keywords.length) errors.push('package.json 缺少 keywords');
+    if (!p.engines || !nonEmpty(p.engines.node)) errors.push('package.json 缺少 engines.node');
+    if (!p.repository || !nonEmpty(typeof p.repository === 'string' ? p.repository : p.repository.url)) errors.push('package.json 缺少 repository');
+    if (!p.bugs || !nonEmpty(typeof p.bugs === 'string' ? p.bugs : p.bugs.url)) errors.push('package.json 缺少 bugs');
+    if (!nonEmpty(p.homepage)) errors.push('package.json 缺少 homepage');
+    // engines 要和 CI 的 Node 主版本一致
+    const ci = exists(path.join(root, '.github/workflows/ci.yml')) ? read(path.join(root, '.github/workflows/ci.yml')) : '';
+    const ciNode = /node-version:\s*['"]?(\d+)/.exec(ci);
+    const engNode = p.engines && /(\d+)/.exec(String(p.engines.node));
+    if (ciNode && engNode && ciNode[1] !== engNode[1]) errors.push(`package.json 的 engines.node（${p.engines.node}）与 CI 的 Node ${ciNode[1]} 不一致`);
+  }
+
+  // 上面这些开发文件不进小程序包
+  const projRes = exists(path.join(root, 'project.config.json')) ? readJson(path.join(root, 'project.config.json')) : { ok: false, error: '文件不存在' };
+  if (!projRes.ok) errors.push('project.config.json 无法读取：' + projRes.error);
+  else {
+    const ignore = (projRes.data.packOptions && projRes.data.packOptions.ignore) || [];
+    for (const f of PACK_MUST_IGNORE) {
+      count += 1;
+      const probe = f.endsWith('/') ? f + 'x' : f;
+      if (!packIgnored(ignore, probe)) errors.push(`project.config.json 的 packOptions.ignore 没有排除 ${f}`);
+    }
+  }
+  return { errors, count };
 }
 
 function main() {

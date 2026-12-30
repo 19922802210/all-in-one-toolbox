@@ -23,6 +23,7 @@
    ```
 
 4. 改了界面文案时，`locales/zh` 与 `locales/en` 必须同时改，key 一一对应，英文包不能含汉字（`scripts/check.js` 规则 11 会检查）。WXML 里不要硬编码中文（规则 12）。
+   `LICENSE`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`.editorconfig`、`.gitattributes`、Issue/PR 模板和 `package.json` 元数据由规则 13 检查：文件要在、不能是空壳，也不能进小程序包。
 5. 新增逻辑尽量放进页面的 `logic.js` 纯函数并补 `test/` 单测。
 6. 没法在开发者工具或真机验证的部分，请在 PR 里如实写「未验证」。
 7. 按 PR 模板填写。
@@ -50,6 +51,11 @@
 
 示例：`fix: 生图超时后按钮不可再点`、`docs: 补充基础库版本说明`。
 
-## 行为准则
+## 行为准则 / Code of conduct
 
-友善、就事论事。不接受人身攻击与骚扰。
+本项目采用 Contributor Covenant 2.1，全文见 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。友善、就事论事，不接受人身攻击与骚扰。
+This project follows the Contributor Covenant 2.1, see [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## 安全问题 / Security
+
+安全漏洞不要提公开 Issue，按 [SECURITY.md](SECURITY.md) 私下报告。 / Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), not in public issues.

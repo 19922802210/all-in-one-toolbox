@@ -1,8 +1,32 @@
 {
   "name": "cloudbase-miniapp-ai-starter",
   "version": "0.1.0",
+  "description": "Native WeChat mini program template for CloudBase AI: chat, image generation, copywriting templates and local tools, with a Chinese/English UI and a demo mode that needs no config.",
+  "keywords": [
+    "wechat",
+    "miniprogram",
+    "mini-program",
+    "cloudbase",
+    "tencent-cloud",
+    "ai",
+    "chat",
+    "template",
+    "starter",
+    "i18n"
+  ],
+  "homepage": "https://github.com/<owner>/<repo>#readme",
+  "bugs": {
+    "url": "https://github.com/<owner>/<repo>/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/<owner>/<repo>.git"
+  },
   "license": "MIT",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "node --test",
     "check": "node scripts/check.js",
