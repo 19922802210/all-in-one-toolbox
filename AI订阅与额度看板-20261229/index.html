@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>AI 订阅与额度看板</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -23,7 +24,7 @@
   <section class="toolbar">
     <input id="q" type="search" placeholder="搜索名称、套餐、备注" aria-label="搜索">
     <select id="cat" aria-label="分类筛选"><option value="all">全部类别</option><option value="sub">订阅</option><option value="free">免费额度</option><option value="api">API</option></select>
-    <select id="sort" aria-label="排序"><option value="expire">按到期日</option><option value="name">按名称</option><option value="price">按价格(月均)</option></select>
+    <select id="sort" aria-label="排序"><option value="expire">按到期日</option><option value="name">按名称</option><option value="price">按价格（同币种月均）</option></select>
   </section>
   <div id="loading" class="state">加载中…</div>
   <div id="list" class="grid" hidden></div>
@@ -44,16 +45,16 @@
     <label>计费周期<select name="cycle"><option value="month">月付</option><option value="year">年付</option></select></label>
     <label>币种<input name="currency" maxlength="6" value="CNY" placeholder="CNY / USD"></label>
   </div>
-  <label>官网链接<input name="url" placeholder="https://"></label>
+  <label>官网链接<input name="url" type="url" placeholder="https://"></label>
   <label>备注<textarea name="note" rows="2" maxlength="200"></textarea></label>
-  <label class="inline"><input type="checkbox" name="autoRenew"> 自动续费(仅记录,不会真的扣费)</label>
+  <label class="inline"><input type="checkbox" name="autoRenew"> 自动续费（仅记录，不会真的扣费）</label>
   <p id="formErr" class="err" role="alert"></p>
   <div class="row"><button type="button" id="formCancel">取消</button><button type="submit" id="formOk" class="primary">保存</button></div>
 </form></dialog>
 
 <dialog id="dlgImport"><form method="dialog" id="impForm">
   <h2>粘贴 JSON 批量导入</h2>
-  <p class="hint">支持本工具导出的文件内容,或卡片数组。导入是追加,不会覆盖现有卡片。</p>
+  <p class="hint">支持本工具导出的文件内容，或卡片数组。导入是追加，不会覆盖现有卡片；与现有卡片完全相同的会跳过。单次最多 1000 张、2MB。</p>
   <textarea id="impText" rows="10" placeholder='[{"name":"示例AI","category":"sub","expireDate":"2027-01-15","price":20,"currency":"USD"}]'></textarea>
   <input type="file" id="impFile" accept=".json,application/json" aria-label="选择 JSON 文件">
   <p id="impMsg" class="err" role="alert"></p>

@@ -1,47 +1,52 @@
-/* 界面层:渲染与事件。文本一律 textContent,避免 XSS */
+/* 界面层：渲染与事件。文本一律 textContent，避免 XSS */
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var store, items = [], view = { q: '', category: 'all', sort: 'expire' }, editingId = null, busy = false;
+  var store, items = [], view = { q: '', category: 'all', sort: 'expire' }, editingId = null, lastDay = Core.today();
+  var MEMORY_TIP = '浏览器存储不可用或已写满，最近的修改只保存在本页内存，刷新会丢失。请先导出 JSON 备份。';
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
-  function toast(msg) { var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(function () { t.hidden = true; }, 2200); }
-  // 防重复点击:同一按钮执行期间禁用
+  function toast(msg) { var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(function () { t.hidden = true; }, 2600); }
+  // 防重复点击：同一按钮执行期间禁用（只适用于不会被重新渲染的固定按钮）
   function guard(btn, fn) { if (btn.disabled) return; btn.disabled = true; try { fn(); } finally { setTimeout(function () { btn.disabled = false; }, 400); } }
+  // 卡片按钮每次渲染都会重建，禁用旧按钮无效；改为按「动作 + 卡片 id」加时间锁
+  var locks = {};
+  function lock(key, ms) { var now = Date.now(); if (locks[key] && now - locks[key] < (ms || 600)) return false; locks[key] = now; return true; }
   function persist() {
     var ok = store.save(items);
-    if (!ok) showBanner('浏览器存储不可用,数据仅保存在本页内存,刷新会丢失。请及时导出 JSON 备份。');
+    if (!ok) showBanner(MEMORY_TIP);
+    else if ($('banner').textContent === MEMORY_TIP) showBanner('');
   }
   function showBanner(t) { $('banner').textContent = t; $('banner').hidden = !t; }
   function confirmBox(text, cb) {
     $('confirmText').textContent = text; var d = $('dlgConfirm');
-    d.onclose = function () { if (d.returnValue === 'yes') cb(); d.returnValue = ''; };
+    d.onclose = function () { var yes = d.returnValue === 'yes'; d.returnValue = ''; if (yes) cb(); };
     d.showModal();
   }
-  function money(n) { return (Math.round(n * 100) / 100).toString(); }
+  var money = Core.fmtMoney;
 
   function renderStats() {
     var s = Core.stats(items), box = $('stats'); box.textContent = '';
-    var p1 = el('div', 'panel'); p1.appendChild(el('h3', '', '月度订阅支出(各币种分开,不换算)'));
+    var p1 = el('div', 'panel'); p1.appendChild(el('h3', '', '月度订阅支出（各币种分开，年付按 1/12）'));
     var cur = Object.keys(s.spend);
     if (!cur.length) p1.appendChild(el('div', 'meta', '暂无付费订阅'));
     cur.forEach(function (c) { p1.appendChild(el('div', 'big', c + ' ' + money(s.spend[c]))); });
-    var p2 = el('div', 'panel'); p2.appendChild(el('h3', '', '30 天内到期(' + s.soon.length + ')'));
+    var p2 = el('div', 'panel'); p2.appendChild(el('h3', '', '30 天内到期（' + s.soon.length + '）'));
     var ul = el('ul');
     s.soon.forEach(function (x) {
-      var li = el('li'); li.appendChild(el('span', '', x.item.name));
-      li.appendChild(el('span', 'cd ' + x.level, x.days === 0 ? '今天' : x.days + ' 天')); ul.appendChild(li);
+      var li = el('li'); li.appendChild(el('span', 'nm', x.item.name));
+      li.appendChild(el('span', 'cd ' + x.level, x.days === 0 ? '今天到期' : x.days + ' 天')); ul.appendChild(li);
     });
     if (!s.soon.length) p2.appendChild(el('div', 'meta', '没有即将到期的项目')); else p2.appendChild(ul);
     var p3 = el('div', 'panel'); p3.appendChild(el('h3', '', '额度使用率'));
     var any = false;
     items.forEach(function (x) {
-      var u = Core.usage(x); if (u === null) return; any = true;
-      var r = el('div'); var h = el('div', 'meta', x.name + ' ' + u + '%'); r.appendChild(h); r.appendChild(bar(u)); p3.appendChild(r);
+      var u = Core.usageInfo(x); if (!u) return; any = true;
+      var r = el('div'); r.appendChild(el('div', 'meta', x.name + ' ' + u.pct + '%' + (u.over ? '（已超额）' : ''))); r.appendChild(bar(u)); p3.appendChild(r);
     });
     if (!any) p3.appendChild(el('div', 'meta', '没有设置总量的项目'));
     box.appendChild(p1); box.appendChild(p2); box.appendChild(p3);
   }
-  function bar(u) { var b = el('div', 'bar'), i = el('i', u >= 100 ? 'full' : u >= 80 ? 'warn' : ''); i.style.width = u + '%'; b.appendChild(i); return b; }
+  function bar(u) { var b = el('div', 'bar'), i = el('i', u.bar >= 100 ? 'full' : u.bar >= 80 ? 'warn' : ''); i.style.width = u.bar + '%'; b.appendChild(i); return b; }
 
   function renderList() {
     var list = $('list'), empty = $('empty'); list.textContent = '';
@@ -49,7 +54,7 @@
     $('loading').hidden = true;
     if (!shown.length) {
       list.hidden = true; empty.hidden = false;
-      empty.textContent = items.length ? '没有符合搜索/筛选条件的平台' : '还没有平台。点「新增平台」或「载入演示数据」开始。';
+      empty.textContent = items.length ? '没有符合搜索或筛选条件的平台' : '还没有平台。点「新增平台」或「载入演示数据」开始。';
       return;
     }
     empty.hidden = true; list.hidden = false;
@@ -57,24 +62,32 @@
   }
   function card(x) {
     var cd = Core.countdown(x.expireDate), c = el('article', 'card lv-' + cd.level);
-    var h = el('h2'); h.appendChild(el('span', '', x.name)); h.appendChild(el('span', 'tag', Core.CATEGORIES[x.category])); c.appendChild(h);
-    c.appendChild(el('div', 'meta', (x.plan ? '套餐:' + x.plan : '套餐:未填')));
+    c.setAttribute('data-id', x.id);
+    var h = el('h2'); h.appendChild(el('span', 'nm', x.name)); h.appendChild(el('span', 'tag', Core.CATEGORIES[x.category])); c.appendChild(h);
+    c.appendChild(el('div', 'meta', '套餐：' + (x.plan || '未填')));
     var line = el('div'); line.appendChild(el('span', 'cd ' + cd.level, cd.text));
-    if (x.expireDate) line.appendChild(el('span', 'meta', '(' + x.expireDate + ')')); c.appendChild(line);
-    var u = Core.usage(x);
-    if (u !== null) { c.appendChild(el('div', 'meta', '额度:' + x.used + ' / ' + x.total + ' ' + x.unit + '(' + u + '%)')); c.appendChild(bar(u)); }
-    else if (x.used) c.appendChild(el('div', 'meta', '已用:' + x.used + ' ' + x.unit));
-    if (x.price > 0) c.appendChild(el('div', 'meta', '续费:' + x.currency + ' ' + money(x.price) + '/' + (x.cycle === 'year' ? '年' : '月')));
-    c.appendChild(el('div', 'meta', '自动续费:' + (x.autoRenew ? '是' : '否') + '(仅记录)'));
-    if (x.note) c.appendChild(el('div', 'meta', '备注:' + x.note));
-    if (x.url) { var a = el('a', '', '官网'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; c.appendChild(a); }
+    if (x.expireDate) line.appendChild(el('span', 'meta', '（' + x.expireDate + '）')); c.appendChild(line);
+    var u = Core.usageInfo(x), unit = x.unit ? ' ' + x.unit : '';
+    if (u) {
+      c.appendChild(el('div', 'meta' + (u.over ? ' over' : ''), '额度：' + x.used + ' / ' + x.total + unit + '（' + u.pct + '%' + (u.over ? '，已超额' : '') + '）'));
+      c.appendChild(bar(u));
+    } else if (x.used) c.appendChild(el('div', 'meta', '已用：' + x.used + unit + '（未填总量）'));
+    if (x.price > 0) c.appendChild(el('div', 'meta', '续费：' + x.currency + ' ' + money(x.price) + ' / ' + (x.cycle === 'year' ? '年' : '月')));
+    c.appendChild(el('div', 'meta', '自动续费：' + (x.autoRenew ? '是' : '否') + '（仅记录）'));
+    if (x.note) c.appendChild(el('div', 'meta', '备注：' + x.note));
+    // 渲染时再校验一次协议，防止绕过导入校验的数据（例如手改 localStorage）
+    if (x.url && Core.safeUrl(x.url)) { var a = el('a', 'url', '官网'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = x.url; c.appendChild(a); }
     var row = el('div', 'row');
-    [['编辑', function () { openForm(x); }], ['复制', function () { items.push(Core.duplicate(x)); persist(); render(); toast('已复制'); }],
-     ['删除', function () { confirmBox('确认删除「' + x.name + '」?', function () { items = items.filter(function (y) { return y.id !== x.id; }); persist(); render(); toast('已删除'); }); }]
-    ].forEach(function (p) { var b = el('button', '', p[0]); b.type = 'button'; b.onclick = function () { guard(b, p[1]); }; row.appendChild(b); });
+    [['编辑', 'edit', function () { openForm(x); }],
+     ['复制', 'copy', function () { items.push(Core.duplicate(x, items)); persist(); render(); toast('已复制'); }],
+     ['删除', 'del', function () { confirmBox('确认删除「' + x.name + '」？', function () { items = items.filter(function (y) { return y.id !== x.id; }); persist(); render(); toast('已删除'); }); }]
+    ].forEach(function (p) {
+      var b = el('button', '', p[0]); b.type = 'button'; b.setAttribute('data-act', p[1]);
+      b.onclick = function () { if (lock(p[1] + ':' + x.id)) p[2](); }; row.appendChild(b);
+    });
     c.appendChild(row); return c;
   }
-  function render() { renderStats(); renderList(); }
+  function render() { lastDay = Core.today(); renderStats(); renderList(); }
 
   // ---- 表单 ----
   function openForm(x) {
@@ -91,8 +104,10 @@
     var r = Core.normalize(raw);
     if (!r.ok) { $('formErr').textContent = r.errors.join('\n'); return; }
     guard(btn, function () {
-      if (editingId) items = items.map(function (y) { return y.id === editingId ? r.item : y; }); else items.push(r.item);
-      persist(); $('dlgForm').close(); render(); toast('已保存');
+      var msg = '已保存';
+      if (editingId && items.some(function (y) { return y.id === editingId; })) items = items.map(function (y) { return y.id === editingId ? r.item : y; });
+      else { if (editingId) msg = '原卡片已在其他标签页被删除，已另存为新卡片'; items.push(r.item); }
+      persist(); editingId = null; $('dlgForm').close(); render(); toast(msg);
     });
   });
   $('formCancel').onclick = function () { $('dlgForm').close(); };
@@ -101,7 +116,9 @@
   $('btnImport').onclick = function () { $('impText').value = ''; $('impMsg').textContent = ''; $('impFile').value = ''; $('dlgImport').showModal(); };
   $('impCancel').onclick = function () { $('dlgImport').close(); };
   $('impFile').onchange = function (e) {
-    var file = e.target.files[0]; if (!file) return; var fr = new FileReader();
+    var file = e.target.files[0]; if (!file) return;
+    if (file.size > Core.MAX_IMPORT_CHARS) { $('impMsg').textContent = '文件过大（超过 ' + Math.round(Core.MAX_IMPORT_CHARS / 1e6) + 'MB），请拆分后再导入'; e.target.value = ''; return; }
+    var fr = new FileReader(); $('impMsg').textContent = '';
     fr.onload = function () { $('impText').value = String(fr.result); }; fr.onerror = function () { $('impMsg').textContent = '读取文件失败'; };
     fr.readAsText(file);
   };
@@ -110,13 +127,16 @@
     var r = Core.parseImport($('impText').value);
     if (!r.ok) { $('impMsg').textContent = r.error; return; }
     if (!r.items.length) { $('impMsg').textContent = '没有可导入的有效卡片' + skipText(r.skipped); return; }
+    var m = Core.mergeImportReport(items, r.items);
+    if (!m.added) { $('impMsg').textContent = '没有新卡片：' + m.duplicates + ' 张与现有卡片完全相同，已跳过' + skipText(r.skipped); return; }
     guard(btn, function () {
-      items = Core.mergeImport(items, r.items); persist(); $('dlgImport').close(); render();
-      toast('已导入 ' + r.items.length + ' 张' + (r.skipped.length ? ',跳过 ' + r.skipped.length + ' 张' : ''));
+      items = m.items; persist(); $('dlgImport').close(); render();
+      toast('已导入 ' + m.added + ' 张' + (m.duplicates ? '，重复 ' + m.duplicates + ' 张已跳过' : '') + (r.skipped.length ? '，无效 ' + r.skipped.length + ' 张已跳过' : ''));
     });
   });
-  function skipText(sk) { return sk.length ? '\n' + sk.slice(0, 5).map(function (s) { return '第 ' + s.index + ' 条:' + s.errors.join('、'); }).join('\n') : ''; }
+  function skipText(sk) { return sk.length ? '\n' + sk.slice(0, 5).map(function (s) { return '第 ' + s.index + ' 条：' + s.errors.join('、'); }).join('\n') + (sk.length > 5 ? '\n……共 ' + sk.length + ' 条无效' : '') : ''; }
   $('btnExport').onclick = function () {
+    if (!items.length) { toast('还没有数据可导出'); return; }
     guard($('btnExport'), function () {
       var blob = new Blob([Core.exportJson(items)], { type: 'application/json' }), a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'ai-quota-board-' + Core.today() + '.json'; document.body.appendChild(a); a.click(); a.remove();
@@ -124,18 +144,21 @@
     });
   };
 
-  // ---- 演示数据:全是假平台名,到期日相对今天生成 ----
+  // ---- 演示数据：全是假平台名，到期日相对今天生成；已存在同名的不重复添加 ----
   function addDays(n) { var d = new Date(); d.setDate(d.getDate() + n); return Core.toYmd(d); }
   $('btnDemo').onclick = function () {
     guard($('btnDemo'), function () {
       var demo = [
-        { name: '星河对话(演示)', category: 'sub', plan: 'Pro 月付', total: 500, used: 410, unit: '次', expireDate: addDays(2), price: 20, currency: 'USD', autoRenew: true, note: '假数据', url: 'https://example.com/xinghe' },
-        { name: '墨云写作(演示)', category: 'sub', plan: '年度会员', total: 100, used: 20, unit: '万字', expireDate: addDays(6), price: 588, cycle: 'year', currency: 'CNY' },
-        { name: '青岚绘图(演示)', category: 'free', plan: '免费版', total: 50, used: 12, unit: '张', expireDate: addDays(25) },
-        { name: '云帆接口(演示)', category: 'api', plan: '预付费', total: 100, used: 63.5, unit: '美元', expireDate: addDays(120), price: 0, currency: 'USD' },
-        { name: '旧版助手(演示)', category: 'sub', plan: '基础', expireDate: addDays(-5), price: 30, currency: 'CNY' }
+        { name: '星河对话（演示）', category: 'sub', plan: 'Pro 月付', total: 500, used: 410, unit: '次', expireDate: addDays(2), price: 20, currency: 'USD', autoRenew: true, note: '假数据', url: 'https://example.com/xinghe' },
+        { name: '墨云写作（演示）', category: 'sub', plan: '年度会员', total: 100, used: 20, unit: '万字', expireDate: addDays(6), price: 588, cycle: 'year', currency: 'CNY' },
+        { name: '青岚绘图（演示）', category: 'free', plan: '免费版', total: 50, used: 12, unit: '张', expireDate: addDays(25) },
+        { name: '云帆接口（演示）', category: 'api', plan: '预付费', total: 100, used: 63.5, unit: '美元', expireDate: addDays(120), price: 0, currency: 'USD' },
+        { name: '旧版助手（演示）', category: 'sub', plan: '基础', expireDate: addDays(-5), price: 30, currency: 'CNY' }
       ];
-      items = Core.mergeImport(items, demo.map(function (d) { return Core.normalize(d).item; })); persist(); render(); toast('已载入演示数据');
+      var have = {}; items.forEach(function (x) { have[x.name] = 1; });
+      var add = demo.filter(function (d) { return !have[d.name]; });
+      if (!add.length) { toast('演示数据已在列表中'); return; }
+      items = Core.mergeImport(items, add.map(function (d) { return Core.normalize(d).item; })); persist(); render(); toast('已载入演示数据');
     });
   };
 
@@ -149,18 +172,39 @@
   $('btnTheme').onclick = function () { setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); };
   (function () {
     var t = null; try { t = localStorage.getItem('ai-quota-board:theme'); } catch (e) {}
-    if (!t) t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    if (t !== 'dark' && t !== 'light') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', t);
   })();
+
+  // ---- 读取并规范化（防止手改或旧版数据里有缺字段、错类型、javascript: 链接） ----
+  function loadItems(first) {
+    var res = Core.sanitizeList(store.load());
+    items = res.items;
+    if (store.isUnavailable()) showBanner(MEMORY_TIP);
+    else if (store.isCorrupt()) showBanner('检测到本地数据损坏，列表显示为空。' + (store.backupOk() ? '原始内容已备份到 localStorage 的 ' + Store.BACKUP_KEY + ' 键。' : '备份失败，请先不要新增，以免覆盖原数据。'));
+    else if (res.dropped) { store.backup(); showBanner('本地数据中有 ' + res.dropped + ' 条无效记录，已忽略。' + (store.backupOk() ? '原始内容已备份到 ' + Store.BACKUP_KEY + ' 键。' : '')); }
+    else if (!first && $('banner').textContent !== MEMORY_TIP) showBanner('');
+  }
+
+  // ---- 多标签页：其他标签页写入后同步，避免旧数据覆盖新数据 ----
+  window.addEventListener('storage', function (e) {
+    if (e.key !== null && e.key !== Store.KEY) return;
+    if (store.isMemory()) return; // 本页处于内存模式时不覆盖内存中的修改
+    loadItems(false); render(); toast('其他标签页修改了数据，已同步');
+  });
+
+  // ---- 跨午夜：回到页面或每分钟检查一次日期，变了就重新渲染倒计时 ----
+  function checkDay() { if (Core.today() !== lastDay) render(); }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkDay(); });
+  window.addEventListener('focus', checkDay);
+  setInterval(checkDay, 60000);
 
   // ---- 启动 ----
   try {
     var st = null; try { st = window.localStorage; } catch (e) {}
-    store = Store.create(st); items = store.load();
-    if (store.isMemory()) showBanner('浏览器存储不可用,数据仅保存在本页内存,刷新会丢失。请及时导出 JSON 备份。');
-    else if (store.isCorrupt()) showBanner('检测到本地数据损坏,已显示为空,原始内容已备份到 localStorage 的 corrupt-backup 键。');
+    store = Store.create(st); loadItems(true);
     render();
   } catch (e) {
-    $('loading').hidden = true; $('empty').hidden = false; $('empty').className = 'state error'; $('empty').textContent = '加载失败:' + e.message;
+    $('loading').hidden = true; $('empty').hidden = false; $('empty').className = 'state error'; $('empty').textContent = '加载失败：' + e.message;
   }
 })();
