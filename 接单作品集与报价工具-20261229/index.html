@@ -4,19 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>接单作品集与报价工具</title>
+<script>/* 防闪烁：样式表加载前按已保存的选择或系统设置确定主题；fk_theme 只存 light/dark，未存表示跟随系统 */
+(function(){var t=null;try{t=localStorage.getItem('fk_theme')}catch(e){}if(t!=='light'&&t!=='dark'){try{t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch(e){t='light'}}document.documentElement.setAttribute('data-theme',t)})();</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <h1>接单作品集与报价工具</h1>
   <div class="top-actions">
-    <button id="btnExport" class="btn sm">导出备份</button>
+    <button id="btnExport" class="btn sm" type="button">导出备份</button>
     <button id="btnImport" class="btn sm" type="button">导入备份</button>
     <input id="fileImport" type="file" accept="application/json,.json" hidden>
-    <button id="btnTheme" class="btn sm" aria-label="切换深浅主题">主题</button>
+    <button id="btnTheme" class="btn sm" type="button" aria-label="主题：跟随系统，点击切换">主题：跟随系统</button>
   </div>
 </header>
-<div id="alertBar" class="alert" hidden></div>
+<div id="alertBar" class="alert" role="alert" hidden></div>
 <nav class="tabs" id="tabs">
   <button data-tab="works" class="on">作品集</button>
   <button data-tab="quote">报价计算器</button>
@@ -24,7 +26,7 @@
   <button data-tab="orders">订单记录</button>
 </nav>
 <main>
-  <div id="loading" class="state">加载中…</div>
+  <div id="loading" class="state state-loading" aria-busy="true"><p>加载中…</p></div>
 
   <section id="works" class="panel">
     <div class="bar">
@@ -41,11 +43,11 @@
       <div id="wPreview" class="preview"></div>
       <div class="row"><button class="btn pri" id="wSave">保存</button><button type="button" class="btn" id="wCancel">取消</button></div>
     </form>
-    <div id="wList" class="grid"></div>
+    <div id="wList" class="grid"><div class="state state-loading" aria-busy="true"><p>加载中…</p></div></div>
   </section>
 
   <section id="quote" class="panel" hidden>
-    <div class="two">
+    <div class="two quote-grid">
       <form id="qForm" class="card form">
         <h2>报价输入</h2>
         <label>服务类型<select id="qService"></select></label>
@@ -58,10 +60,11 @@
       </form>
       <div class="card">
         <h2>报价结果</h2>
+        <div id="qState"></div>
         <div id="qResult" class="result"></div>
         <ul id="qWarn" class="warn" hidden></ul>
-        <textarea id="qText" rows="14" readonly></textarea>
-        <button id="qCopy" class="btn pri">复制英文报价</button>
+        <textarea id="qText" rows="14" readonly aria-label="英文报价文案"></textarea>
+        <button id="qCopy" class="btn pri" type="button">复制英文报价</button>
       </div>
     </div>
     <details class="card">
@@ -85,7 +88,8 @@
       </div>
     </div>
     <p class="sub">编辑区保留 {name}、{project} 占位符；点「复制」时替换为上面填写的内容，未填写的保留原样。</p>
-    <div id="tList"></div>
+    <div id="tState"></div>
+    <div id="tList"><div class="state state-loading" aria-busy="true"><p>加载中…</p></div></div>
   </section>
 
   <section id="orders" class="panel" hidden>
@@ -101,16 +105,22 @@
       </div>
       <div class="row"><button class="btn pri" id="oSave">保存订单</button><button type="button" class="btn" id="oCancel">取消编辑</button></div>
     </form>
-    <div id="oList"></div>
+    <div id="oList"><div class="state state-loading" aria-busy="true"><p>加载中…</p></div></div>
   </section>
 </main>
-<div id="copyBox" class="copybox" hidden role="dialog" aria-labelledby="copyBoxTitle">
+<div id="copyBox" class="copybox" hidden role="dialog" aria-modal="true" aria-labelledby="copyBoxTitle">
   <div class="card">
     <h2 id="copyBoxTitle">自动复制失败，请手动复制</h2>
     <p class="sub">文本已全选，按 Ctrl+C（Mac 为 ⌘+C）或长按复制。</p>
     <textarea id="copyBoxText" rows="12" readonly></textarea>
-    <div class="row" style="margin-top:8px"><button type="button" class="btn pri" id="copyBoxClose">关闭</button></div>
+    <div class="row mt"><button type="button" class="btn pri" id="copyBoxClose">关闭</button></div>
   </div>
+</div>
+<div id="imgBox" class="lightbox" hidden role="dialog" aria-modal="true" aria-labelledby="imgBoxTitle">
+  <figure>
+    <img id="imgBoxImg" alt="">
+    <figcaption><span id="imgBoxTitle"></span><button type="button" class="btn sm" id="imgBoxClose">关闭</button></figcaption>
+  </figure>
 </div>
 <div id="toast" class="toast" role="status"></div>
 <script src="lib.js"></script>

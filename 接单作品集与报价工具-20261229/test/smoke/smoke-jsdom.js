@@ -87,10 +87,21 @@ test('标签页与主题切换；导入按钮是真按钮', () => {
   const t = boot();
   t.doc.querySelector('[data-tab=quote]').click();
   assert.ok(t.$('works').hidden && !t.$('quote').hidden);
-  const before = t.doc.documentElement.dataset.theme;
+  // 界面打磨：三态循环 跟随系统 → 浅色 → 深色 → 跟随系统，按钮显示当前状态；跟随系统时删除 fk_theme
+  const html = t.doc.documentElement;
+  assert.strictEqual(t.$('btnTheme').textContent, '主题：跟随系统');
   t.$('btnTheme').click();
-  assert.notStrictEqual(t.doc.documentElement.dataset.theme, before);
-  assert.strictEqual(t.w.localStorage.getItem('fk_theme'), t.doc.documentElement.dataset.theme);
+  assert.strictEqual(t.$('btnTheme').textContent, '主题：浅色'); assert.strictEqual(html.dataset.theme, 'light');
+  assert.strictEqual(t.w.localStorage.getItem('fk_theme'), 'light');
+  t.$('btnTheme').click();
+  assert.strictEqual(t.$('btnTheme').textContent, '主题：深色'); assert.strictEqual(html.dataset.theme, 'dark');
+  assert.match(t.$('btnTheme').getAttribute('aria-label'), /主题：深色/);
+  assert.strictEqual(t.w.localStorage.getItem('fk_theme'), 'dark');
+  t.$('btnTheme').click();
+  assert.strictEqual(t.$('btnTheme').textContent, '主题：跟随系统'); assert.strictEqual(t.w.localStorage.getItem('fk_theme'), null);
+  // 旧版本存的 dark 原样沿用
+  const t3 = boot({ fk_theme: 'dark' });
+  assert.strictEqual(t3.doc.documentElement.dataset.theme, 'dark'); assert.strictEqual(t3.$('btnTheme').textContent, '主题：深色');
   let clicked = false; t.$('fileImport').click = () => { clicked = true; };
   t.$('btnImport').click(); assert.ok(clicked);
 });
@@ -355,7 +366,8 @@ test('导入：恶意备份被清洗，不产生可执行属性，页面不崩�
   await sleep(50);
   assert.match(t.ctx.confirms.pop(), /另有 2 条无效记录/);
   assert.match(t.toast(), /导入成功，跳过 2 条/);
-  assert.strictEqual(t.doc.querySelectorAll('[onerror],[onmouseover],[onload],script,svg').length, 0);
+  // head 里的防闪烁脚本和状态区的装饰图标（.state-icon svg）是页面自带的，不算注入
+  assert.strictEqual(t.doc.querySelectorAll('[onerror],[onmouseover],[onload],body script,svg:not(.state-icon svg)').length, 0);
   assert.strictEqual(t.doc.querySelectorAll('#wList img').length, 0);
   assert.match(t.$('wList').textContent, /<img src=x onerror=alert\(1\)>/, '标题按文本显示');
   assert.strictEqual(t.$('tb_review').value, '</textarea><img src=x onerror=alert(1)>');
@@ -426,4 +438,53 @@ test('多标签页：其他标签页写入后本页同步，不会用旧数据�
   t.w.dispatchEvent(new t.w.StorageEvent('storage', { key: 'fk_tpls' }));
   assert.strictEqual(t.$('tb_draft').value, '本页未保存');
   assert.strictEqual(t.$('tb_final').value, '别处改的 final');
+});
+
+test('界面状态：空状态按钮可用、筛选无结果可清除、读取失败显示错误区并可重试', async () => {
+  const t = boot();
+  // 列表初始的加载占位在渲染后被替换
+  assert.strictEqual(t.doc.querySelectorAll('#wList .state-loading, #oList .state-loading, #tList .state-loading').length, 0);
+  const we = t.$('wList').querySelector('.state.state-empty');
+  assert.ok(we && we.querySelector('.state-icon svg'), '作品空状态有 SVG 图标');
+  we.querySelector('[data-sa=addWork]').click();
+  assert.ok(!t.$('wForm').hidden, '「新增第一个作品」打开表单');
+  t.$('wTitle').value = '示例公司 Logo'; t.$('wCatSel').value = 'Logo'; t.submit('wForm');
+  await sleep(LOCK);
+  setVal(t, 'wSearch', '不存在的关键词');
+  const clr = t.$('wList').querySelector('[data-sa=clearFilter]');
+  assert.ok(clr, '筛选无结果有「清除筛选」');
+  clr.click();
+  assert.strictEqual(t.$('wSearch').value, ''); assert.strictEqual(t.doc.querySelectorAll('.work').length, 1);
+  const oe = t.$('oList').querySelector('[data-sa=addOrder]');
+  assert.ok(oe); oe.click(); assert.strictEqual(t.doc.activeElement, t.$('oName'));
+  // 读取失败：作品、订单区显示错误状态，带「重试读取」「导入备份」
+  const t2 = boot({ fk_works: '{坏', fk_orders: '{坏', fk_prices: '{坏', fk_tpls: '{坏' });
+  for (const id of ['wList', 'oList', 'qState', 'tState']) {
+    const e = t2.$(id).querySelector('.state.state-error');
+    assert.ok(e, id + ' 有错误状态');
+    assert.ok(e.querySelector('[data-sa=retry]') && e.querySelector('[data-sa=import]'), id + ' 错误区有两个按钮');
+  }
+  let picked = false; t2.$('fileImport').click = () => { picked = true; };
+  t2.$('wList').querySelector('[data-sa=import]').click(); assert.ok(picked, '「导入备份」打开文件选择');
+  t2.w.localStorage.setItem('fk_works', '[]');
+  t2.$('wList').querySelector('[data-sa=retry]').click();
+  assert.match(t2.toast(), /已重新读取/);
+  assert.ok(t2.$('wList').querySelector('.state-empty'), '重试成功后回到空状态');
+});
+
+test('作品图片：点开预览大图，Esc 与遮罩关闭；逾期订单用 danger 标签', async () => {
+  const img = 'data:image/jpeg;base64,/9j/4AAQ';
+  const t = boot({ fk_works: JSON.stringify([{ id: 'a', title: '示例公司 VI', cat: 'Logo', note: '', img }]) });
+  t.ctx.io.fire();
+  t.doc.querySelector('.work [data-act=view]').click();
+  assert.ok(!t.$('imgBox').hidden); assert.strictEqual(t.$('imgBoxImg').src, img);
+  assert.strictEqual(t.$('imgBoxTitle').textContent, '示例公司 VI');
+  t.doc.dispatchEvent(new t.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.ok(t.$('imgBox').hidden, 'Esc 关闭');
+  t.doc.querySelector('.work [data-act=view]').click();
+  t.$('imgBox').click();
+  assert.ok(t.$('imgBox').hidden, '点遮罩关闭');
+  addOrder(t, { name: 'Alex', project: '示例公司官网', amount: 300, status: '进行中', due: ymd(-2) });
+  const tag = t.doc.querySelector('#oList .order.over .tag.tag-danger');
+  assert.ok(tag && /已逾期/.test(tag.textContent));
 });

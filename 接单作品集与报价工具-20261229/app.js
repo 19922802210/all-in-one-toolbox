@@ -18,7 +18,7 @@
   var toastTimer;
   function toast(msg, err) {
     var t = $('toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = 'toast'; }, err ? 4000 : 2500);
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = 'toast'; }, err ? 4000 : 3000);
   }
   // 防重复点击：同一 key 在 fn 完成（含 Promise）后再过 LOCK_MS 才能再次触发
   function once(key, btn, fn) {
@@ -26,14 +26,24 @@
     busy[key] = true; if (btn) btn.disabled = true;
     var done = function () { setTimeout(function () { busy[key] = false; if (btn) btn.disabled = false; }, LOCK_MS); };
     var fail = function (e) { done(); toast('操作失败：' + (e && e.message || e), true); };
-    try { var r = fn(); if (r && r.then) r.then(done, fail); else done(); }
+    try {
+      var r = fn();
+      if (r && r.then) {
+        // 异步操作期间按钮显示「处理中…」，结束后恢复原文字
+        var label = btn ? btn.textContent : null;
+        if (btn) btn.textContent = '处理中…';
+        var restore = function () { if (btn && btn.textContent === '处理中…') btn.textContent = label; };
+        r.then(function () { restore(); done(); }, function (e) { restore(); fail(e); });
+      } else done();
+    }
     catch (e) { fail(e); }
   }
 
   var loadErr = false;
+  var loadErrKeys = {}; // 哪类数据读取失败（存储不可用或 JSON 损坏），用于在对应区域显示错误状态
   function load(k, def) {
     try { var s = localStorage.getItem(KEY[k]); return s ? JSON.parse(s) : def; }
-    catch (e) { loadErr = true; return def; }
+    catch (e) { loadErr = true; loadErrKeys[k] = true; return def; }
   }
   // 读取并清洗；本地存储也可能被旧版本或手工改坏，和导入走同一套校验
   function loadClean(k) {
@@ -44,16 +54,36 @@
   }
   // 写入；失败返回 false（通常是配额已满或隐私模式）
   function save(k) {
-    try { localStorage.setItem(KEY[k], JSON.stringify(store[k])); return true; }
+    try { localStorage.setItem(KEY[k], JSON.stringify(store[k])); delete loadErrKeys[k]; return true; }
     catch (e) { return false; }
   }
   function byId(list, id) { return list.filter(function (x) { return x.id === id; })[0]; }
 
   /* ---------- 主题与标签页 ---------- */
-  function setTheme(t) { document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem(KEY.theme, t); } catch (e) {} }
-  $('btnTheme').onclick = function () {
-    setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
-  };
+  // 三态：system（跟随系统）/ light / dark。fk_theme 只存 light 或 dark，跟随系统时删除该 key，
+  // 与旧版本（只认 light/dark）兼容，无需迁移。
+  var THEME_LABEL = { system: '跟随系统', light: '浅色', dark: '深色' };
+  var themePref = 'system';
+  var themeMq = null;
+  try { themeMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null; } catch (e) {}
+  function sysTheme() { return themeMq && themeMq.matches ? 'dark' : 'light'; }
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', themePref === 'system' ? sysTheme() : themePref);
+    var b = $('btnTheme'), label = '主题：' + THEME_LABEL[themePref];
+    b.textContent = label; b.setAttribute('aria-label', label + '，点击切换');
+  }
+  function setThemePref(p, persist) {
+    themePref = p === 'light' || p === 'dark' ? p : 'system';
+    if (persist) try { if (themePref === 'system') localStorage.removeItem(KEY.theme); else localStorage.setItem(KEY.theme, themePref); } catch (e) {}
+    applyTheme();
+  }
+  // 循环顺序与其他网页工具一致：跟随系统 → 浅色 → 深色 → 跟随系统
+  var THEME_NEXT = { system: 'light', light: 'dark', dark: 'system' };
+  $('btnTheme').onclick = function () { setThemePref(THEME_NEXT[themePref], true); };
+  if (themeMq) {
+    var onSys = function () { if (themePref === 'system') applyTheme(); };
+    if (themeMq.addEventListener) themeMq.addEventListener('change', onSys); else if (themeMq.addListener) themeMq.addListener(onSys);
+  }
   $('tabs').onclick = function (e) {
     var b = e.target.closest('button'); if (!b) return;
     [].forEach.call($('tabs').children, function (x) { x.classList.toggle('on', x === b); });
@@ -89,6 +119,70 @@
     $('copyBoxText').focus(); $('copyBoxText').select();
   }
   $('copyBoxClose').onclick = function () { $('copyBox').hidden = true; };
+  $('copyBox').onclick = function (e) { if (e.target === this) this.hidden = true; }; // 点遮罩关闭
+
+  /* ---------- 图片预览弹窗 ---------- */
+  var imgBoxReturn = null;
+  function openImgBox(w) {
+    if (!F.isSafeImg(w.img)) return;
+    imgBoxReturn = document.activeElement;
+    $('imgBoxImg').src = w.img; $('imgBoxImg').alt = w.title;
+    $('imgBoxTitle').textContent = w.title;
+    $('imgBox').hidden = false; document.body.classList.add('modal-open');
+    $('imgBoxClose').focus();
+  }
+  function closeImgBox() {
+    if ($('imgBox').hidden) return;
+    $('imgBox').hidden = true; document.body.classList.remove('modal-open'); $('imgBoxImg').removeAttribute('src');
+    if (imgBoxReturn && imgBoxReturn.focus) try { imgBoxReturn.focus(); } catch (e) {}
+  }
+  $('imgBoxClose').onclick = closeImgBox;
+  $('imgBox').onclick = function (e) { if (e.target === this) closeImgBox(); };
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' && e.key !== 'Esc') return;
+    if (!$('imgBox').hidden) closeImgBox(); else if (!$('copyBox').hidden) $('copyBox').hidden = true;
+  });
+
+  /* ---------- 空 / 加载 / 错误状态 ---------- */
+  var ERR_WHAT = { works: '作品', orders: '订单', tpls: '模板', prices: '单价设置' };
+  // 状态图标用内联 SVG（emoji / 特殊字符在部分系统和无头浏览器里显示为空白）
+  var SVG_A = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">';
+  var ICON = {
+    works: SVG_A + '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg>',
+    search: SVG_A + '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
+    orders: SVG_A + '<path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M8 12h8M8 16h5"/></svg>',
+    error: SVG_A + '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg>'
+  };
+  function stateHtml(kind, icon, text, actions, extra) {
+    return '<div class="state state-' + kind + (extra ? ' ' + extra : '') + '"' + (kind === 'error' ? ' role="alert"' : '') + '>' +
+      '<span class="state-icon" aria-hidden="true">' + ICON[icon] + '</span><p>' + esc(text) + '</p>' +
+      (actions ? '<div class="row">' + actions + '</div>' : '') + '</div>';
+  }
+  function stateBtn(act, text, pri, k) {
+    return '<button type="button" class="btn' + (pri ? ' pri' : '') + '" data-sa="' + act + '"' + (k ? ' data-k="' + k + '"' : '') + '>' + esc(text) + '</button>';
+  }
+  function errState(k, tail, inline) {
+    return stateHtml('error', 'error', ERR_WHAT[k] + '数据读取失败（浏览器存储不可用或数据已损坏），' + tail,
+      stateBtn('retry', '重试读取', false, k) + stateBtn('import', '导入备份'), inline ? 'inline' : '');
+  }
+  // 状态区里的按钮统一在这里处理（列表自己的点击处理会忽略没有 data-id 的按钮）
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-sa]'); if (!b) return;
+    var act = b.dataset.sa;
+    if (act === 'addWork') openWorkForm(null);
+    if (act === 'clearFilter') { $('wSearch').value = ''; $('wCat').value = ''; renderWorks(); }
+    if (act === 'addOrder') { resetOrderForm(); $('oName').focus(); }
+    if (act === 'import') $('btnImport').click();
+    if (act === 'retry') {
+      var k = b.dataset.k; delete loadErrKeys[k];
+      store[k] = loadClean(k);
+      if (k === 'works') renderWorks();
+      if (k === 'orders') renderOrders();
+      if (k === 'prices') { fillPriceForm(); renderQuote(); }
+      if (k === 'tpls') renderTpls();
+      toast(loadErrKeys[k] ? '仍然读取失败，可以导入备份恢复' : '已重新读取', !!loadErrKeys[k]);
+    }
+  });
 
   /* ---------- 作品集 ---------- */
   var CATS = F.SERVICES; // Logo/品牌识别/海报/其他
@@ -108,9 +202,10 @@
     $('wFile').onchange = onPickImage;
     $('wForm').onsubmit = function (e) { e.preventDefault(); once('wSave', $('wSave'), saveWork); };
     $('wList').onclick = function (e) {
-      var b = e.target.closest('button'); if (!b) return;
+      var b = e.target.closest('button'); if (!b || !b.dataset.id) return;
       var id = b.dataset.id, w = byId(store.works, id);
       if (!w) { toast('该作品已不存在（可能在其他标签页被删除）', true); renderWorks(); return; }
+      if (b.dataset.act === 'view') openImgBox(w);
       if (b.dataset.act === 'edit') openWorkForm(w);
       if (b.dataset.act === 'del' && confirm('确定删除该作品？')) {
         var prev = store.works;
@@ -209,7 +304,7 @@
     if (chk.err) { toast(chk.err, true); $('wFile').value = ''; return; }
     var token = ++pickToken;
     var before = $('wPreview').innerHTML;
-    $('wPreview').innerHTML = '<div class="state">压缩中…</div>';
+    $('wPreview').innerHTML = '<div class="state state-loading" aria-busy="true"><p>压缩中…</p></div>';
     $('wSave').disabled = true;
     compressImage(f).then(function (d) {
       if (token !== pickToken) return;
@@ -249,14 +344,20 @@
       return (!cat || w.cat === cat) && (!kw || (w.title + ' ' + w.note).toLowerCase().indexOf(kw) >= 0);
     });
     if (!list.length) {
-      $('wList').innerHTML = '<div class="state" style="grid-column:1/-1">' + (store.works.length ? '没有符合条件的作品' : '还没有作品，点「新增作品」开始') + '</div>';
+      $('wList').innerHTML = store.works.length
+        ? stateHtml('empty', 'search', '没有符合条件的作品', stateBtn('clearFilter', '清除筛选', true))
+        : loadErrKeys.works
+          ? errState('works', '当前按空列表显示。可以重试读取，或导入之前导出的备份。')
+          : stateHtml('empty', 'works', '还没有作品，点「新增作品」开始', stateBtn('addWork', '新增第一个作品', true));
       return;
     }
     // 图片 dataURL 不拼进 HTML（避免几 MB 的字符串反复解析），由 IntersectionObserver 在进入视口时再赋 src
     $('wList').innerHTML = list.map(function (w) {
-      return '<div class="card work">' + (w.img ? '<img class="lazy" decoding="async" alt="' + esc(w.title) + '" data-wid="' + esc(w.id) + '">' : '<div class="noimg">无图片</div>') +
-        '<h3 style="margin:8px 0 2px">' + esc(w.title) + '</h3><span class="tag">' + esc(w.cat) + '</span>' +
-        '<p style="color:var(--sub);margin:6px 0">' + esc(w.note) + '</p><div class="row">' +
+      return '<div class="card work">' + (w.img
+        ? '<button type="button" class="work-img" data-act="view" data-id="' + esc(w.id) + '" aria-label="查看大图：' + esc(w.title) + '"><img class="lazy" decoding="async" alt="' + esc(w.title) + '" data-wid="' + esc(w.id) + '"></button>'
+        : '<div class="noimg">无图片</div>') +
+        '<h3>' + esc(w.title) + '</h3><div><span class="tag">' + esc(w.cat) + '</span></div>' +
+        '<p class="note">' + esc(w.note) + '</p><div class="row">' +
         '<button class="btn sm" data-act="edit" data-id="' + esc(w.id) + '">编辑</button>' +
         '<button class="btn sm danger" data-act="del" data-id="' + esc(w.id) + '">删除</button></div></div>';
     }).join('');
@@ -344,6 +445,7 @@
     var hint = q.autoRush ? '交付天数少于该服务标准 ' + q.stdDays + ' 天，已自动按加急计价' + (q.manualRush ? '（与勾选加急不叠加）' : '') : '';
     $('qRushHint').textContent = hint; $('qRushHint').hidden = !hint;
     $('qText').value = F.quoteText(q, store.prices, $('qName').value.trim());
+    $('qState').innerHTML = loadErrKeys.prices ? errState('prices', '当前按默认单价计算。', true) : '';
   }
 
   /* ---------- 沟通模板 ---------- */
@@ -373,11 +475,12 @@
   function renderTpls() {
     $('tList').innerHTML = F.DEFAULT_TEMPLATES.map(function (t) {
       return '<div class="card"><h2>' + esc(t.title) + '</h2><textarea id="tb_' + t.id + '" rows="9" aria-label="' + esc(t.title) + '模板">' + esc(tplBody(t.id)) + '</textarea>' +
-        '<div class="row" style="margin-top:8px"><button class="btn pri" data-act="copy" data-id="' + t.id + '">复制（已替换变量）</button>' +
+        '<div class="row mt"><button class="btn pri" data-act="copy" data-id="' + t.id + '">复制（已替换变量）</button>' +
         '<button class="btn" data-act="save" data-id="' + t.id + '">保存修改</button>' +
         '<button class="btn" data-act="reset" data-id="' + t.id + '">恢复默认</button></div></div>';
     }).join('');
     F.DEFAULT_TEMPLATES.forEach(function (t) { var ta = $('tb_' + t.id); ta.dataset.saved = ta.value; });
+    $('tState').innerHTML = loadErrKeys.tpls ? errState('tpls', '下面显示的是默认模板。', true) : '';
   }
   function filled(text) { return F.fillVars(text, { name: $('tName').value.trim(), project: $('tProject').value.trim() }); }
 
@@ -387,7 +490,7 @@
     $('oForm').onsubmit = function (e) { e.preventDefault(); once('oSave', $('oSave'), saveOrder); };
     $('oCancel').onclick = resetOrderForm;
     $('oList').onclick = function (e) {
-      var b = e.target.closest('button'); if (!b) return; var id = b.dataset.id;
+      var b = e.target.closest('button'); if (!b || !b.dataset.id) return; var id = b.dataset.id;
       var o = byId(store.orders, id);
       if (!o) { toast('该订单已不存在（可能在其他标签页被删除）', true); renderOrders(); return; }
       if (b.dataset.act === 'edit') {
@@ -424,12 +527,18 @@
     var over = store.orders.filter(function (o) { return F.isOverdue(o, today); });
     $('alertBar').hidden = !over.length;
     $('alertBar').textContent = over.length ? '有 ' + over.length + ' 个订单已逾期：' + over.map(function (o) { return o.name + '/' + o.project; }).join('、') : '';
-    if (!store.orders.length) { $('oList').innerHTML = '<div class="state">还没有订单，在上方填写后保存</div>'; return; }
+    if (!store.orders.length) {
+      $('oList').innerHTML = loadErrKeys.orders
+        ? errState('orders', '当前按空列表显示。可以重试读取，或导入之前导出的备份。')
+        : stateHtml('empty', 'orders', '还没有订单，在上方填写后保存', stateBtn('addOrder', '填写第一个订单', true));
+      return;
+    }
     $('oList').innerHTML = F.sortOrders(store.orders, today).map(function (o) {
       var ov = F.isOverdue(o, today), td = F.isDueToday(o, today);
+      var stTag = o.status === '已完成' ? ' tag-success' : '';
       return '<div class="card order' + (ov ? ' over' : '') + '"><div><b>' + esc(o.name) + '</b> · ' + esc(o.project) +
-        '<br><span class="tag">' + esc(o.status) + '</span> 金额 ' + (o.cur ? esc(o.cur) + ' ' : '') + esc(F.fmtMoney(o.amount)) + ' · 截止 ' + esc(o.due || '未设置') +
-        (ov ? ' <span class="over-tag">已逾期</span>' : '') + (td ? ' <span class="today-tag">今天截止</span>' : '') + '</div><div class="row">' +
+        '<div class="meta"><span class="tag' + stTag + '">' + esc(o.status) + '</span> <span>金额 ' + (o.cur ? esc(o.cur) + ' ' : '') + esc(F.fmtMoney(o.amount)) + '</span> <span>截止 ' + esc(o.due || '未设置') + '</span>' +
+        (ov ? ' <span class="tag tag-danger over-tag">已逾期</span>' : '') + (td ? ' <span class="tag tag-warn today-tag">今天截止</span>' : '') + '</div></div><div class="row">' +
         '<button class="btn sm" data-act="edit" data-id="' + esc(o.id) + '">编辑</button>' +
         '<button class="btn sm danger" data-act="del" data-id="' + esc(o.id) + '">删除</button></div></div>';
     }).join('');
@@ -493,7 +602,7 @@
   window.addEventListener('storage', function (e) {
     var k = null;
     DATA_KEYS.forEach(function (x) { if (KEY[x] === e.key) k = x; });
-    if (e.key === KEY.theme && e.newValue) { document.documentElement.setAttribute('data-theme', e.newValue); return; }
+    if (e.key === KEY.theme) { setThemePref(e.newValue, false); return; }
     if (!k && e.key !== null) return;
     (k ? [k] : DATA_KEYS).forEach(function (x) { store[x] = loadClean(x); });
     if (!k || k === 'works') renderWorks();
@@ -514,7 +623,8 @@
 
   /* ---------- 启动 ---------- */
   function boot() {
-    try { setTheme(localStorage.getItem(KEY.theme) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')); } catch (e) { setTheme('light'); }
+    var saved = null; try { saved = localStorage.getItem(KEY.theme); } catch (e) {}
+    setThemePref(saved, false);
     DATA_KEYS.forEach(function (k) { store[k] = loadClean(k); });
     initWorksUi(); initQuoteUi(); initTplUi(); initOrderUi();
     renderWorks(); renderOrders();
@@ -522,6 +632,10 @@
     if (loadErr) { toast('部分数据读取失败，已使用默认值', true); }
   }
   try { boot(); } catch (e) {
-    $('loading').className = 'state err'; $('loading').textContent = '页面加载出错：' + e.message + '。请刷新或清除站点数据。';
+    var ld = $('loading');
+    ld.className = 'state state-error'; ld.removeAttribute('aria-busy'); ld.setAttribute('role', 'alert');
+    ld.innerHTML = '<p>页面加载出错：' + esc(e.message) + '。请重新加载；仍然出错时可清除本站数据后再导入备份。</p><button type="button" class="btn pri" id="btnReload">重新加载</button>';
+    $('btnReload').onclick = function () { location.reload(); };
+    [].forEach.call(document.querySelectorAll('.panel'), function (p) { p.hidden = true; });
   }
 })();
