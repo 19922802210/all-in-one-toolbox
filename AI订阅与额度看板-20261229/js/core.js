@@ -1,4 +1,4 @@
-/* 核心纯逻辑:日期、倒计时、校验、导入导出、排序筛选、统计 */
+/* 核心纯逻辑：日期、倒计时、校验、导入导出、排序筛选、统计 */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Core = factory();
@@ -6,12 +6,18 @@
   var CATEGORIES = { sub: '订阅', free: '免费额度', api: 'API' };
   var CYCLES = { month: '月付', year: '年付' };
   var APP_TAG = 'ai-quota-board';
+  var NAME_MAX = 40;
+  var MAX_NUM = 1e12;               // 数值上限，防止导入离谱数字
+  var MAX_IMPORT_CHARS = 2000000;   // 导入文本上限约 2MB，避免卡死和撑爆 localStorage
+  var MAX_IMPORT_ITEMS = 1000;
+  var COPY_RE = /（副本\d*）$/;
 
+  function has(obj, k) { return Object.prototype.hasOwnProperty.call(obj, k); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
-  // 本地日期 yyyy-mm-dd(不用 toISOString,避免 UTC 偏移差一天)
+  // 本地日期 yyyy-mm-dd（不用 toISOString，避免 UTC 偏移差一天）
   function toYmd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function today() { return toYmd(new Date()); }
-  // 严格解析,返回 [y,m,d] 或 null(会拒绝 2026-02-30)
+  // 严格解析，返回 [y,m,d] 或 null（会拒绝 2026-02-30）
   function parseYmd(s) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
     if (!m) return null;
@@ -20,13 +26,13 @@
     if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return null;
     return [y, mo, d];
   }
-  // 纯日历日差:to - from
+  // 纯日历日差：to - from
   function diffDays(from, to) {
     var a = parseYmd(from), b = parseYmd(to);
     if (!a || !b) return null;
     return Math.round((Date.UTC(b[0], b[1] - 1, b[2]) - Date.UTC(a[0], a[1] - 1, a[2])) / 86400000);
   }
-  // 倒计时等级:expired 灰 / red ≤3 / yellow ≤7 / notice ≤30 / normal / none
+  // 倒计时等级：expired 灰 / red ≤3 / yellow ≤7 / notice ≤30 / normal / none
   function countdown(expire, now) {
     var n = diffDays(now || today(), expire);
     if (n === null) return { days: null, level: 'none', text: '未设置到期日' };
@@ -35,59 +41,117 @@
     return { days: n, level: level, text: n === 0 ? '今天到期' : '还剩 ' + n + ' 天' };
   }
 
-  function num(v) { var n = Number(v); return isFinite(n) && v !== '' && v !== null ? n : NaN; }
+  // 全角转半角并转小写，用于搜索
+  function fold(s) {
+    s = String(s == null ? '' : s);
+    if (s.normalize) s = s.normalize('NFKC');
+    return s.toLowerCase();
+  }
+  // 严格数字：只接受有限数字或纯数字字符串（支持全角数字）；其他类型（布尔、数组、对象）返回 NaN
+  function num(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : NaN;
+    if (typeof v !== 'string') return NaN;
+    var s = fold(v).trim();
+    if (!/^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/.test(s)) return NaN;
+    var n = Number(s);
+    return isFinite(n) ? n : NaN;
+  }
+  // 四舍五入到 2 位小数（用指数记法规避 1.005*100=100.49999 的浮点误差）
+  function toCents(n) { return /e/i.test(String(n)) ? Math.round(n * 100) : Math.round(Number(n + 'e2')); }
+  function round2(n) { return toCents(n) / 100; }
+  function fmtMoney(n) { return round2(n).toFixed(2); }
   function safeUrl(u) { return /^https?:\/\/[^\s]+$/i.test(String(u || '')); }
   var seq = 0;
   function newId() { seq++; return 'p' + Date.now().toString(36) + seq.toString(36) + Math.random().toString(36).slice(2, 5); }
+  function empty(v) { return v === undefined || v === null || v === ''; }
 
-  // 校验并规范化一张卡片;返回 {ok,item,errors}
+  // 校验并规范化一张卡片；返回 {ok,item,errors}
   function normalize(raw) {
-    var errors = [], r = raw || {};
-    var name = String(r.name || '').trim();
+    var errors = [];
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, errors: ['条目不是对象'] };
+    var r = raw;
+    function text(k, label) {
+      var v = r[k];
+      if (empty(v)) return '';
+      if (typeof v !== 'string' && typeof v !== 'number') { errors.push(label + '类型错误'); return ''; }
+      return String(v).trim();
+    }
+    function amount(k, label) {
+      if (empty(r[k])) return 0;
+      var n = num(r[k]);
+      if (isNaN(n) || n < 0) { errors.push(label + '需为非负数'); return 0; }
+      if (n > MAX_NUM) { errors.push(label + '过大'); return 0; }
+      return n === 0 ? 0 : n; // 去掉 -0
+    }
+    var name = text('name', '名称');
     if (!name) errors.push('名称必填');
-    if (name.length > 40) errors.push('名称不能超过40字');
-    var category = CATEGORIES[r.category] ? r.category : (r.category === undefined || r.category === '' ? 'sub' : null);
+    if (name.length > NAME_MAX) errors.push('名称不能超过 ' + NAME_MAX + ' 字');
+    var category = empty(r.category) ? 'sub' : (typeof r.category === 'string' && has(CATEGORIES, r.category) ? r.category : null);
     if (!category) errors.push('类别无效');
-    var total = r.total === undefined || r.total === '' || r.total === null ? 0 : num(r.total);
-    var used = r.used === undefined || r.used === '' || r.used === null ? 0 : num(r.used);
-    var price = r.price === undefined || r.price === '' || r.price === null ? 0 : num(r.price);
-    if (isNaN(total) || total < 0) errors.push('总量需为非负数');
-    if (isNaN(used) || used < 0) errors.push('已用需为非负数');
-    if (isNaN(price) || price < 0) errors.push('价格需为非负数');
-    var expire = String(r.expireDate || '').trim();
-    if (expire && !parseYmd(expire)) errors.push('到期日格式应为 yyyy-mm-dd 的有效日期');
-    var cycle = r.cycle === undefined || r.cycle === '' ? 'month' : r.cycle;
-    if (!CYCLES[cycle]) errors.push('计费周期无效');
-    var url = String(r.url || '').trim();
+    var total = amount('total', '总量'), used = amount('used', '已用'), price = round2(amount('price', '价格'));
+    var expire = text('expireDate', '到期日');
+    if (expire && !parseYmd(expire)) errors.push('到期日应为 yyyy-mm-dd 格式的有效日期');
+    var cycle = empty(r.cycle) ? 'month' : (typeof r.cycle === 'string' && has(CYCLES, r.cycle) ? r.cycle : null);
+    if (!cycle) errors.push('计费周期无效');
+    var url = text('url', '官网链接');
     if (url && !safeUrl(url)) errors.push('官网链接须以 http:// 或 https:// 开头');
+    var ar = r.autoRenew, autoRenew = false;
+    if (ar === true || ar === 1 || ar === '1' || ar === 'true') autoRenew = true;
+    else if (!(empty(ar) || ar === false || ar === 0 || ar === '0' || ar === 'false')) errors.push('自动续费应为 true 或 false');
+    var plan = text('plan', '套餐'), unit = text('unit', '单位'), note = text('note', '备注');
+    var currency = text('currency', '币种').toUpperCase().slice(0, 6) || 'CNY';
+    var id = empty(r.id) ? '' : String(typeof r.id === 'string' || typeof r.id === 'number' ? r.id : '');
     if (errors.length) return { ok: false, errors: errors };
     return {
       ok: true, errors: [],
       item: {
-        id: r.id ? String(r.id) : newId(), name: name, category: category,
-        plan: String(r.plan || '').trim().slice(0, 40), total: total, used: used,
-        unit: String(r.unit || '').trim().slice(0, 12), expireDate: expire,
-        price: price, cycle: cycle, currency: String(r.currency || 'CNY').trim().toUpperCase().slice(0, 6) || 'CNY',
-        autoRenew: !!r.autoRenew, note: String(r.note || '').trim().slice(0, 200), url: url
+        id: id || newId(), name: name, category: category,
+        plan: plan.slice(0, 40), total: total, used: used,
+        unit: unit.slice(0, 12), expireDate: expire,
+        price: price, cycle: cycle, currency: currency,
+        autoRenew: autoRenew, note: note.slice(0, 200), url: url
       }
     };
   }
+  // 规范化一批（如从 localStorage 读出的数据）；无效条目单独返回，不让界面崩溃
+  function sanitizeList(arr) {
+    var items = [], dropped = 0, ids = Object.create(null);
+    (Array.isArray(arr) ? arr : []).forEach(function (r) {
+      var res = normalize(r);
+      if (!res.ok) { dropped++; return; }
+      if (ids[res.item.id]) res.item.id = newId();
+      ids[res.item.id] = 1; items.push(res.item);
+    });
+    return { items: items, dropped: dropped };
+  }
 
+  // 使用率（%）。总量为 0 或未填返回 null；超过 100 时封顶 100，用于进度条
   function usage(item) {
-    if (!item.total || item.total <= 0) return null;
-    return Math.min(100, Math.round(item.used / item.total * 1000) / 10);
+    var u = usageInfo(item);
+    return u ? u.bar : null;
+  }
+  // pct 为真实百分比（可超过 100），bar 封顶 100，over 表示已用超过总量
+  function usageInfo(item) {
+    if (!item || !(item.total > 0)) return null;
+    var pct = Math.round(item.used / item.total * 1000) / 10;
+    return { pct: pct, bar: Math.min(100, pct), over: item.used > item.total };
   }
 
   function exportJson(items, now) {
     return JSON.stringify({ app: APP_TAG, version: 1, exportedAt: now || today(), items: items }, null, 2);
   }
 
-  // 解析导入文本;返回 {ok,error,items,skipped:[{index,errors}]}
+  // 解析导入文本；返回 {ok,error,items,skipped:[{index,errors}]}
   function parseImport(text) {
+    var fail = function (msg) { return { ok: false, error: msg, items: [], skipped: [] }; };
+    text = String(text == null ? '' : text).replace(/^\uFEFF/, '');
+    if (text.length > MAX_IMPORT_CHARS) return fail('内容过大（超过 ' + Math.round(MAX_IMPORT_CHARS / 1e6) + 'MB），请拆分后再导入');
+    if (!text.trim()) return fail('请先粘贴 JSON 或选择文件');
     var data;
-    try { data = JSON.parse(text); } catch (e) { return { ok: false, error: 'JSON 格式错误:' + e.message, items: [], skipped: [] }; }
+    try { data = JSON.parse(text); } catch (e) { return fail('JSON 格式错误：' + e.message); }
     var arr = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : null);
-    if (!arr) return { ok: false, error: '未找到卡片数组(应为数组或含 items 的对象)', items: [], skipped: [] };
+    if (!arr) return fail('未找到卡片数组（应为数组，或含 items 的对象）');
+    if (arr.length > MAX_IMPORT_ITEMS) return fail('一次最多导入 ' + MAX_IMPORT_ITEMS + ' 张，当前 ' + arr.length + ' 张');
     var items = [], skipped = [];
     arr.forEach(function (r, i) {
       var res = normalize(r);
@@ -95,55 +159,88 @@
     });
     return { ok: true, items: items, skipped: skipped };
   }
-  // 合并导入:id 冲突则分配新 id,保证不覆盖已有数据
-  function mergeImport(existing, incoming) {
-    var ids = {}; existing.forEach(function (x) { ids[x.id] = 1; });
-    var out = existing.slice();
-    incoming.forEach(function (x) {
-      var c = Object.assign({}, x);
-      if (ids[c.id]) c.id = newId();
-      ids[c.id] = 1; out.push(c);
-    });
-    return out;
+  function sameCard(a, b) {
+    var keys = ['id', 'name', 'category', 'plan', 'total', 'used', 'unit', 'expireDate', 'price', 'cycle', 'currency', 'autoRenew', 'note', 'url'];
+    for (var i = 0; i < keys.length; i++) if (a[keys[i]] !== b[keys[i]]) return false;
+    return true;
   }
-  function duplicate(item) {
-    return Object.assign({}, item, { id: newId(), name: item.name + '(副本)' });
+  // 合并导入：id 与内容完全相同的视为重复，跳过；id 相同但内容不同则分配新 id 追加，绝不覆盖已有数据
+  function mergeImportReport(existing, incoming) {
+    var byId = Object.create(null); existing.forEach(function (x) { byId[x.id] = x; });
+    var out = existing.slice(), added = 0, duplicates = 0;
+    incoming.forEach(function (x) {
+      var c = Object.assign({}, x), old = byId[c.id];
+      if (old && sameCard(old, c)) { duplicates++; return; }
+      if (old) c.id = newId();
+      byId[c.id] = c; out.push(c); added++;
+    });
+    return { items: out, added: added, duplicates: duplicates };
+  }
+  function mergeImport(existing, incoming) { return mergeImportReport(existing, incoming).items; }
+
+  // 复制：新 id；名称加「（副本）」，已有同名副本时依次编号；总长不超过 40 字
+  function duplicate(item, existing) {
+    var names = Object.create(null);
+    (existing || []).forEach(function (x) { names[x.name] = 1; });
+    var base = String(item.name).replace(COPY_RE, '');
+    var name;
+    for (var n = 1; ; n++) {
+      var suffix = n === 1 ? '（副本）' : '（副本' + n + '）';
+      name = base.slice(0, NAME_MAX - suffix.length) + suffix;
+      if (!names[name]) break;
+    }
+    return Object.assign({}, item, { id: newId(), name: name });
   }
 
+  function byName(a, b) { return a.name.localeCompare(b.name, 'zh'); }
   function filterSort(items, opt, now) {
-    var q = String(opt.q || '').trim().toLowerCase();
+    var q = fold(opt.q).trim();
     var out = items.filter(function (x) {
       if (opt.category && opt.category !== 'all' && x.category !== opt.category) return false;
       if (!q) return true;
-      return (x.name + ' ' + x.plan + ' ' + x.note).toLowerCase().indexOf(q) >= 0;
+      return fold(x.name + ' ' + x.plan + ' ' + x.note).indexOf(q) >= 0;
     });
     var by = opt.sort || 'expire';
     out.sort(function (a, b) {
-      if (by === 'name') return a.name.localeCompare(b.name, 'zh');
-      if (by === 'price') return monthlyOf(b) - monthlyOf(a) || a.name.localeCompare(b.name, 'zh');
-      // 到期日升序,未设置排最后
+      if (by === 'name') return byName(a, b);
+      if (by === 'price') {
+        // 不换算汇率：有价格的排前面，先按币种分组，组内按月均价格从高到低；无价格的排最后
+        var pa = a.price > 0, pb = b.price > 0;
+        if (pa !== pb) return pa ? -1 : 1;
+        if (pa && a.currency !== b.currency) return a.currency < b.currency ? -1 : 1;
+        return monthlyOf(b) - monthlyOf(a) || byName(a, b);
+      }
+      // 到期日升序，未设置排最后
       var da = a.expireDate || '9999-99-99', db = b.expireDate || '9999-99-99';
-      return da < db ? -1 : da > db ? 1 : a.name.localeCompare(b.name, 'zh');
+      return da < db ? -1 : da > db ? 1 : byName(a, b);
     });
     return out;
   }
   function monthlyOf(x) { return x.cycle === 'year' ? x.price / 12 : x.price; }
 
-  // 统计:月支出(仅订阅、未过期、按币种分开)、30 天内到期清单
+  // 统计：月支出（仅订阅、未过期、按币种分开）、30 天内到期清单
+  // 金额按「分」整数累加：月付直接加，年付先合计再除以 12，最后只四舍五入一次，避免逐项舍入累积误差
   function stats(items, now) {
-    var t = now || today(), spend = {}, soon = [];
+    var t = now || today(), acc = {}, spend = {}, soon = [];
     items.forEach(function (x) {
       var c = countdown(x.expireDate, t);
       if (x.category === 'sub' && c.level !== 'expired' && x.price > 0) {
-        spend[x.currency] = Math.round(((spend[x.currency] || 0) + monthlyOf(x)) * 100) / 100;
+        var a = acc[x.currency] || (acc[x.currency] = { m: 0, y: 0 });
+        var cents = toCents(x.price);
+        if (x.cycle === 'year') a.y += cents; else a.m += cents;
       }
       if (c.days !== null && c.days >= 0 && c.days <= 30) soon.push({ item: x, days: c.days, level: c.level });
     });
-    soon.sort(function (a, b) { return a.days - b.days; });
+    Object.keys(acc).sort().forEach(function (k) {
+      spend[k] = Math.round((acc[k].m * 12 + acc[k].y) / 12) / 100;
+    });
+    soon.sort(function (a, b) { return a.days - b.days || byName(a.item, b.item); });
     return { spend: spend, soon: soon };
   }
 
-  return { CATEGORIES: CATEGORIES, CYCLES: CYCLES, toYmd: toYmd, today: today, parseYmd: parseYmd, diffDays: diffDays,
-    countdown: countdown, normalize: normalize, usage: usage, exportJson: exportJson, parseImport: parseImport,
-    mergeImport: mergeImport, duplicate: duplicate, filterSort: filterSort, stats: stats, monthlyOf: monthlyOf, safeUrl: safeUrl };
+  return { CATEGORIES: CATEGORIES, CYCLES: CYCLES, NAME_MAX: NAME_MAX, MAX_IMPORT_CHARS: MAX_IMPORT_CHARS, MAX_IMPORT_ITEMS: MAX_IMPORT_ITEMS,
+    toYmd: toYmd, today: today, parseYmd: parseYmd, diffDays: diffDays, countdown: countdown, normalize: normalize,
+    sanitizeList: sanitizeList, usage: usage, usageInfo: usageInfo, exportJson: exportJson, parseImport: parseImport,
+    mergeImport: mergeImport, mergeImportReport: mergeImportReport, duplicate: duplicate, filterSort: filterSort,
+    stats: stats, monthlyOf: monthlyOf, safeUrl: safeUrl, round2: round2, fmtMoney: fmtMoney, fold: fold };
 });
