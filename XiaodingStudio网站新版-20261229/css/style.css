@@ -210,6 +210,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: s
 .page-hero h1 { font-size: clamp(2.2rem, 8vw, 5rem); line-height: 1.08; margin: 0 0 16px; letter-spacing: -.02em; }
 .prose { max-width: 40rem; }
 .prose p { margin: 0 0 18px; font-size: 1.08rem; }
+.tools-end { margin-left: auto; }
+.nf-cta { margin-top: 28px; }
 
 /* 滚动 reveal */
 /* 只有 main.js 确认支持 IntersectionObserver 且未要求减少动效时,才给 <html> 加 reveal-on;

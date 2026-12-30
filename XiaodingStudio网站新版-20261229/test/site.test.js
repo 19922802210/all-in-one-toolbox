@@ -8,6 +8,7 @@ const { zh, en, t } = require('../js/i18n.js');
 
 const root = path.join(__dirname, '..');
 const pages = ['index.html', 'about.html'];
+const allPages = [...pages, '404.html'];
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
 
@@ -36,7 +37,7 @@ test('中文不含整句英文遗漏(品牌名与 Fiverr/Concept Work 等除外)
 });
 
 test('HTML 中 data-i18n 与 data-i18n-attr 键均存在', () => {
-  for (const p of pages) {
+  for (const p of allPages) {
     const h = read(p);
     for (const m of h.matchAll(/data-i18n="([^"]+)"/g)) assert.ok(m[1] in zh, p + ' 缺键 ' + m[1]);
     for (const m of h.matchAll(/data-i18n-attr="([^"]+)"/g)) {
@@ -56,7 +57,7 @@ test('JS 中使用的静态 i18n 键存在', () => {
 });
 
 test('HTML 内预置中文文本与字典一致(无 JS 兜底)', () => {
-  for (const p of pages) {
+  for (const p of allPages) {
     const h = read(p);
     for (const m of h.matchAll(/<(\w+)[^>]*\bdata-i18n="([^"]+)"[^>]*>([^<]*)</g)) {
       assert.strictEqual(unesc(m[3]), zh[m[2]], p + ' 兜底不一致 ' + m[2]);
@@ -65,7 +66,7 @@ test('HTML 内预置中文文本与字典一致(无 JS 兜底)', () => {
 });
 
 test('无外部资源引用(仅允许 schema.org / w3.org 命名空间与占位符)', () => {
-  for (const f of [...pages, 'css/style.css', 'js/main.js', 'js/i18n.js']) {
+  for (const f of [...allPages, 'css/style.css', 'js/main.js', 'js/i18n.js', 'js/boot.js']) {
     const s = read(f);
     const urls = s.match(/https?:\/\/[^\s"'<>)]+/g) || [];
     for (const u of urls) assert.ok(/^https?:\/\/(schema\.org|www\.w3\.org)/.test(u), f + ' 外链: ' + u);
@@ -117,7 +118,7 @@ test('CSS 无超限固定宽度(>375px 的 width/min-width 声明)', () => {
 });
 
 test('HTML 无内联事件与假按钮(每个 button 有 type)', () => {
-  for (const p of pages) {
+  for (const p of allPages) {
     const h = read(p);
     assert.ok(!/\sonclick=/.test(h));
     for (const m of h.matchAll(/<button\b[^>]*>/g)) assert.ok(/type="/.test(m[0]), p + ' button 缺 type');
@@ -129,7 +130,7 @@ test('t() 缺失键回退', () => {
 });
 
 test('站内链接目标存在(文件与锚点)', () => {
-  for (const p of pages) {
+  for (const p of allPages) {
     const h = read(p);
     for (const m of h.matchAll(/\shref="([^"]*)"/g)) {
       const href = m[1];
@@ -147,7 +148,7 @@ test('站内链接目标存在(文件与锚点)', () => {
 
 test('占位符仅出现在预期文件(不进入 JS/CSS)', () => {
   const expected = ['index.html', 'about.html', 'robots.txt', 'sitemap.xml'];
-  const scan = ['index.html', 'about.html', 'robots.txt', 'sitemap.xml', '_headers', 'css/style.css', 'js/i18n.js', 'js/main.js'];
+  const scan = ['index.html', 'about.html', '404.html', 'robots.txt', 'sitemap.xml', '_headers', 'css/style.css', 'js/i18n.js', 'js/main.js', 'js/boot.js'];
   for (const f of scan) {
     const has = /\{\{[A-Z_]+\}\}/.test(read(f));
     assert.strictEqual(has, expected.includes(f), f + (has ? ' 不应含占位符' : ' 应含占位符'));
@@ -172,12 +173,12 @@ test('CSP:script-src/style-src 不含 unsafe-inline,且页面没有会被 CSP �
     assert.ok(!/unsafe-inline|unsafe-eval/.test(directive(d)), d + ' 不应放开内联');
   }
   assert.ok(/object-src 'none'/.test(csp()) && /frame-ancestors 'none'/.test(csp()));
-  for (const p of pages) {
+  for (const p of allPages) {
     const h = read(p);
     for (const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
       const attrs = m[1];
       if (/type="application\/ld\+json"/.test(attrs)) continue; /* 数据块,不执行,不受 script-src 约束 */
-      assert.ok(/\ssrc="js\/[\w.-]+\.js"/.test(attrs), p + ' 有内联或非本站脚本: ' + m[0].slice(0, 60));
+      assert.ok(/\ssrc="\/?js\/[\w.-]+\.js"/.test(attrs), p + ' 有内联或非本站脚本: ' + m[0].slice(0, 60));
       assert.strictEqual(m[2].trim(), '', p + ' 外链脚本标签内不应有代码');
     }
     assert.ok(!/<style\b/i.test(h), p + ' 含 <style>,会被 style-src 拦截');
@@ -192,12 +193,13 @@ test('CSP:script-src/style-src 不含 unsafe-inline,且页面没有会被 CSP �
 });
 
 test('脚本顺序:i18n.js 与 boot.js 在 <head> 且在样式表之前,main.js 在 body 末尾', () => {
-  for (const p of pages) {
+  for (const p of allPages) {
     const h = read(p);
     const head = h.slice(0, h.indexOf('</head>'));
-    const iI = head.indexOf('src="js/i18n.js"'), iB = head.indexOf('src="js/boot.js"'), iC = head.indexOf('href="css/style.css"');
+    const at = (re) => { const m = head.match(re); return m ? m.index : -1; };
+    const iI = at(/src="\/?js\/i18n\.js"/), iB = at(/src="\/?js\/boot\.js"/), iC = at(/href="\/?css\/style\.css"/);
     assert.ok(iI > -1 && iB > iI && iC > iB, p + ' 首屏脚本顺序不对');
-    assert.ok(h.lastIndexOf('src="js/main.js"') > h.indexOf('<body'), p + ' main.js 位置');
+    assert.ok(h.search(/src="\/?js\/main\.js"/) > h.indexOf('<body'), p + ' main.js 位置');
     assert.ok(/<html lang="zh-CN" class="no-js">/.test(h), p + ' html 不应写死 data-theme');
   }
 });
@@ -261,5 +263,41 @@ test('对比度:文字用色在两套主题下 ≥ 4.5:1', () => {
   for (const sel of ['.eyebrow', '.num', '.work .meta small', '.modal-body h4', '.direct a']) {
     const i = css.indexOf(sel + ' {');
     assert.ok(i > -1 && /color: var\(--accent-text\)/.test(css.slice(i, css.indexOf('}', i))), sel);
+  }
+});
+
+test('SEO:canonical 与 og:url 一致、用无 .html 的地址(Cloudflare Pages 会 308 跳转 .html),与 sitemap、JSON-LD 对应', () => {
+  const canon = {};
+  for (const p of pages) {
+    const h = read(p);
+    const c = (h.match(/<link rel="canonical" href="([^"]+)"/) || [])[1];
+    const og = (h.match(/<meta property="og:url" content="([^"]+)"/) || [])[1];
+    assert.ok(c && c === og, p + ' canonical 与 og:url 不一致');
+    assert.ok(c.startsWith('{{SITE_URL}}/') && !/\.html$/.test(c), p + ' canonical 应为占位符根地址且不带 .html: ' + c);
+    canon[p] = c;
+    assert.ok(/og:locale" content="zh_CN"/.test(h) && /og:locale:alternate" content="en_US"/.test(h), p + ' og:locale');
+    /* 同一 URL 靠 JS 切换语言,不应声明指向自身的 hreflang 备选 */
+    assert.ok(!/hreflang=/.test(h), p + ' 单 URL 双语不应写 hreflang');
+    const j = JSON.parse(h.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+    const page = j['@graph'].find((x) => /Page$/.test(x['@type']));
+    assert.ok(page && page.url === c, p + ' JSON-LD 页面节点 url 应等于 canonical');
+    const ids = new Set(j['@graph'].map((x) => x['@id']));
+    const site = j['@graph'].find((x) => x['@type'] === 'WebSite');
+    assert.ok(ids.has(site.publisher['@id']) && ids.has(page.isPartOf['@id']), p + ' JSON-LD @id 引用悬空');
+  }
+  const locs = [...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).sort();
+  assert.deepStrictEqual(locs, Object.values(canon).sort());
+  assert.ok(/^Sitemap: \{\{SITE_URL\}\}\/sitemap\.xml$/m.test(read('robots.txt')));
+  assert.strictEqual((read('robots.txt').match(/\{\{SITE_URL\}\}/g) || []).length, 1, 'robots.txt 注释里不应再含占位符');
+});
+
+test('404 页:noindex、不进 sitemap、资源用根路径', () => {
+  const h = read('404.html');
+  assert.ok(/<meta name="robots" content="noindex">/.test(h));
+  assert.ok(!/rel="canonical"/.test(h));
+  assert.ok(!read('sitemap.xml').includes('404'));
+  for (const m of h.matchAll(/\s(?:src|href)="([^"]+)"/g)) {
+    if (/^(data:|#)/.test(m[1])) continue;
+    assert.ok(m[1].startsWith('/'), '404 页相对路径在深层 URL 下会失效: ' + m[1]);
   }
 });

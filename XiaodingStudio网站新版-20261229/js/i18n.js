@@ -163,7 +163,12 @@
     'about.v.3.t': '可用',
     'about.v.3.d': '交付的东西要方便以后自己继续用。',
     'about.note': '本站展示的作品均为概念作品,用于说明方法,不是客户项目。',
-    'about.cta': '聊聊你的项目'
+    'about.cta': '聊聊你的项目',
+
+    'title.404': '页面不存在 | Xiaoding Studio',
+    'nf.title': '这个页面不存在。',
+    'nf.lead': '链接可能已经失效,或者地址输错了。',
+    'nf.home': '回到首页'
   };
 
   var en = {
@@ -327,7 +332,12 @@
     'about.v.3.t': 'Usable',
     'about.v.3.d': 'What we hand over should be easy for you to keep using.',
     'about.note': 'All work on this site is Concept Work, made to explain our method. It is not client work.',
-    'about.cta': 'Tell us about your project'
+    'about.cta': 'Tell us about your project',
+
+    'title.404': 'Page not found | Xiaoding Studio',
+    'nf.title': 'This page does not exist.',
+    'nf.lead': 'The link may be out of date, or the address was mistyped.',
+    'nf.home': 'Back to home'
   };
 
   var STORE_KEY = 'xd-lang';
