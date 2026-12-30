@@ -132,7 +132,7 @@ tr:hover td { background: var(--primary-soft); }
 td .cd { white-space: nowrap; }
 /* 类型、到期日、倒计时、自动续费列不断行，名称列可断行；窄屏时表格在容器内横向滚动 */
 td:not(:first-child) { white-space: nowrap; overflow-wrap: normal; }
-td:first-child { min-width: 160px; }
+td:first-child { min-width: 180px; } /* 180px：英文类型名（Cloud desktop）更宽时，demo.example.com 这类常见域名仍在一行 */
 
 /* 弹窗 */
 dialog { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); width: min(560px, 94vw); max-height: 92vh; overflow: auto; padding: var(--sp-4); box-shadow: var(--shadow); }
