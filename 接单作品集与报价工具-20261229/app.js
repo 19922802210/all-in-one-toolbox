@@ -450,10 +450,11 @@
       days: $('qDays').value, rush: $('qRush').checked }, store.prices);
     var c = esc(store.prices.currency), m = F.fmtMoney;
     // 明细行：基础 300 + 额外修改 60 × 加急 1.3 = 468（英文界面为 Base 300 + extra revisions 60 × rush 1.3 = 468）
+    // 等号和总价之间用不换行空格，窄屏断行时总价不会单独落到下一行开头
     var parts = [t('quote.base', { n: m(q.base) })];
     if (q.revisionFee) parts.push(t('quote.extra', { n: m(q.revisionFee) }));
     if (q.rush) parts.push(t('quote.rushX', { x: 1 + store.prices.rushRate / 100 }));
-    $('qResult').innerHTML = c + ' ' + m(q.low) + ' - ' + m(q.high) + '<small>' + esc(parts.join(' ') + ' = ' + m(q.total)) + '</small>';
+    $('qResult').innerHTML = c + ' ' + m(q.low) + ' - ' + m(q.high) + '<small>' + esc(parts.join(' ') + ' =\u00a0' + m(q.total)) + '</small>';
     $('qWarn').innerHTML = q.warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('');
     $('qWarn').hidden = !q.warnings.length;
     var hint = q.autoRush ? t(q.manualRush ? 'quote.autoRushManual' : 'quote.autoRush', { n: q.stdDays }) : '';

@@ -548,7 +548,7 @@ test('双语：浏览器为英文且未保存设置时默认英文，各页无�
   // 报价：明细行、自动加急提示、输入修正提示为英文；发给客户的英文文案不变
   t.$('qService').value = '品牌识别'; t.fire(t.$('qService'), 'change');
   setVal(t, 'qRev', '4'); setVal(t, 'qDays', '3'); setVal(t, 'qQty', '1.5');
-  assert.match(t.$('qResult').querySelector('small').textContent, /^Base 1,200 \+ extra revisions 240 × rush 1\.3 = 1,872$/);
+  assert.match(t.$('qResult').querySelector('small').textContent, /^Base 1,200 \+ extra revisions 240 × rush 1\.3 =\u00a01,872$/);
   assert.match(t.$('qRushHint').textContent, /^Delivery is shorter than the standard 10 days/);
   assert.match(t.$('qWarn').textContent, /rounded up to 2/);
   assert.match(t.$('qText').value, /- Service: Brand Identity\n/);
