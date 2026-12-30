@@ -19,20 +19,31 @@
     };
     f.remark.value = b.remark;
     Core.BOX_STATUS.forEach(function (s) { f.status.appendChild(h('option', { value: s, selected: s === b.status }, s)); });
+    var borrowHint = h('p', { class: 'muted' });
+    // 借出人/日期只在"借出"状态下有意义:其他状态禁用并提示保存时会清空,避免"在库但有借出人"
+    var syncBorrow = function () {
+      var lend = f.status.value === '借出';
+      f.borrower.disabled = !lend; f.borrowDate.disabled = !lend;
+      borrowHint.textContent = lend ? '借出状态必须填写借出人和借出日期。' : '非借出状态不记录借出人和借出日期,保存时会清空这两项。';
+      if (lend && !f.borrowDate.value) f.borrowDate.value = PMApp.today();
+    };
+    f.status.addEventListener('change', syncBorrow);
     var body = h('div', null, PMUI.field('编号 *', f.code), PMUI.field('名称 *', f.name), PMUI.field('存放位置', f.location), PMUI.field('状态', f.status),
-      PMUI.field('借出人(借出时必填)', f.borrower), PMUI.field('借出日期(借出时必填)', f.borrowDate), PMUI.field('备注', f.remark));
+      PMUI.field('借出人(借出时必填)', f.borrower), PMUI.field('借出日期(借出时必填)', f.borrowDate), borrowHint, PMUI.field('备注', f.remark));
+    syncBorrow();
     PMUI.modal({
       title: isNew ? '新增档案盒' : '编辑档案盒', body: body,
       actions: [{ text: '取消' }, { text: '保存', cls: 'btn-primary', onClick: function () {
-        var nb = { code: f.code.value.trim(), name: f.name.value.trim(), location: f.location.value.trim(), status: f.status.value,
-          borrower: f.borrower.value.trim(), borrowDate: f.borrowDate.value, remark: f.remark.value.trim() };
+        var nb = Core.normalizeBox({ code: f.code.value, name: f.name.value, location: f.location.value, status: f.status.value,
+          borrower: f.borrower.value, borrowDate: f.borrowDate.value, remark: f.remark.value });
         var errs = Core.validateBox(nb);
         var boxes = PMApp.store.get().boxes;
         if (boxes.some(function (x) { return x.code === nb.code && (isNew || x.id !== box.id); })) errs.push('编号「' + nb.code + '」已存在');
+        if (!isNew && !boxes.some(function (x) { return x.id === box.id; })) errs.push('这条记录已不存在(可能已被删除或数据已重新导入),请关闭后刷新');
         if (errs.length) { PMUI.toast(errs.join(';'), 'error'); return false; }
         PMApp.store.update(function (d) {
           if (isNew) d.boxes.push(Object.assign({ id: Core.genId('b') }, nb));
-          else { var i = d.boxes.findIndex(function (x) { return x.id === box.id; }); d.boxes[i] = Object.assign({ id: box.id }, nb); }
+          else { var i = d.boxes.findIndex(function (x) { return x.id === box.id; }); if (i >= 0) d.boxes[i] = Object.assign({ id: box.id }, nb); }
         });
         PMUI.toast('已保存', 'success'); PMApp.refresh();
       } }]
@@ -48,7 +59,11 @@
     var confirmBtn;
     function showPreview(p) {
       parsed = p; PMUI.clear(result);
-      result.appendChild(h('p', null, '共 ' + p.total + ' 行:可导入 ' + p.valid.length + ' 行,有问题 ' + p.errors.length + ' 行(有问题的行不会导入)。'));
+      var existing = {}; PMApp.store.get().boxes.forEach(function (b) { existing[b.code] = true; });
+      var dup = p.valid.filter(function (b) { return existing[b.code]; }).length;
+      result.appendChild(h('p', null, '共 ' + p.total + ' 行:可导入 ' + p.valid.length + ' 行,有问题 ' + p.errors.length + ' 行(有问题的行不会导入)。'
+        + (dup ? '其中 ' + dup + ' 行的编号台账里已有,将按上方选择跳过或覆盖。' : '')
+        + (p.header ? '已按第一行表头识别列。' : '未识别到表头,按默认列顺序读取。')));
       if (p.errors.length) {
         var ul = h('ul', { class: 'errlist' });
         p.errors.slice(0, 50).forEach(function (e) { ul.appendChild(h('li', null, '第 ' + e.line + ' 行:' + e.reason)); });
@@ -62,12 +77,18 @@
       var f = file.files && file.files[0];
       return new Promise(function (r) { setTimeout(r, 0); }).then(function () {
         if (f) {
-          if (typeof XLSX === 'undefined') throw new Error('Excel 组件未加载');
+          // CSV 按文本自行解析:交给 SheetJS 会把 001 之类的编号变成数字 1,日期也会按本机时区换算
+          if (/\.csv$/i.test(f.name)) {
+            return PMUI.readFile(f, true).then(function (text) {
+              if (text.indexOf('\uFFFD') >= 0) throw new Error('文件里有无法识别的字符,可能不是 UTF-8 编码。请在 Excel 里另存为"CSV UTF-8",或直接选择 .xlsx 文件');
+              showPreview(Core.parseBoxText(text));
+            });
+          }
+          if (typeof XLSX === 'undefined') throw new Error('Excel 组件(lib/xlsx.full.min.js)未加载');
           return PMUI.readFile(f, false).then(function (buf) {
-            var wb = XLSX.read(buf, { type: 'array' });
+            var wb = XLSX.read(buf, { type: 'array', cellNF: true });
             if (!wb.SheetNames.length) throw new Error('文件里没有工作表');
-            var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
-            showPreview(Core.parseBoxRows(rows));
+            showPreview(Core.parseBoxRows(PMExport.sheetToRows(XLSX, wb.Sheets[wb.SheetNames[0]])));
           });
         }
         if (!ta.value.trim()) throw new Error('请先粘贴文本或选择文件');
@@ -116,7 +137,7 @@
         });
         listHost.appendChild(h('p', { class: 'muted' }, '显示 ' + list.length + ' / 共 ' + all.length + ' 盒'));
         listHost.appendChild(h('div', { class: 'table-wrap cards-wrap' }, h('table', { class: 'tbl cards' },
-          h('thead', null, h('tr', null, ['编号', '名称', '存放位置', '状态', '借出人', '借出日期', '备注', '操作'].map(function (t) { return h('th', null, t); }))), tb)));
+          h('thead', null, h('tr', null, ['编号', '名称', '存放位置', '状态', '借出人', '借出日期', '备注'].map(function (t) { return h('th', null, t); }), h('th', { class: 'print-hide' }, '操作'))), tb)));
       };
       search.addEventListener('input', function () { keyword = search.value; drawList(); });
       sel.addEventListener('change', function () { status = sel.value; drawList(); });

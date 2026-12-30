@@ -38,12 +38,13 @@
           if (!v.ok) {
             PMUI.clear(msg);
             var ul = h('ul', { class: 'errlist' }); v.errors.forEach(function (e) { ul.appendChild(h('li', null, e)); });
+            if (v.total > v.errors.length) ul.appendChild(h('li', null, '…另有 ' + (v.total - v.errors.length) + ' 处问题'));
             msg.appendChild(h('p', { class: 'state-error' }, '校验未通过,现有数据没有改动:')); msg.appendChild(ul); return;
           }
           PMUI.clear(msg);
           return PMUI.confirm({ title: '导入备份', message: '校验通过。导入会覆盖当前所有数据(' + obj.staff.length + ' 名人员、' + obj.boxes.length + ' 个档案盒)。\n建议先导出一份当前备份。是否继续?', danger: true, okText: '覆盖导入' }).then(function (ok) {
             if (!ok) return;
-            var r = store.replaceAll(obj);
+            var r = store.replaceAll(obj, { fromBackupFile: true });
             if (!r.ok) throw new Error(r.errors.join(';'));
             PMUI.toast('导入成功', 'success'); PMApp.refresh();
           });
@@ -56,7 +57,7 @@
 
       // 演示数据与清空
       grid.appendChild(h('div', { class: 'card' }, h('h3', null, '演示数据与清空'),
-        h('p', { class: 'muted' }, '演示数据含 张三、李四 的本月排班和 4 个示例档案盒。'),
+        h('p', { class: 'muted' }, '演示数据含 张三、李四 的本月排班和 4 个示例档案盒。载入演示数据和清空都会覆盖当前全部数据。'),
         h('div', { class: 'edit-row' },
           PMUI.button('载入演示数据', {}, function () {
             return PMUI.confirm({ title: '载入演示数据', message: '会覆盖当前所有数据,是否继续?', danger: true, okText: '覆盖载入' }).then(function (ok) {
@@ -68,7 +69,9 @@
           }),
           PMUI.button('清空全部数据', { cls: 'btn-danger' }, function () {
             return PMUI.confirm({ title: '清空全部数据', message: '将删除所有人员、排班、考勤微调、档案盒和抽查记录,无法恢复。\n建议先导出备份。', danger: true, okText: '清空', requireText: '清空' }).then(function (ok) {
-              if (!ok) return; store.clearAll(); PMUI.toast('已清空', 'success'); PMApp.refresh();
+              if (!ok) return;
+              var r = store.clearAll(); if (!r.ok) throw new Error(r.errors.join(';'));
+              PMUI.toast('已清空', 'success'); PMApp.refresh();
             });
           }))));
 

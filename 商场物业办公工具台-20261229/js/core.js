@@ -530,6 +530,7 @@
     r.version = DATA_VERSION;
     r.staff.forEach(function (s) { s.id = String(s.id); });
     r.shiftTypes.forEach(function (t) { t.id = String(t.id); });
+    if (r.inspection && Array.isArray(r.inspection.points)) r.inspection.points.forEach(function (p) { p.id = p.id ? String(p.id) : genId('p'); p.name = String(p.name).trim(); });
     r.boxes = r.boxes.map(function (b) { var n = normalizeBox(b); n.id = b.id ? String(b.id) : genId('b'); return n; });
     cleanData(r);
     return r;

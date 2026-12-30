@@ -1,8 +1,16 @@
 /* 打印样式:A4 横向。排班表、抽查表、考勤、档案盒共用 */
 @page { size: A4 landscape; margin: 10mm; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+/* 深色主题下打印:把主题变量全部换回浅色,否则姓名列、周末格、卡片等用 var(--card)/var(--weekend) 的地方
+   会因 print-color-adjust: exact 印成深色底。变量加 !important 可压过 [data-theme="dark"] 与系统深色规则。 */
+:root, :root[data-theme], :root:not([data-theme="light"]) {
+  --bg: #fff !important; --card: #fff !important; --text: #000 !important; --muted: #444 !important; --border: #000 !important;
+  --head: #eee !important; --weekend: #f2f2f2 !important; --shadow: none !important;
+  --primary: #000 !important; --primary-text: #fff !important; --danger: #000 !important; --warn: #888 !important;
+  color-scheme: light !important;
+}
 html, body { background: #fff !important; color: #000 !important; font-size: 10pt; }
-.no-print, .topbar, .notice-area, .toolbar, .monthbar, #toast-root, #modal-root, .nav { display: none !important; }
+.no-print, .topbar, .notice-area, .toolbar, .monthbar, #toast-root, #modal-root, .nav, .popmenu { display: none !important; }
 .print-only { display: block !important; text-align: center; font-size: 14pt; font-weight: 700; margin: 0 0 4mm; }
 .view { padding: 0 !important; max-width: none !important; }
 h2.page-title { display: none; }
@@ -13,10 +21,12 @@ table.tbl { width: 100% !important; table-layout: fixed; font-size: 8pt; }
 .tbl .stick { position: static !important; }
 .tbl thead { display: table-header-group; }
 .tbl tr { page-break-inside: avoid; break-inside: avoid; }
-/* 排班表列宽:总宽 277mm */
+/* 排班表列宽:可用宽 277mm(297 - 左右各 10mm)。姓名 16mm + 31 天 × 6.5mm = 217.5mm,
+   统计列不写死宽度,由 table-layout: fixed 平分剩下的约 59mm:默认 4 个班次 + 夜班次数 = 5 列,每列约 11.9mm;
+   班次加到 8 个(9 列)时每列约 6.6mm,表头会折行但不会超出纸宽。原来统计列固定 11mm,班次超过 5 个就超宽。 */
 .sched th.name, .sched td.name { width: 16mm; }
-.sched th.day, .sched td.cell { width: 6mm; min-width: 0 !important; font-size: 7pt; }
-.sched th.stat, .sched td.stat { width: 11mm; min-width: 0 !important; }
+.sched th.day, .sched td.cell { width: 6.5mm; min-width: 0 !important; font-size: 7pt; }
+.sched th.stat, .sched td.stat { min-width: 0 !important; font-size: 7pt; }
 .sched td.cell { outline: none !important; }
 .legend { display: flex !important; }
 .chip { border: 0.3pt solid #000; }
@@ -26,4 +36,6 @@ table.tbl { width: 100% !important; table-layout: fixed; font-size: 8pt; }
 .insp th:nth-child(5), .insp td:nth-child(5) { width: 24mm; }
 .tbl textarea { border: 0 !important; background: transparent !important; color: #000 !important; width: 100%; min-width: 0; padding: 0; overflow: visible; }
 .insp-del, .print-hide { display: none !important; }
-.card { box-shadow: none; border: 0; padding: 0; }
+.card { box-shadow: none; border: 0; padding: 0; background: #fff !important; }
+.tbl tr.adjusted td { background: #f2f2f2 !important; }
+.warn-text { color: #000 !important; }

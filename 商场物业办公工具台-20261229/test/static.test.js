@@ -46,3 +46,42 @@ test('代码中所有按钮都带处理函数(button 工厂或显式 onclick)', 
     for (const m of s.matchAll(/h\('button',\s*\{([^}]*)\}/g)) assert.match(m[1], /onclick/, f + ' 有无处理函数的按钮');
   }
 });
+
+/* ---------- 2026-12 评审补充 ---------- */
+test('评审:打印样式——31 天排班放得下、深色主题打印为白底、隐藏导航按钮和弹出菜单', () => {
+  const p = fs.readFileSync(path.join(root, 'css/print.css'), 'utf8');
+  const mm = re => { const m = p.match(re); assert.ok(m, String(re)); return parseFloat(m[1]); };
+  const name = mm(/\.sched th\.name, \.sched td\.name \{ width: ([\d.]+)mm/);
+  const day = mm(/\.sched th\.day, \.sched td\.cell \{ width: ([\d.]+)mm/);
+  const margin = mm(/@page \{[^}]*margin: ([\d.]+)mm/);
+  const usable = 297 - 2 * margin;
+  // 统计列不写死宽度,平分剩余空间;8 个班次 + 夜班次数时每列仍不少于 6mm
+  assert.doesNotMatch(p, /\.sched th\.stat, \.sched td\.stat \{[^}]*width:\s*[\d.]+mm/);
+  const rest = usable - name - 31 * day;
+  assert.ok(rest / 9 >= 6, '剩余 ' + rest + 'mm 不够 9 个统计列');
+  // 深色主题:变量全部重置为浅色且带 !important
+  const vars = p.match(/:root, :root\[data-theme\], :root:not\(\[data-theme="light"\]\) \{([^}]*)\}/);
+  assert.ok(vars, '打印时重置主题变量');
+  for (const v of ['--bg', '--card', '--text', '--head', '--weekend']) assert.match(vars[1], new RegExp(v + ': #[0-9a-f]+ !important'));
+  assert.match(vars[1], /--card: #fff !important/);
+  // 隐藏导航、按钮工具条、提示、弹窗和右键菜单
+  const hide = p.match(/^\.no-print,[^{]*\{ display: none !important; \}/m)[0];
+  for (const sel of ['.topbar', '.toolbar', '.nav', '#modal-root', '#toast-root', '.popmenu', '.notice-area']) assert.ok(hide.includes(sel), '打印未隐藏 ' + sel);
+  assert.match(p, /\.print-hide \{ display: none !important; \}|\.insp-del, \.print-hide \{ display: none !important; \}/);
+});
+
+test('评审:界面上没有"开发中"之类的假按钮文案', () => {
+  const dir = path.join(root, 'js');
+  for (const f of fs.readdirSync(dir)) {
+    const s = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.doesNotMatch(s, /开发中|敬请期待|coming soon|TODO|alert\(/i, f);
+  }
+});
+
+test('评审:页面代码不使用 innerHTML 等会解析 HTML 的写法', () => {
+  const dir = path.join(root, 'js');
+  for (const f of fs.readdirSync(dir)) {
+    const s = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.doesNotMatch(s, /\.innerHTML|\.outerHTML|insertAdjacentHTML|document\.write/, f);
+  }
+});

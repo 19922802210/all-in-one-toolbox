@@ -17,7 +17,8 @@
       else {
         c1.appendChild(h('div', { class: 'kv' }, h('span', null, '人员数'), h('b', null, ov.staffCount)));
         d.shiftTypes.forEach(function (t) { c1.appendChild(h('div', { class: 'kv' }, PMUI.shiftChip(t), h('b', null, ov.totals[t.id] + ' 人天'))); });
-        if (!Core.monthHasData(d.schedule[ym])) c1.appendChild(h('p', { class: 'muted' }, '本月尚未排班。'));
+        if (!Core.monthHasData(d.schedule[ym], d.shiftTypes)) c1.appendChild(h('p', { class: 'muted' }, '本月尚未排班。'));
+        c1.appendChild(h('p', { class: 'muted' }, '按排班表统计(与排班表统计列一致),不含考勤页的手动微调。'));
       }
       grid.appendChild(c1);
 
