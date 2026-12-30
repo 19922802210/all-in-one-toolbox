@@ -1,16 +1,21 @@
-# 截图位
+# 截图
 
-这里放各项目的界面截图，根 README 会引用它们。截图用无头 Chromium 生成（1440×900 桌面图和 375×812 手机图，浅色和深色各一张），不放真实数据，只用演示数据。
+用无头 Chromium（Playwright 自带的 chrome-headless-shell）生成：桌面 1440×900、手机 375×812，浅色和深色各一张，视口截图，JPEG 质量 78。只用演示数据（张三、李四、Alex、示例公司、example.com），生成时拦截了所有外部网络请求。
 
-| 项目 | 桌面浅色 | 桌面深色 | 手机浅色 | 手机深色 | 状态 |
+| 项目 | 画面 | 桌面浅色 | 桌面深色 | 手机浅色 | 手机深色 |
 |---|---|---|---|---|---|
-| 商场物业办公工具台 | `office-desktop-light.png` | `office-desktop-dark.png` | `office-mobile-light.png` | `office-mobile-dark.png` | 待界面打磨合并后生成 |
-| Xiaoding Studio 网站 | `studio-desktop-light.png` | `studio-desktop-dark.png` | `studio-mobile-light.png` | `studio-mobile-dark.png` | 待生成 |
-| AI 订阅与额度看板 | `aiboard-desktop-light.png` | `aiboard-desktop-dark.png` | `aiboard-mobile-light.png` | `aiboard-mobile-dark.png` | 待界面打磨合并后生成 |
-| 接单作品集与报价工具 | `freelance-desktop-light.png` | `freelance-desktop-dark.png` | `freelance-mobile-light.png` | `freelance-mobile-dark.png` | 待界面打磨合并后生成 |
-| 个人工具集网页版 | `toolset-desktop-light.png` | `toolset-desktop-dark.png` | `toolset-mobile-light.png` | `toolset-mobile-dark.png` | 待界面打磨合并后生成 |
-| 域名与云资源台账看板 | `ledger-desktop-light.png` | `ledger-desktop-dark.png` | `ledger-mobile-light.png` | `ledger-mobile-dark.png` | 待界面打磨合并后生成 |
-| 综合工具箱（小程序） | `miniapp-*.png` | — | — | — | 需要你在微信开发者工具里手动截图，本环境没有开发者工具 |
-| 小程序开源模板 | 放在 `cloudbase-miniapp-ai-starter/docs/screenshots/` | — | — | — | 同上 |
+| 商场物业办公工具台 | 排班表（演示数据） | `office-desktop-light.jpg` | `office-desktop-dark.jpg` | `office-mobile-light.jpg` | `office-mobile-dark.jpg` |
+| Xiaoding Studio 网站 | 首页 | `studio-desktop-light.jpg` | `studio-desktop-dark.jpg` | `studio-mobile-light.jpg` | `studio-mobile-dark.jpg` |
+| AI 订阅与额度看板 | 载入演示数据后 | `aiboard-desktop-light.jpg` | `aiboard-desktop-dark.jpg` | `aiboard-mobile-light.jpg` | `aiboard-mobile-dark.jpg` |
+| 接单作品集与报价工具 | 报价计算器（Alex，Logo×2，4 次修改） | `freelance-desktop-light.jpg` | `freelance-desktop-dark.jpg` | `freelance-mobile-light.jpg` | `freelance-mobile-dark.jpg` |
+| 个人工具集网页版 | JSON 格式化示例 | `toolset-desktop-light.jpg` | `toolset-desktop-dark.jpg` | `toolset-mobile-light.jpg` | `toolset-mobile-dark.jpg` |
+| 域名与云资源台账看板 | 汇总页（演示数据） | `ledger-desktop-light.jpg` | `ledger-desktop-dark.jpg` | `ledger-mobile-light.jpg` | `ledger-mobile-dark.jpg` |
+| 综合工具箱（小程序） | — | — | — | — | — |
+| 小程序开源模板 | — | — | — | — | — |
 
-为什么现在不放：5 个网页工具正在统一改成橙色主题，现在截的是旧界面，合并后就过时了。
+小程序两项需要在微信开发者工具里手动截图，本环境没有开发者工具。
+
+## 说明
+- 截图环境没有中文字体，生成时注入了本地的 Noto Sans SC（@fontsource/noto-sans-sc，OFL-1.1，只在截图时使用，不进仓库）。真实浏览器会用系统字体，观感会略有不同。
+- 无头浏览器的语言是英文，所以办公工具台月份选择框显示为 “December 2026”。中文系统下会显示中文。
+- 截图脚本在仓库外（`docshots.js`），界面改动后需要重新生成。
