@@ -19,7 +19,7 @@
 
 验收（EARS）：
 1. 系统 SHALL 使用原生 WXML/WXSS/JS，不使用 uni-app/Taro。
-2. 系统 SHALL 在 `app.js` 中以唯一常量定义环境 ID `dinglaoban-toolbox-d9c9jaf1c6ffc` 并调用 `wx.cloud.init({ env, traceUser: true })`；环境 ID SHALL NOT 在其他源文件中出现（About 页通过 `getApp().globalData.envId` 读取）。
+2. 系统 SHALL 在 `app.js` 中以唯一常量定义环境 ID（具体值只写在 `app.js` 的 `ENV_ID` 常量里，文档不重复）并调用 `wx.cloud.init({ env, traceUser: true })`；环境 ID SHALL NOT 在其他源文件中出现（About 页通过 `getApp().globalData.envId` 读取）。
 3. 系统 SHALL NOT 包含 API Key、AppSecret、密码、access token 或任何真实个人数据；仓库中 SHALL NOT 存在 API 网关、反代、token 转发或 OpenAI 兼容转发代码。
 4. 系统 SHALL NOT 部署云函数、SHALL NOT 创建云数据库；历史数据只存本地 storage 与本地文件。
 5. 系统 SHALL NOT 引导开通付费服务、绑卡或自动续费；任何需要付费或注册新账号的步骤，开发者 SHALL 停下来询问用户。
