@@ -1,5 +1,4 @@
 {
-  "appid": "your-appid-here",
   "projectname": "cloudbase-miniapp-ai-starter",
   "compileType": "miniprogram",
   "libVersion": "3.17.4",
@@ -12,20 +11,62 @@
   },
   "packOptions": {
     "ignore": [
-      { "type": "folder", "value": "test" },
-      { "type": "folder", "value": "scripts" },
-      { "type": "folder", "value": ".kiro" },
-      { "type": "folder", "value": ".github" },
-      { "type": "folder", "value": "docs" },
-      { "type": "folder", "value": "node_modules" },
-      { "type": "file", "value": "eslint.config.js" },
-      { "type": "file", "value": "package.json" },
-      { "type": "file", "value": "package-lock.json" },
-      { "type": "file", "value": ".editorconfig" },
-      { "type": "file", "value": ".gitattributes" },
-      { "type": "file", "value": ".gitignore" },
-      { "type": "file", "value": "LICENSE" },
-      { "type": "suffix", "value": ".md" }
+      {
+        "type": "folder",
+        "value": "test"
+      },
+      {
+        "type": "folder",
+        "value": "scripts"
+      },
+      {
+        "type": "folder",
+        "value": ".kiro"
+      },
+      {
+        "type": "folder",
+        "value": ".github"
+      },
+      {
+        "type": "folder",
+        "value": "docs"
+      },
+      {
+        "type": "folder",
+        "value": "node_modules"
+      },
+      {
+        "type": "file",
+        "value": "eslint.config.js"
+      },
+      {
+        "type": "file",
+        "value": "package.json"
+      },
+      {
+        "type": "file",
+        "value": "package-lock.json"
+      },
+      {
+        "type": "file",
+        "value": ".editorconfig"
+      },
+      {
+        "type": "file",
+        "value": ".gitattributes"
+      },
+      {
+        "type": "file",
+        "value": ".gitignore"
+      },
+      {
+        "type": "file",
+        "value": "LICENSE"
+      },
+      {
+        "type": "suffix",
+        "value": ".md"
+      }
     ]
   }
 }

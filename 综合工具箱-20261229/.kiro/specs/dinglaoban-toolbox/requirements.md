@@ -24,7 +24,7 @@
 4. 系统 SHALL NOT 部署云函数、SHALL NOT 创建云数据库；历史数据只存本地 storage 与本地文件。
 5. 系统 SHALL NOT 引导开通付费服务、绑卡或自动续费；任何需要付费或注册新账号的步骤，开发者 SHALL 停下来询问用户。
 6. 模型名 SHALL 只使用 hy4-flash、hy4、deepseek-v4.1-flash、deepseek-v4.1-flash-1017，SHALL NOT 使用 hy3、hy4-preview。
-7. `project.config.json` SHALL 设置 `libVersion` ≥ 3.17.4，`appid` 为占位 `touristappid`；README SHALL 强调游客模式不能用云开发，必须填自己的 AppID。
+7. `project.config.json` SHALL 设置 `libVersion` ≥ 3.17.4，不写死 `appid`（2026-12 改：写死 `touristappid` 会让导入时改不了 AppID），由使用者在导入弹窗或 `scripts/set-appid.js` 填写；README SHALL 强调游客模式不能用云开发，必须填自己的 AppID。
 8. 演示/示例/占位数据 SHALL 全部使用假数据（张三、李四、示例公司）。
 
 ## R2 首页

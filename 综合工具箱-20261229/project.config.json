@@ -1,6 +1,5 @@
 {
-  "appid": "touristappid",
-  "projectname": "dinglaoban-toolbox",
+  "projectname": "all-in-one-toolbox",
   "compileType": "miniprogram",
   "libVersion": "3.17.4",
   "setting": {
@@ -12,9 +11,18 @@
   },
   "packOptions": {
     "ignore": [
-      { "type": "folder", "value": "test" },
-      { "type": "folder", "value": "scripts" },
-      { "type": "folder", "value": ".kiro" }
+      {
+        "type": "folder",
+        "value": "test"
+      },
+      {
+        "type": "folder",
+        "value": "scripts"
+      },
+      {
+        "type": "folder",
+        "value": ".kiro"
+      }
     ]
   }
 }

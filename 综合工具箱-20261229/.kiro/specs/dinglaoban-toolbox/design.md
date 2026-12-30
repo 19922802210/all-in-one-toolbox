@@ -15,7 +15,7 @@
 ```
 综合工具箱-20261229/
 ├─ app.js / app.json / app.wxss / sitemap.json
-├─ project.config.json            # appid: touristappid；libVersion: 3.17.4
+├─ project.config.json            # 不写 appid（导入时在弹窗填）；libVersion: 3.17.4
 ├─ package.json                   # 仅 scripts: test、check、pack；无依赖
 ├─ .gitignore  README.md
 ├─ config/

@@ -153,9 +153,10 @@ test('app.json：darkmode、tabBar custom、5 个 tab、全部页面 4 文件齐
   app.tabBar.list.forEach((t, i) => assert.match(read(`${t.pagePath}.js`), new RegExp(`tabIndex:\\s*${i}`), t.pagePath));
 });
 
-test('project.config.json 为占位 appid，源码不含真实环境 ID', () => {
+test('project.config.json 不写死 appid，源码不含真实环境 ID', () => {
   const cfg = JSON.parse(read('project.config.json'));
-  assert.strictEqual(cfg.appid, 'your-appid-here');
+  // 不写死 appid（占位值也不行）：开发者工具会用它覆盖导入弹窗里填的 AppID
+  assert.ok(!('appid' in cfg), 'project.config.json 不应写死 appid');
   assert.strictEqual(cfg.projectname, 'cloudbase-miniapp-ai-starter');
   assert.strictEqual(cfg.libVersion, '3.17.4');
   assert.ok(!/ENV_ID\s*=/.test(read('app.js')), 'app.js 不应再硬编码环境 ID');

@@ -21,12 +21,33 @@
 
 ## 导入微信开发者工具并运行
 
-1. 安装并登录[微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)。
-2. 导入项目，目录选本文件夹 `综合工具箱-20261229`（里面有 `app.json`）。
-3. **AppID 必须填自己的小程序 AppID，不能用游客模式**：游客模式（`touristappid`）不能使用云开发，AI 调用会失败。`project.config.json` 里的 `touristappid` 只是占位，导入时在弹窗里改成你的 AppID，或直接改 `appid` 字段。
-4. 「详情 → 本地设置 → 调试基础库」选 **3.17.4 或更高**（文本对话最低 3.15.1，生图最低 3.17.4）。
-5. 云开发环境 ID 写在 `app.js` 的 `ENV_ID` 常量里（全项目唯一一处）。要换成自己的环境，只改这一处；该环境需要已开通云开发并有 AI 额度。
-6. 编译运行。首次进入若提示基础库过低，按提示升级微信或调高调试基础库。
+### 先准备 AppID
+AppID 是你自己小程序的 ID，在 [微信公众平台](https://mp.weixin.qq.com/) 登录后：**开发管理 → 开发设置 → 开发者 ID → AppID(小程序ID)**，形如 `wx` 加 16 位字母数字。
+本项目要调用云开发 AI，**必须用自己的 AppID**；游客模式和测试号不能用云开发，AI 调用会失败。
+
+### 拿到项目文件夹（二选一）
+- **方式 A：下载仓库 zip**。GitHub 上「Code → Download ZIP」，解压后得到整个仓库，**要导入的是里面的 `综合工具箱-20261229` 文件夹**，不是仓库最外层。
+- **方式 B：打一个单独的导入包**。在本文件夹运行 `node scripts/pack.js`，会在上一级生成 `综合工具箱-20261229.zip`。解压后只有一个 `综合工具箱-20261229/` 文件夹，直接导入它。包里不含测试、脚本和你本机的 `project.private.config.json`。
+
+### 导入步骤
+1. 安装并登录 [微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)（用能管理该小程序的微信扫码）。
+2. 首页选「小程序」，点 **「导入」**。
+3. 在导入弹窗里：
+   - **目录**：选 `综合工具箱-20261229` 文件夹（里面直接能看到 `app.json` 和 `project.config.json`）。
+   - **AppID**：**在这一栏填你自己的 AppID**（也可以点右侧下拉，从你登录账号管理的小程序里选）。本项目的 `project.config.json` 没有写死 AppID，所以这里是空的，填什么就用什么。
+   - **后端服务**：选「微信云开发」。
+4. 点「确定」。开发者工具会把你填的 AppID 记到项目配置里。
+5. 「详情 → 本地设置 → 调试基础库」选 **3.17.4 或更高**（文本对话最低 3.15.1，生图最低 3.17.4）。
+6. 云开发环境 ID 写在 `app.js` 的 `ENV_ID` 常量里（全项目唯一一处）。要换成自己的环境，只改这一处；该环境需要已开通云开发并有 AI 额度。
+7. 点「编译」运行。
+
+### 导入后想换 AppID
+- 开发者工具右上角 **「详情」→「基本信息」→ AppID 一行右侧的「修改」**，填新的 AppID 后确定。
+- 或者在本文件夹运行 `node scripts/set-appid.js wx你的AppID`，它只写 `project.private.config.json`（已被 `.gitignore` 忽略，不会提交），然后在开发者工具里关闭项目再重新打开。`node scripts/set-appid.js --clear` 可以清掉。
+- 微信开发者工具里，`project.private.config.json` 的同名设置优先于 `project.config.json`（[官方说明](https://developers.weixin.qq.com/miniprogram/dev/devtools/projectconfig.html)）。
+
+### 没有开发者工具时先自检（Linux 云电脑见 [docs/Linux云电脑测试方式.md](../docs/Linux云电脑测试方式.md)）
+在本文件夹运行 `node scripts/verify-import.js`（或加 `--zip` 检查打包结果）。它检查 `project.config.json` 没有写死 AppID、`app.json` 的每个页面和组件文件都在、所有 JSON 能解析、所有 JS 没有语法错误、所有 WXML 标签闭合。它不能代替开发者工具的真实编译和预览。
 
 ## 上传体验版并加体验成员
 

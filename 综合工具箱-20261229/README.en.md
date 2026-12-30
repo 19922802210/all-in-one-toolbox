@@ -23,12 +23,33 @@ Models: `hy4-flash` (default, fast), `hy4` (strong), `deepseek-v4.1-flash`, `dee
 
 ## Importing into WeChat DevTools and running
 
-1. Install and sign in to [WeChat DevTools](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html).
-2. Import the project and choose this folder, `综合工具箱-20261229` (it contains `app.json`).
-3. **Use your own mini program AppID; tourist mode won't work.** Tourist mode (`touristappid`) can't use CloudBase, so AI calls fail. The `touristappid` in `project.config.json` is only a placeholder: change it to your AppID in the import dialog, or edit the `appid` field directly.
-4. Under "详情 → 本地设置 → 调试基础库" (Details → Local settings → Debug base library), choose **3.17.4 or later** (text chat needs at least 3.15.1, images need at least 3.17.4).
-5. The CloudBase environment ID is the `ENV_ID` constant in `app.js` (the only place in the project; this document writes it as `<ENV_ID>`). To use your own environment, change only that line. The environment must have CloudBase enabled and AI quota available.
-6. Compile and run. If the first launch says the base library is too old, update WeChat or raise the debug base library as prompted.
+### Get your AppID first
+The AppID is your own mini program's ID. Sign in to the [WeChat Official Accounts Platform](https://mp.weixin.qq.com/) and go to **Development → Development Settings → Developer ID → AppID**. It looks like `wx` followed by 16 letters and digits.
+This project calls CloudBase AI, so **you must use your own AppID**. Tourist mode and test accounts can't use CloudBase, and AI calls will fail.
+
+### Get the project folder (pick one)
+- **Option A: download the repository zip.** On GitHub, "Code → Download ZIP". After unzipping you get the whole repository; **import the `综合工具箱-20261229` folder inside it**, not the repository root.
+- **Option B: build a stand-alone import package.** Run `node scripts/pack.js` in this folder. It creates `综合工具箱-20261229.zip` one level up. Unzipped, it holds a single `综合工具箱-20261229/` folder you can import directly. Tests, scripts and your local `project.private.config.json` are left out.
+
+### Import steps
+1. Install and sign in to [WeChat DevTools](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html) (scan with a WeChat account that manages the mini program).
+2. On the start screen choose "Mini Program" and click **Import**.
+3. In the import dialog:
+   - **Directory**: choose the `综合工具箱-20261229` folder (you should see `app.json` and `project.config.json` directly inside).
+   - **AppID**: **enter your own AppID in this field** (or pick it from the drop-down of mini programs your account manages). This project's `project.config.json` has no hard-coded AppID, so the field starts empty and whatever you enter is used.
+   - **Backend service**: choose "WeChat Cloud Development".
+4. Click OK. DevTools saves the AppID you entered to the project config.
+5. Under "Details → Local Settings → Debug base library" choose **3.17.4 or later** (chat needs 3.15.1, image generation 3.17.4).
+6. The cloud environment ID is the `ENV_ID` constant in `app.js` (the only place in the project). To use your own environment, change it there; the environment needs CloudBase enabled and AI quota.
+7. Click "Compile" to run.
+
+### Changing the AppID after import
+- In DevTools: **"Details" (top right) → "Basic Info" → "Modify" next to AppID**, enter the new AppID and confirm.
+- Or run `node scripts/set-appid.js wxYOURAPPID` in this folder. It only writes `project.private.config.json` (git-ignored, never committed). Then close and reopen the project in DevTools. `node scripts/set-appid.js --clear` removes it.
+- In DevTools, settings in `project.private.config.json` override the same settings in `project.config.json` ([official docs](https://developers.weixin.qq.com/miniprogram/dev/devtools/projectconfig.html)).
+
+### Self-check without DevTools (Linux cloud machines: see [docs/Linux云电脑测试方式.md](../docs/Linux云电脑测试方式.md))
+Run `node scripts/verify-import.js` in this folder (add `--zip` to check the packed result). It checks that `project.config.json` doesn't hard-code an AppID, that every page and component file referenced by `app.json` exists, that all JSON parses, that all JS has no syntax errors and that all WXML tags are closed. It can't replace a real compile and preview in DevTools.
 
 ## Uploading a trial version and adding testers
 

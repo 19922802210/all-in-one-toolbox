@@ -155,7 +155,8 @@ test('app.json：darkmode、tabBar custom、5 个 tab、全部页面 4 文件齐
 
 test('project.config.json 与环境 ID', () => {
   const cfg = JSON.parse(read('project.config.json'));
-  assert.strictEqual(cfg.appid, 'touristappid');
+  // 不写死 appid（包括游客模式 touristappid）：导入开发者工具时由使用者在弹窗里填自己的 AppID
+  assert.ok(!('appid' in cfg), 'project.config.json 不应写死 appid');
   assert.strictEqual(cfg.libVersion, '3.17.4');
   const m = /ENV_ID = '([^']+)'/.exec(read('app.js'));
   assert.ok(m);

@@ -59,9 +59,8 @@ cd cloudbase-miniapp-ai-starter
 ### 第 2 步：填配置
 
 1. 复制 `config.example.js` 为 `config.js`（已被 `.gitignore` 忽略，不会提交）。
-2. 填 `appid`：微信公众平台 → 开发管理 → 开发设置 → AppID(小程序ID)。
-3. 填 `envId`：腾讯云 CloudBase 控制台 → 环境概览 → 环境 ID。该环境需要已开通云开发并有 AI 额度。
-4. 把 `project.config.json` 里的 `appid`（占位 `your-appid-here`）也改成自己的 AppID。
+2. 填 `envId`：腾讯云 CloudBase 控制台 → 环境概览 → 环境 ID。该环境需要已开通云开发并有 AI 额度。
+3. `appid` 可选，只用于「关于」页展示。**导入开发者工具用的 AppID 不在这里填**，见第 3 步。
 
 不创建 `config.js`，或 `envId` 仍是占位符、格式明显不对（含空格、中文、引号、整段网址等），就是演示模式，可以跳过这一步先体验。配置说明页会写明当前是演示模式的原因；`config.js` 存在但有语法错误时也会在那里提示。
 
@@ -69,11 +68,23 @@ cd cloudbase-miniapp-ai-starter
 
 ### 第 3 步：导入微信开发者工具
 
-1. 安装并登录[微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)。
-2. 导入项目，目录选本仓库根目录（里面有 `app.json`）。
-3. **AppID 必须填自己的小程序 AppID，不能用游客模式**：游客模式（`touristappid`）不能使用云开发，AI 调用会失败。
-4. 「详情 → 本地设置 → 调试基础库」选 **3.17.4 或更高**（文本对话最低 3.15.1，生图最低 3.17.4）。
-5. 编译运行。「我的 → 关于」和配置说明页能看到当前模式。
+**AppID 从哪来**：[微信公众平台](https://mp.weixin.qq.com/) → **开发管理 → 开发设置 → 开发者 ID → AppID(小程序ID)**，形如 `wx` 加 16 位字母数字。
+
+**项目文件夹**：克隆或「Download ZIP」解压后的 `cloudbase-miniapp-ai-starter` 文件夹；如果它在一个更大的仓库里，导入的是这个子文件夹。也可以运行 `node scripts/pack.js` 生成单独的导入包（解压后只有一个 `cloudbase-miniapp-ai-starter/` 文件夹，不含 `config.js`、`project.private.config.json`、测试和脚本）。
+
+1. 安装并登录 [微信开发者工具](https://developers.weixin.qq.com/miniprogram/dev/devtools/download.html)。
+2. 首页选「小程序」，点 **「导入」**。
+3. 导入弹窗里：
+   - **目录**：选 `cloudbase-miniapp-ai-starter` 文件夹（里面直接能看到 `app.json`、`project.config.json`）。
+   - **AppID**：**在这一栏填你自己的 AppID**，或从右侧下拉里选。`project.config.json` 不写死 AppID，所以这里是空的，填什么就用什么。只想看演示模式时可以选「测试号」，演示模式不调用云端；要用真实 AI 必须填自己的 AppID（游客模式和测试号不能用云开发）。
+   - **后端服务**：选「微信云开发」。
+4. 点「确定」。
+5. 「详情 → 本地设置 → 调试基础库」选 **3.17.4 或更高**（文本对话最低 3.15.1，生图最低 3.17.4）。
+6. 编译运行。「我的 → 关于」和配置说明页能看到当前模式。
+
+**导入后换 AppID**：右上角 **「详情」→「基本信息」→ AppID 右侧「修改」**；或运行 `node scripts/set-appid.js wx你的AppID`（只写已被忽略的 `project.private.config.json`），然后关闭并重新打开项目。
+
+**没有开发者工具时自检**：`node scripts/verify-import.js`（加 `--zip` 检查打包结果），检查 AppID 未写死、页面和组件文件齐全、JSON 能解析、JS 无语法错误、WXML 标签闭合。不能代替真实编译预览。
 
 ### 第 4 步：上传体验版
 
@@ -107,7 +118,7 @@ cd cloudbase-miniapp-ai-starter
 |---|---|---|
 | `config.js`（由 `config.example.js` 复制） | `appid` | 小程序 AppID，可选，用于关于页展示 |
 | `config.js` | `envId` | 云开发环境 ID。空值、占位符（`your-xxx`、`<xxx>`）或格式明显不对即演示模式。格式只做粗查：字母、数字、连字符或下划线，3～64 位（官方规则未核实） |
-| `project.config.json` | `appid` | 开发者工具读取，占位 `your-appid-here`，导入时改成自己的 |
+| 开发者工具导入弹窗（由工具保存） | AppID | `project.config.json` 不写死；导入时在弹窗里填，或运行 `node scripts/set-appid.js`（写入已忽略的 `project.private.config.json`） |
 | `project.config.json` | `libVersion` | 调试基础库，3.17.4 |
 | `app.json` | `darkmode` | 已设为 true，「跟随系统」主题才有效 |
 | 我的 → 语言 | 界面语言 | 跟随系统 / 中文 / English |

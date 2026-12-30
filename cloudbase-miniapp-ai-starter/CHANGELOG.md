@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+### 导入体验 / Import
+
+- `project.config.json` 不再写死 `appid`，导入开发者工具时在弹窗里填自己的 AppID。 / `project.config.json` no longer hard-codes `appid`; enter your own AppID in the DevTools import dialog.
+- 新增 `scripts/set-appid.js`：把本机 AppID 写进已忽略的 `project.private.config.json`。 / New `scripts/set-appid.js` writes your local AppID to the git-ignored `project.private.config.json`.
+- `scripts/pack.js` 改为纯 Node 实现，各系统生成相同结构的 zip（单一顶层文件夹，不含 `config.js` 和本机配置）。 / `scripts/pack.js` is now pure Node and produces the same zip on every OS (one top-level folder, no `config.js` or local config).
+- 新增 `scripts/verify-import.js` 导入预检，可在没有开发者工具的 Linux 上运行。 / New `scripts/verify-import.js` import pre-check that runs on Linux without DevTools.
+
 ### 第三轮 / Round 3
 
 - 开源标配：新增 `SECURITY.md`（中英，Private vulnerability reporting 与占位联系方式）、`CODE_OF_CONDUCT.md`（Contributor Covenant 2.1 全文与官方中文译本，CC BY 4.0）、`.editorconfig`、`.gitattributes`、Issue 模板 `config.yml`；`package.json` 补全元数据与 `engines`；README 加徽章、语言切换、安全与行为准则两节；`check.js` 新增规则 13。 / Community files: SECURITY.md, CODE_OF_CONDUCT.md (Contributor Covenant 2.1), .editorconfig, .gitattributes, issue template config, package.json metadata and engines, README badges and sections, and check rule 13.
