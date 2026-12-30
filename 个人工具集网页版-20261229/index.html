@@ -84,6 +84,14 @@ canvas{display:block;max-width:100%;height:auto;margin:var(--sp-3) auto 0;image-
  .app{display:block}
  nav{position:sticky;top:0;z-index:5;flex-direction:row;gap:var(--sp-2);width:auto;height:auto;padding:var(--sp-2) var(--sp-3);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;border-right:0;border-bottom:1px solid var(--border)}
  nav::-webkit-scrollbar{display:none}
+ /* 横向标签栏增强:触摸滑动、隐藏滚动条、两端渐隐 / horizontal tab bar */
+ nav.hscroll { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x pan-y; scrollbar-width: none; -ms-overflow-style: none; flex-wrap: nowrap; }
+ nav.hscroll::-webkit-scrollbar { display: none; }
+ nav.hscroll > * { flex: 0 0 auto; }
+ nav.hscroll.hs-drag { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+ nav.hscroll.hs-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+ nav.hscroll.hs-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+ nav.hscroll.hs-left.hs-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
  nav h1{display:none}
  nav button{flex:none;width:auto;min-height:44px;padding:var(--sp-2) var(--sp-4);white-space:nowrap;border-color:var(--border-strong);border-radius:var(--radius-pill);background:var(--card)}
  nav button.on{border-color:var(--primary)}
@@ -3600,6 +3608,68 @@ var TOOLS = (function () {
   return { timestamp: timestamp, json: json, wordcount: wordcount, textlines: textlines, textcase: textcase, url: url, base64: base64, password: password, daterange: daterange, unit: unit, qrcode: qr, util: { utf8Bytes: utf8Bytes, utf8Len: utf8Len, b64Encode: b64Encode, b64Decode: b64Decode, fmtLocal: fmtLocal, fmtOffset: fmtOffset } };
 })();
 </script>
+<script id="hscroll">
+/* 横向标签栏滚动增强（无依赖）。
+   - 触摸：原生 overflow-x 滚动（CSS 里加 -webkit-overflow-scrolling 与 touch-action，兼容旧 WebKit / 微信内置浏览器）。
+   - 鼠标：竖向滚轮转为横向滚动；按住拖动可滚动，拖动后不会误触标签。
+   - 两端渐隐提示还有内容（.hs-left / .hs-right）。
+   - HScroll.reveal(bar, tab)：把当前标签滚到可见位置（居中）。
+   Horizontal tab-bar scrolling helper: native touch scrolling, wheel and drag for mouse users,
+   edge fades, and reveal() to bring the active tab into view. */
+(function (root) {
+  'use strict';
+  function overflowing(bar) { return bar.scrollWidth > bar.clientWidth + 1; }
+  function update(bar) {
+    var max = bar.scrollWidth - bar.clientWidth;
+    bar.classList.toggle('hs-left', overflowing(bar) && bar.scrollLeft > 2);
+    bar.classList.toggle('hs-right', overflowing(bar) && bar.scrollLeft < max - 2);
+  }
+  function reveal(bar, tab) {
+    if (!bar || !tab || !overflowing(bar)) return;
+    var br = bar.getBoundingClientRect(), tr = tab.getBoundingClientRect();
+    if (tr.left < br.left + 1 || tr.right > br.right - 1) {
+      bar.scrollLeft += (tr.left + tr.width / 2) - (br.left + br.width / 2);
+    }
+    update(bar);
+  }
+  function enable(bar) {
+    if (!bar || bar.__hs) return;
+    bar.__hs = true;
+    bar.classList.add('hscroll');
+    // 竖向滚轮 → 横向（只在确实能横向滚、且还没到头时接管，避免卡住页面滚动）
+    bar.addEventListener('wheel', function (e) {
+      if (!overflowing(bar) || e.ctrlKey) return;
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      var before = bar.scrollLeft;
+      bar.scrollLeft += e.deltaY;
+      if (bar.scrollLeft !== before) e.preventDefault();
+    }, { passive: false });
+    // 鼠标拖动
+    var down = null, dragged = false;
+    bar.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || !overflowing(bar)) return;
+      down = { x: e.clientX, left: bar.scrollLeft }; dragged = false;
+    });
+    root.addEventListener('pointermove', function (e) {
+      if (!down) return;
+      var dx = e.clientX - down.x;
+      if (!dragged && Math.abs(dx) > 6) { dragged = true; bar.classList.add('hs-drag'); }
+      if (dragged) bar.scrollLeft = down.left - dx;
+    });
+    root.addEventListener('pointerup', function () {
+      if (!down) return;
+      down = null; bar.classList.remove('hs-drag');
+      if (dragged) setTimeout(function () { dragged = false; }, 0);
+    });
+    // 拖动结束时浏览器会补发 click，拦掉，避免误切换标签
+    bar.addEventListener('click', function (e) { if (dragged) { e.preventDefault(); e.stopPropagation(); } }, true);
+    bar.addEventListener('scroll', function () { update(bar); }, { passive: true });
+    root.addEventListener('resize', function () { update(bar); });
+    update(bar);
+  }
+  root.HScroll = { enable: enable, reveal: reveal, update: update };
+})(typeof window !== 'undefined' ? window : this);
+</script>
 <script id="ui">
 // ===== 界面层:DOM、事件、主题、复制、防抖、防重复点击 =====
 (function () {
@@ -3776,12 +3846,8 @@ var TOOLS = (function () {
     svg.appendChild(p); return svg;
   }
   // 手机上导航是横向滚动标签:把当前标签滚到可见范围(只滚导航条,不动页面)
-  function revealTab(b) {
-    var nav = $('#nav');
-    if (nav.scrollWidth <= nav.clientWidth) return;
-    var l = b.offsetLeft - nav.offsetLeft, r = l + b.offsetWidth;
-    if (l < nav.scrollLeft || r > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = l - (nav.clientWidth - b.offsetWidth) / 2;
-  }
+  // 把当前标签滚到可见位置(手机横向标签栏);桌面侧栏没有横向溢出时不动
+  function revealTab(b) { window.HScroll.reveal($('#nav'), b); }
 
   // 渲染某个工具面板;restore 为切换语言前的输入值,用于重绘后原样填回
   var current = null;
@@ -3960,6 +4026,9 @@ var TOOLS = (function () {
     b.addEventListener('click', function () { show(d.id); window.scrollTo(0, 0); });
     $('#nav').appendChild(b);
   });
+  // 手机横向标签栏:触摸滑动、鼠标滚轮与拖动、两端渐隐
+  window.HScroll.enable($('#nav'));
+  window.addEventListener('resize', function () { var on = $('#nav button.on'); if (on) revealTab(on); });
 
   // 语言:按钮显示目标语言;切换后立即重绘静态文字、导航、主题按钮和当前工具,输入原样保留,不刷新页面
   function applyLangButton() {
