@@ -84,7 +84,7 @@ node --check js/*.js
 
 - 有真实作品与授权后替换概念作品。
 - 增加 og:image 与真实截图。
-- 在真机与主流浏览器上验收,并跑 Lighthouse。
+- 在真机与 Safari / Firefox 上验收;上线后用真实域名再跑一次 Lighthouse。
 - 联系表单可接入 Cloudflare Pages Functions 或第三方表单服务(需另行评估隐私与外部资源)。
 
 ## 自测结果(如实)
@@ -93,7 +93,27 @@ node --check js/*.js
 - `node --test test/*.test.js`:42 项,28 通过、14 跳过(jsdom 行为测试,未设 NODE_PATH 时跳过)、0 失败。
 - `NODE_PATH=/opt/kiro-agent/node_modules node --test test/*.test.js`:42 项全部通过。新增覆盖:CSP 与内联脚本/样式、脚本加载顺序、reveal 兜底、按钮结构与可访问名、两套主题文字对比度 ≥4.5:1、canonical/og/sitemap/JSON-LD 一致、404 页、中文全角标点、HTML 兜底同步、禁用夸大/误译词、移动端顶栏与锚点偏移;jsdom 下验证英文首屏、localStorage 抛错、主题记忆、reveal 在无 IO/减少动效/脚本失败时可见、弹窗焦点与遮罩点击、降级 Esc、菜单 Esc、占位链接拦截、表单校验与 mailto 编码。
 - `node --check js/*.js` 通过。
-- 仍未验证:真实浏览器、Lighthouse(无 Chrome)。
+
+### Lighthouse 分数(2026-12-30 实测)
+
+后来在环境里找到了 Playwright 自带的无头 Chromium(chrome-headless-shell 1232),用 Lighthouse 13.9.1 对本地静态服务器实测首页:
+
+| 条件 | 性能 | 无障碍 | 最佳实践 | SEO |
+|---|---|---|---|---|
+| 移动端,占位符原样 | 100 | 100 | 100 | 83 |
+| 桌面端,占位符原样 | 100 | 100 | 100 | 83 |
+| 移动端,`{{SITE_URL}}` 换成 `https://example.com`(临时副本) | 100 | 100 | 100 | 100 |
+
+- SEO 83 的两项扣分都来自占位符:`canonical` 不是绝对地址、`robots.txt` 的 Sitemap 地址无效。替换成真实域名后为 100。
+- 本地服务器没有 `_headers` 里的缓存头和压缩,线上 Cloudflare Pages 的性能分可能略有不同。
+- 只测了首页;关于页未单独跑分。
+
+### 真实浏览器检查(无头 Chromium)
+
+- 首页、关于页在 375 / 768 / 1440 宽度、浅色 / 深色下逐屏截图,均无横向溢出,控制台无报错,无 404 请求。
+- 375 宽度下顶栏分两行(品牌与 Menu 一行,语言与主题按钮一行),不溢出但占高约 88px,留待界面打磨轮优化。
+- 截图时 reveal 只在元素进入视口后出现,`fullPage` 截图会把未进视口的区块拍成空白,这是截图方式造成的,逐屏截图正常。
+- 仍未验证:Safari / Firefox、真机触屏、`<dialog>` 在旧浏览器的表现。
 
 首版(评审前)记录:
 - `node --test test/*.test.js` 16 项通过:zh/en 键集合一致、英文不含中文、data-i18n 键均存在、HTML 预置中文与字典一致、无外部资源引用、JSON-LD 可解析且无评价字段、meta/OG/Twitter/canonical 齐全、占位符只在预期文件(index.html、about.html、robots.txt、sitemap.xml)、站内链接与锚点目标存在、CSS 无超 375px 固定宽度、button 均有 type。
@@ -102,7 +122,7 @@ node --check js/*.js
 - `python3 -m http.server` 下各文件返回 200。
 
 未验证:
-- Lighthouse:**未验证,没有分数**。环境无 Chrome/Chromium(`which`、puppeteer、playwright 缓存均未找到);已尝试 `npx lighthouse http://127.0.0.1:8765/index.html`,因 chrome-launcher 找不到 Chrome 而启动失败。本环境可访问 npm,但未下载浏览器。
+- Lighthouse:首版时未找到浏览器,没有分数。2026-12-30 已补测,分数见上方「Lighthouse 分数」。
 - 真实浏览器渲染、375px 实际布局、`<dialog>` 兼容性、reveal 观感。
 
-降级:Lighthouse 与真机检查因无浏览器降级为静态检查加 jsdom 冒烟,不能替代实测。
+降级:首版因无浏览器只做了静态检查加 jsdom 冒烟;现已补无头 Chromium 实测,真机仍未验证。
