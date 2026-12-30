@@ -35,15 +35,24 @@ function summaryLines(s) {
   if (!s) return [];
   const lines = [`会话 ${s.sessions} 个，消息 ${s.messages} 条`, `收藏 ${s.favs} 条`, `生图记录 ${s.gallery} 条（图片文件不在备份中）`];
   if (s.exportedAt) lines.push(`导出时间 ${formatDateTime(s.exportedAt)}`);
+  if (s.dropped) lines.push(`有 ${s.dropped} 条记录格式不对，导入时会跳过`);
   return lines;
 }
 
-const confirmContent = (s) => `${summaryLines(s).join('\n')}\n\n导入会覆盖现有的全部数据，确定吗？`;
+const confirmContent = (s) => `${summaryLines(s).join('\n')}\n\n导入会覆盖现有的全部数据，建议先复制一份当前备份。确定导入吗？`;
 
-// 覆盖导入：applyBackup 失败会自行回滚，这里只转成统一结果
+// 覆盖导入：applyBackup 失败会自行回滚并核对，这里转成统一结果
+// rolledBack=false 表示回滚也没写全，rescue 是原数据的备份文本，页面要让用户先复制保存
 function runImport(storage, backup) {
   const res = backupLib.applyBackup(storage, backup);
-  return res.ok ? { ok: true } : { ok: false, error: res.error || '导入失败' };
+  if (res.ok) return { ok: true };
+  return { ok: false, error: res.error || '导入失败', rolledBack: res.rolledBack !== false, rescue: res.rescue || '', lost: res.lost || [] };
 }
 
-module.exports = { buildExport, currentSummary, parseImport, summaryLines, confirmContent, runImport };
+// 导入失败的说明：回滚是否完整要如实说
+function failText(res) {
+  if (res.rolledBack) return `导入失败，已恢复原数据：${res.error}`;
+  return `导入失败，而且原数据没能全部写回（${res.lost.length} 项，多半是存储空间不足）。请先点「复制原数据备份」保存到安全的地方，清理空间后再导入它。`;
+}
+
+module.exports = { buildExport, currentSummary, parseImport, summaryLines, confirmContent, runImport, failText };
