@@ -8,7 +8,9 @@ module.exports = {
     fillFirst: 'Please fill in first: {names}', nameSep: ', ', fieldTooLong: '"{label}" can have at most {n} characters', favTitle: '{name}: {text}'
   },
   editor: {
-    navTitle: 'Fill in template', openFailedTitle: 'Could not open this template', notFound: 'Template not found. Go back to the list and pick again', back: 'Back', resetForm: 'Clear form', draftHint: '. What you fill in is saved as a draft automatically.',
+    navTitle: 'Fill in template', tempNote: 'This template uses temperature {t} ({feel}). The chat parameters in Settings do not apply here.',
+    tempFaithful: 'steady, stays close to the source', tempSteady: 'steady, sticks to what you provide', tempFlexible: 'flexible, the wording changes each time',
+    openFailedTitle: 'Could not open this template', notFound: 'Template not found. Go back to the list and pick again', back: 'Back', resetForm: 'Clear form', draftHint: '. What you fill in is saved as a draft automatically.',
     stop: 'Stop', generate: 'Generate', regenerate: 'Regenerate', resultTitle: 'Result', editHint: 'You can edit the text above, then copy or favorite it.', errTail: '. Tap "Regenerate" above to retry',
     copy: 'Copy', fav: 'Favorite', faved: 'Favorited',
     resetTitle: 'Clear form', resetBody: 'Everything you filled in is cleared. The generated result is not affected.', resetBtn: 'Clear', modelReplaced: 'The selected model is retired. Switched to {model}',

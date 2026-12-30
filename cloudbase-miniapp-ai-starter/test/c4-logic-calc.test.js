@@ -97,12 +97,14 @@ test('密码：随机数用完时给提示而不是抛错；相同字节得到�
   assert.match(P.generate(ALL, new Array(300).fill(255)).message, /不够用/);
 });
 
-test('密码：降级字节来自 Math.random 且范围 0-255', () => {
-  const b = P.fallbackBytes(1000, () => 0.999999);
-  assert.strictEqual(b.length, 1000);
-  assert.ok(b.every((x) => x >= 0 && x <= 255));
-  assert.deepStrictEqual(P.fallbackBytes(3, () => 0), [0, 0, 0]);
-  assert.strictEqual(P.generate(ALL, P.fallbackBytes(P.bytesNeeded(12))).ok, true);
+test('密码：没有 Math.random 降级，页面与逻辑源码里都不调用 Math.random', () => {
+  const fs = require('fs');
+  const path = require('path');
+  assert.strictEqual(P.fallbackBytes, undefined);
+  for (const f of ['logic.js', 'index.js']) {
+    const src = fs.readFileSync(path.join(__dirname, '../pages/tools/password', f), 'utf8');
+    assert.ok(!/Math\.random\(/.test(src), f + ' 不应调用 Math.random');
+  }
 });
 
 test('密码：字符分布大致均匀（无明显取模偏差）', () => {

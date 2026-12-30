@@ -5,19 +5,29 @@ const tools = require('../logic');
 const L = require('./logic');
 const { t } = require('../../../utils/i18n');
 
-// 取 n 个随机字节：优先 wx.getRandomValues（系统安全随机数），不可用时降级 Math.random 并标注
+// 取 n 个系统安全随机字节（wx.getRandomValues，官方文档写明基础库 2.15.0 起提供）。
+// 拿不到时返回 { bytes:null, message }，页面拒绝生成：Math.random 生成的密码可以被推算，不适合当密码用。
 function getRandomBytes(n) {
   return new Promise((resolve) => {
-    const fallback = () => resolve({ bytes: L.fallbackBytes(n), secure: false });
     if (typeof wx.getRandomValues !== 'function') {
-      fallback();
+      resolve({ bytes: null, message: t('tool_password.noApi') });
       return;
     }
-    wx.getRandomValues({
-      length: n,
-      success: (res) => resolve({ bytes: Array.from(new Uint8Array(res.randomValues)), secure: true }),
-      fail: fallback
-    });
+    const failed = (why) => resolve({ bytes: null, message: why ? t('tool_password.apiFailedWhy', { why }) : t('tool_password.apiFailed') });
+    try {
+      wx.getRandomValues({
+        length: n,
+        success: (res) => {
+          const buf = res && res.randomValues;
+          const bytes = buf ? Array.from(new Uint8Array(buf)) : [];
+          if (bytes.length < n) failed(t('tool_password.shortBytes'));
+          else resolve({ bytes });
+        },
+        fail: (e) => failed(e && e.errMsg)
+      });
+    } catch (e) {
+      failed(e && e.message);
+    }
   });
 }
 
@@ -30,7 +40,6 @@ createPage({
     switches: [],
     password: '',
     strength: '',
-    sourceNote: '',
     error: ''
   },
 
@@ -71,20 +80,23 @@ createPage({
       // 先检查参数，避免白白取随机数
       const problem = L.check(Object.assign({ length }, opts));
       if (problem) {
-        this.setData({ error: problem, password: '', strength: '', sourceNote: '' });
+        this.setData({ error: problem, password: '', strength: '' });
         return;
       }
-      const { bytes, secure } = await getRandomBytes(L.bytesNeeded(length));
+      const { bytes, message } = await getRandomBytes(L.bytesNeeded(length));
+      if (!bytes) {
+        this.setData({ error: message, password: '', strength: '' });
+        return;
+      }
       const r = L.generate(Object.assign({ length }, opts), bytes);
       if (!r.ok) {
-        this.setData({ error: r.message, password: '', strength: '', sourceNote: '' });
+        this.setData({ error: r.message, password: '', strength: '' });
         return;
       }
       this.setData({
         error: '',
         password: r.text,
-        strength: t('tool_password.strengthText', { label: L.strengthLabel(r.bits), bits: r.bits }),
-        sourceNote: secure ? '' : t('tool_password.fallbackNote')
+        strength: t('tool_password.strengthText', { label: L.strengthLabel(r.bits), bits: r.bits })
       });
     });
   },

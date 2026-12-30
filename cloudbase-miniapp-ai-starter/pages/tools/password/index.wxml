@@ -18,7 +18,6 @@
       <view class="lab">{{t.resultLabel}}</view>
       <text class="out mono pwd" user-select>{{password}}</text>
       <view class="hint">{{t.strength}}{{strength}}</view>
-      <view class="warnbox" wx:if="{{sourceNote}}">{{sourceNote}}</view>
       <view class="acts">
         <button class="btn" bindtap="onCopy">{{t.copyPwd}}</button>
         <button class="btn ghost" disabled="{{locks.gen}}" bindtap="onGenerate">{{t.another}}</button>

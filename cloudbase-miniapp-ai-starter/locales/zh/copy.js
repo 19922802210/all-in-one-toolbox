@@ -21,6 +21,10 @@ module.exports = {
   },
   editor: {
     navTitle: "填写模板",
+    tempNote: "本模板生成温度 {t}（{feel}），不受设置页「对话参数」影响",
+    tempFaithful: "偏稳，尽量忠实原文",
+    tempSteady: "偏稳，不随意发挥",
+    tempFlexible: "偏灵活，每次说法会不一样",
     openFailedTitle: "打不开这个模板",
     notFound: "没有找到这个模板，请返回列表重新选择",
     back: "返回",
