@@ -345,3 +345,33 @@ test('移动端:导航展开排在工具按钮之后,锚点偏移不小于顶栏
   assert.ok(/overflow-wrap: anywhere/.test(css), '长英文单词需可断行');
   for (const m of css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)rem/g)) assert.ok(Number(m[1]) <= 2.4, '超过 2.4rem 的字号应使用 clamp(): ' + m[0]);
 });
+
+/* ---------- 第二轮 ---------- */
+test('手机顶栏:≤520px 时语言/主题收进菜单,只在菜单展开时显示;404 页无导航,按钮留在顶栏', () => {
+  const css = read('css/style.css');
+  const i = css.indexOf('@media (max-width: 520px)');
+  assert.ok(i > -1, '缺 520px 断点');
+  const mq = css.slice(i, css.indexOf('\n}', i));
+  assert.ok(/\.nav ~ \.tools \{[^}]*display: none/.test(mq) && /\.nav ~ \.tools \{[^}]*order: 4/.test(mq), '窄屏工具按钮应隐藏并排在导航之后');
+  assert.ok(/\.nav\.open ~ \.tools \{ display: flex; \}/.test(mq), '菜单展开时应显示工具按钮');
+  for (const p of pages) {
+    const h = read(p);
+    /* .nav ~ .tools 依赖 DOM 顺序:菜单按钮、导航、工具按钮 */
+    assert.ok(h.indexOf('id="menuBtn"') < h.indexOf('id="nav"') && h.indexOf('id="nav"') < h.indexOf('class="tools"'), p + ' 顶栏顺序');
+  }
+  assert.ok(!/id="nav"/.test(read('404.html')) && /class="tools tools-end"/.test(read('404.html')));
+  /* 顶栏单行 60px + 1px 边框,锚点偏移留 15px 余量,不再按两行(88px)预留 */
+  const pad = Number(css.match(/scroll-padding-top:\s*(\d+)px/)[1]);
+  assert.ok(pad >= 76 && pad <= 84, 'scroll-padding-top ' + pad);
+});
+
+test('SVG 着色:呈现属性里不写 var(),改用 class;用到的 class 都有样式', () => {
+  const css = read('css/style.css');
+  for (const p of allPages) {
+    const h = read(p);
+    assert.ok(!/\s(fill|stroke|stop-color|color)="var\(/.test(h), p + ' 呈现属性含 var()');
+    for (const m of h.matchAll(/class="([^"]*)"/g)) {
+      for (const c of m[1].split(/\s+/)) if (/^[fs]-/.test(c)) assert.ok(new RegExp('\\.' + c + ' \\{ (fill|stroke): var\\(--').test(css), '缺样式 .' + c);
+    }
+  }
+});
