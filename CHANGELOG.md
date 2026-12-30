@@ -6,6 +6,8 @@
 
 ## 未发布
 
+- 新增 24 张英文界面截图（`-en` 后缀），README.en.md 画廊改用英文截图。 / Added 24 English UI screenshots (`-en` suffix); the README.en.md gallery now uses them.
+
 ### 中英双语界面 / Chinese & English interface
 - AI 订阅与额度看板（#32）：界面可在中文 / English 间切换，默认按浏览器语言，首屏不闪烁；字典 `i18n.js`，英文演示数据，新增双语单测与冒烟断言；README.en.md，需求 / 设计 / 任务改为中英对照。 / AI Subscriptions & Quotas (#32): the interface switches between Chinese and English, defaults to the browser language and doesn't flash on load; `i18n.js` dictionary, English demo data, new bilingual unit tests and smoke assertions; README.en.md, and requirements / design / tasks now Chinese and English side by side.
 - 域名与云资源台账看板（#33）：同上；另外修正英文窄屏的搜索框占位文字、日期断行和汇总表列宽，以及桌面端提示条对齐。 / Domain & Cloud Ledger (#33): the same; also fixes the English search placeholder, date wrapping and the summary column width on narrow screens, and aligns the desktop banner.

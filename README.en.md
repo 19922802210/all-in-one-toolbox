@@ -81,27 +81,27 @@ Desktop dark / mobile light. All screenshots and how they were made are in [docs
 
 **Mall Property Office Toolbox** (shift rota, demo data)
 
-<img src="docs/screenshots/office-desktop-dark.jpg" width="640" alt="Mall Property Office Toolbox, desktop, dark"> <img src="docs/screenshots/office-mobile-light.jpg" width="180" alt="Mall Property Office Toolbox, mobile, light">
+<img src="docs/screenshots/office-desktop-dark-en.jpg" width="640" alt="Mall Property Office Toolbox, desktop, dark"> <img src="docs/screenshots/office-mobile-light-en.jpg" width="180" alt="Mall Property Office Toolbox, mobile, light">
 
 **Xiaoding Studio website** (home page)
 
-<img src="docs/screenshots/studio-desktop-dark.jpg" width="640" alt="Xiaoding Studio website, desktop, dark"> <img src="docs/screenshots/studio-mobile-light.jpg" width="180" alt="Xiaoding Studio website, mobile, light">
+<img src="docs/screenshots/studio-desktop-dark-en.jpg" width="640" alt="Xiaoding Studio website, desktop, dark"> <img src="docs/screenshots/studio-mobile-light-en.jpg" width="180" alt="Xiaoding Studio website, mobile, light">
 
 **AI Subscriptions & Quotas** (after loading the demo data)
 
-<img src="docs/screenshots/aiboard-desktop-dark.jpg" width="640" alt="AI Subscriptions & Quotas, desktop, dark"> <img src="docs/screenshots/aiboard-mobile-light.jpg" width="180" alt="AI Subscriptions & Quotas, mobile, light">
+<img src="docs/screenshots/aiboard-desktop-dark-en.jpg" width="640" alt="AI Subscriptions & Quotas, desktop, dark"> <img src="docs/screenshots/aiboard-mobile-light-en.jpg" width="180" alt="AI Subscriptions & Quotas, mobile, light">
 
 **Freelance Portfolio & Quote Kit** (quote calculator: Alex, Logo × 2, 4 revisions)
 
-<img src="docs/screenshots/freelance-desktop-dark.jpg" width="640" alt="Freelance Portfolio & Quote Kit, desktop, dark"> <img src="docs/screenshots/freelance-mobile-light.jpg" width="180" alt="Freelance Portfolio & Quote Kit, mobile, light">
+<img src="docs/screenshots/freelance-desktop-dark-en.jpg" width="640" alt="Freelance Portfolio & Quote Kit, desktop, dark"> <img src="docs/screenshots/freelance-mobile-light-en.jpg" width="180" alt="Freelance Portfolio & Quote Kit, mobile, light">
 
 **Personal Toolkit (web)** (JSON formatting example)
 
-<img src="docs/screenshots/toolset-desktop-dark.jpg" width="640" alt="Personal Toolkit, desktop, dark"> <img src="docs/screenshots/toolset-mobile-light.jpg" width="180" alt="Personal Toolkit, mobile, light">
+<img src="docs/screenshots/toolset-desktop-dark-en.jpg" width="640" alt="Personal Toolkit, desktop, dark"> <img src="docs/screenshots/toolset-mobile-light-en.jpg" width="180" alt="Personal Toolkit, mobile, light">
 
 **Domain & Cloud Ledger** (summary tab, demo data)
 
-<img src="docs/screenshots/ledger-desktop-dark.jpg" width="640" alt="Domain & Cloud Ledger, desktop, dark"> <img src="docs/screenshots/ledger-mobile-light.jpg" width="180" alt="Domain & Cloud Ledger, mobile, light">
+<img src="docs/screenshots/ledger-desktop-dark-en.jpg" width="640" alt="Domain & Cloud Ledger, desktop, dark"> <img src="docs/screenshots/ledger-mobile-light-en.jpg" width="180" alt="Domain & Cloud Ledger, mobile, light">
 
 ## Data and privacy
 
