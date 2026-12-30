@@ -1,0 +1,215 @@
+// jsdom 界面冒烟:11 个工具的输入->输出、复制降级、防重复点击、主题、XSS、大文本、二维码绘制与下载文件名。
+// jsdom 不随仓库提交,运行方式:
+//   NODE_PATH=/opt/kiro-agent/node_modules node --test            (连同单元测试一起跑)
+//   NODE_PATH=/opt/kiro-agent/node_modules node test/smoke/smoke-jsdom.js
+// 找不到 jsdom 时整组跳过,不影响 `node --test`。
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+let JSDOM = null, VirtualConsole = null;
+try { ({ JSDOM, VirtualConsole } = require('jsdom')); } catch (e) { /* 未安装 */ }
+const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 打开页面;opts.clipboard: 'ok' | 'fail' | 'none';opts.exec: execCommand 返回值;opts.theme: 预置主题
+function open(opts = {}) {
+  const errors = [], fills = [], downloads = [], copied = [];
+  const vc = new VirtualConsole();
+  vc.on('jsdomError', (e) => errors.push(String(e && (e.stack || e.message) || e)));
+  vc.on('error', (e) => errors.push(String(e)));
+  const dom = new JSDOM(html, {
+    url: 'http://localhost/index.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(w) {
+      if (opts.theme !== undefined) w.localStorage.setItem('webtoolset.theme', opts.theme);
+      if (opts.last) w.localStorage.setItem('webtoolset.last', opts.last);
+      // canvas 桩:记录填充颜色
+      w.HTMLCanvasElement.prototype.getContext = function () {
+        const ctx = { fillStyle: '', fillRect() { fills.push(ctx.fillStyle); } };
+        return ctx;
+      };
+      w.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,AAAA';
+      w.HTMLAnchorElement.prototype.click = function () { downloads.push(this.download); };
+      w.scrollTo = () => {};
+      if (!w.crypto || !w.crypto.getRandomValues) w.crypto = require('node:crypto').webcrypto;
+      const clip = opts.clipboard || 'ok';
+      if (clip !== 'none') {
+        Object.defineProperty(w.navigator, 'clipboard', { configurable: true, value: {
+          writeText: (t) => new Promise((res, rej) => setTimeout(() => (clip === 'ok' ? (copied.push(['clipboard', t]), res()) : rej(new Error('denied'))), 20)) } });
+      }
+      w.document.execCommand = (cmd) => { if (opts.exec !== false) copied.push(['exec', w.document.activeElement && w.document.activeElement.value]); return opts.exec !== false; };
+      w.addEventListener('error', (e) => errors.push('window.onerror ' + e.message));
+    }
+  });
+  const w = dom.window, d = w.document;
+  const $ = (s) => d.querySelector(s);
+  const api = {
+    w, d, $, errors, fills, downloads, copied,
+    go(id) { d.querySelector('#nav button[data-id="' + id + '"]').click(); },
+    input(sel, value) { const i = $(sel); i.value = value; i.dispatchEvent(new w.Event('input', { bubbles: true })); },
+    select(sel, value) { const i = $(sel); i.value = value; i.dispatchEvent(new w.Event('change', { bubbles: true })); },
+    check(sel, on) { const i = $(sel); i.checked = on; i.dispatchEvent(new w.Event('change', { bubbles: true })); },
+    out() { const p = $('#panel pre.out'); return p ? p.textContent : ''; },
+    err() { const e = $('#panel .err'); return e ? e.textContent : ''; },
+    btn(text) { return Array.from(d.querySelectorAll('#panel button')).find((b) => b.textContent === text); },
+    close() { w.close(); }
+  };
+  return api;
+}
+
+const skip = !JSDOM && 'jsdom 未安装(设置 NODE_PATH=/opt/kiro-agent/node_modules)';
+
+test('冒烟:11 个工具输入即算并出结果,无脚本错误', { skip }, async () => {
+  const p = open();
+  const ids = Array.from(p.d.querySelectorAll('#nav button')).map((b) => b.getAttribute('data-id'));
+  assert.deepStrictEqual(ids, ['timestamp', 'json', 'wordcount', 'textlines', 'textcase', 'url', 'base64', 'password', 'daterange', 'unit', 'qrcode']);
+  const cases = [
+    ['timestamp', '1700000000123456', /自动识别为微秒/],
+    ['json', '{"id":12345678901234567890}', /12345678901234567890/],
+    ['wordcount', '张三 hello\n', /行数:1/],
+    ['textlines', 'b\na\nb', /^b\na$/],
+    ['textcase', 'XMLHttpRequest', /^XMLHTTPREQUEST$/],
+    ['url', 'a+b%20c', /^a%2Bb%2520c$/],
+    ['base64', '张三', /^5byg5LiJ$/],
+    ['qrcode', '示例公司 张三', /版本 2/]
+  ];
+  for (const [id, val, re] of cases) {
+    p.go(id);
+    assert.strictEqual(p.$('#nav button.on').getAttribute('aria-current'), 'page');
+    assert.match(p.$('#panel .empty').textContent, /请先输入内容/, id + ' 空状态');
+    assert.ok(p.btn(id === 'qrcode' ? '复制文本' : '复制结果').disabled, id + ' 空状态下复制按钮禁用');
+    p.input('#panel textarea, #panel input[type=text]', val);
+    await sleep(260);
+    assert.match(p.out(), re, id);
+  }
+  // 自动计算的三个工具打开即有结果
+  p.go('password'); assert.strictEqual(p.out().length, 16);
+  p.go('daterange'); assert.match(p.out(), /相差 0 天/);
+  p.go('unit'); assert.match(p.out(), /1 米 = 100 厘米/);
+  p.select('#f-category', 'temp'); await sleep(260);
+  assert.match(p.out(), /1 摄氏度 = 33\.8 华氏度/);
+  assert.deepStrictEqual(p.errors, []);
+  p.close();
+});
+
+test('冒烟:新增选项生效(时间戳单位、JSON 缩进、URL + 号、Base64 URL 安全、密码易混、含结束日)', { skip }, async () => {
+  const p = open();
+  p.go('timestamp'); p.select('#f-unit', 'ms'); p.btn('填入现在').click();
+  assert.match(p.out(), /^按毫秒/);
+  p.go('json'); p.select('#f-indent', '4'); p.input('#f-input', '{"a":1}'); await sleep(260);
+  assert.strictEqual(p.out(), '{\n    "a": 1\n}');
+  p.go('url'); p.select('#f-mode', 'decode'); p.input('#f-input', 'a+b'); await sleep(260);
+  assert.strictEqual(p.out(), 'a b');
+  p.check('#panel .chk input', false); await sleep(260);
+  assert.strictEqual(p.out(), 'a+b');
+  p.go('base64'); p.select('#f-mode', 'encodeUrl'); p.input('#f-input', '??>'); await sleep(260);
+  assert.strictEqual(p.out(), 'Pz8-');
+  p.go('password'); p.input('#f-length', '64');
+  const ex = Array.from(p.d.querySelectorAll('#panel .chk')).find((l) => /易混/.test(l.textContent)).querySelector('input');
+  ex.checked = true; ex.dispatchEvent(new p.w.Event('change')); await sleep(260);
+  assert.strictEqual(p.out().length, 64); assert.ok(!/[Il1O0o]/.test(p.out()));
+  p.go('daterange');
+  p.input('#f-start', '2026-01-01'); p.input('#f-end', '2026-01-31');
+  const inc = Array.from(p.d.querySelectorAll('#panel .chk')).find((l) => /含结束日/.test(l.textContent)).querySelector('input');
+  inc.checked = true; inc.dispatchEvent(new p.w.Event('change')); await sleep(260);
+  assert.match(p.out(), /共 31 天\(含首尾两天\)\n即 0 年 1 个月 0 天/);
+  assert.match(p.$('#panel .note').textContent, /未扣除法定节假日/);
+  assert.deepStrictEqual(p.errors, []);
+  p.close();
+});
+
+test('冒烟:错误显示与 XSS(用户输入只走 textContent)', { skip }, async () => {
+  const p = open();
+  p.go('json'); p.input('#f-input', '{"a":1,}'); await sleep(260);
+  assert.match(p.err(), /第 1 行,第 7 列/);
+  assert.strictEqual(p.$('#panel .err pre').textContent, '{"a":1,}\n      ^');
+  assert.ok(p.btn('复制结果').disabled);
+  const xss = '<img src=x onerror="window.__x=1"><script>window.__x=2</script>';
+  for (const id of ['wordcount', 'textcase', 'textlines', 'url', 'base64', 'qrcode']) {
+    p.go(id); p.input('#f-input', xss); await sleep(260);
+    assert.strictEqual(p.d.querySelectorAll('#panel img, #panel script').length, 0, id);
+  }
+  p.go('json'); p.input('#f-input', xss); await sleep(260);
+  assert.ok(p.err().includes('意外的字符 "<"'));
+  assert.strictEqual(p.w.__x, undefined);
+  assert.deepStrictEqual(p.errors, []);
+  p.close();
+});
+
+test('冒烟:复制三条路径与防重复点击', { skip }, async () => {
+  for (const [clip, exec, expect, via] of [['ok', true, '已复制', 'clipboard'], ['fail', true, '已复制', 'exec'], ['none', true, '已复制', 'exec'], ['fail', false, '复制失败,请手动选中结果复制', null]]) {
+    const p = open({ clipboard: clip, exec });
+    p.go('base64'); p.input('#f-input', 'Man'); await sleep(260);
+    const b = p.btn('复制结果');
+    b.click(); b.click(); b.click(); // 连点三次
+    if (clip !== 'none') assert.ok(b.disabled, '复制进行中按钮禁用');
+    await sleep(60);
+    assert.strictEqual(p.$('#panel .msg').textContent, expect, clip + '/' + exec);
+    assert.ok(!b.disabled);
+    if (via) { assert.strictEqual(p.copied.length, 1, '连点只复制一次'); assert.deepStrictEqual(p.copied[0], [via, 'TWFu']); }
+    assert.strictEqual(p.d.querySelectorAll('textarea').length, 1, '临时 textarea 已移除');
+    p.close();
+  }
+});
+
+test('冒烟:二维码黑码白底、下载文件名、深色主题与脏主题值', { skip }, async () => {
+  const p = open({ theme: 'dark' });
+  assert.strictEqual(p.d.documentElement.getAttribute('data-theme'), 'dark');
+  p.go('qrcode');
+  assert.ok(p.btn('下载 PNG').disabled);
+  p.input('#f-input', 'hello'); await sleep(260);
+  assert.ok(p.$('#panel canvas'));
+  assert.strictEqual(p.fills[0], '#fff'); assert.ok(p.fills.slice(1).every((c) => c === '#000'));
+  p.btn('下载 PNG').click();
+  assert.match(p.downloads[0], /^二维码-\d{8}-\d{6}\.png$/);
+  p.btn('复制文本').click(); await sleep(60);
+  assert.deepStrictEqual(p.copied[0], ['clipboard', 'hello']);
+  p.input('#f-input', 'a'.repeat(1300)); p.select('#f-level', 'H'); await sleep(260);
+  assert.match(p.err(), /超过 H 级容错的最大容量 1273 字节/);
+  assert.ok(p.btn('下载 PNG').disabled);
+  assert.strictEqual(p.$('#panel canvas'), null);
+  p.select('#theme', 'light');
+  assert.strictEqual(p.w.localStorage.getItem('webtoolset.theme'), 'light');
+  assert.deepStrictEqual(p.errors, []);
+  p.close();
+  const q = open({ theme: 'blue' });
+  assert.strictEqual(q.d.documentElement.getAttribute('data-theme'), 'auto');
+  assert.strictEqual(q.$('#theme').value, 'auto');
+  q.close();
+  // CSS:三种主题都声明了 color-scheme,原生控件(日期选择器等)跟着变色
+  assert.match(html, /:root\{color-scheme:light;/);
+  assert.match(html, /:root\[data-theme="dark"\]\{color-scheme:dark;/);
+  assert.match(html, /:root\[data-theme="auto"\]\{color-scheme:dark;/);
+  assert.match(html, /canvas\{[^}]*background:#fff/);
+});
+
+test('冒烟:大文本先显示处理中,超大文本暂停输入即算', { skip }, async () => {
+  const p = open();
+  p.go('json');
+  const rows = []; for (let i = 0; i < 3000; i++) rows.push({ id: i, n: '张三' });
+  const mid = JSON.stringify(rows); // 约 6 万字符
+  assert.ok(mid.length > 50000 && mid.length < 300000);
+  const seen = [];
+  new p.w.MutationObserver(() => { const l = p.$('#panel .loading'); if (l) seen.push(l.textContent); }).observe(p.$('#panel'), { childList: true, subtree: true });
+  p.input('#f-input', mid); await sleep(300);
+  assert.strictEqual(p.out(), '', '大文本防抖放宽到 600ms,300ms 时尚未计算');
+  await sleep(500);
+  assert.match(seen[0] || '', /处理中/);
+  assert.match(p.out(), /^\[\n  \{\n    "id": 0,/);
+  const huge = JSON.stringify(rows.concat(rows, rows, rows, rows, rows));
+  assert.ok(huge.length > 300000);
+  p.input('#f-input', huge); await sleep(700);
+  assert.match(p.$('#panel .empty').textContent, /已暂停输入即算/);
+  p.btn('立即计算').click(); await sleep(150);
+  assert.match(p.out(), /"id": 2999/);
+  assert.deepStrictEqual(p.errors, []);
+  p.close();
+});
+
+test('冒烟:上次打开的工具与非法记录', { skip }, () => {
+  const p = open({ last: 'qrcode' });
+  assert.strictEqual(p.$('#title').textContent, '二维码生成'); p.close();
+  const q = open({ last: '<img>' });
+  assert.strictEqual(q.$('#title').textContent, '时间戳转换'); q.close();
+});
