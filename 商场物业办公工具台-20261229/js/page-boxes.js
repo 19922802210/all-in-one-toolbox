@@ -1,0 +1,134 @@
+/* 档案盒台账页:增删改查、搜索筛选、批量导入、导出 */
+(function (root) {
+  'use strict';
+  var h = PMUI.h, Core = PMCore;
+  root.PMPages = root.PMPages || {};
+  var keyword = '', status = '';
+
+  function openEdit(box) {
+    var isNew = !box;
+    var b = box ? Object.assign({}, box) : { code: '', name: '', location: '', status: '在库', borrower: '', borrowDate: '', remark: '' };
+    var f = {
+      code: h('input', { class: 'input', value: b.code, maxlength: 30 }),
+      name: h('input', { class: 'input', value: b.name, maxlength: 60 }),
+      location: h('input', { class: 'input', value: b.location, maxlength: 40 }),
+      status: h('select', { class: 'input' }),
+      borrower: h('input', { class: 'input', value: b.borrower, maxlength: 20 }),
+      borrowDate: h('input', { class: 'input', type: 'date', value: b.borrowDate }),
+      remark: h('textarea', { class: 'input', rows: 2, maxlength: 200 })
+    };
+    f.remark.value = b.remark;
+    Core.BOX_STATUS.forEach(function (s) { f.status.appendChild(h('option', { value: s, selected: s === b.status }, s)); });
+    var body = h('div', null, PMUI.field('编号 *', f.code), PMUI.field('名称 *', f.name), PMUI.field('存放位置', f.location), PMUI.field('状态', f.status),
+      PMUI.field('借出人(借出时必填)', f.borrower), PMUI.field('借出日期(借出时必填)', f.borrowDate), PMUI.field('备注', f.remark));
+    PMUI.modal({
+      title: isNew ? '新增档案盒' : '编辑档案盒', body: body,
+      actions: [{ text: '取消' }, { text: '保存', cls: 'btn-primary', onClick: function () {
+        var nb = { code: f.code.value.trim(), name: f.name.value.trim(), location: f.location.value.trim(), status: f.status.value,
+          borrower: f.borrower.value.trim(), borrowDate: f.borrowDate.value, remark: f.remark.value.trim() };
+        var errs = Core.validateBox(nb);
+        var boxes = PMApp.store.get().boxes;
+        if (boxes.some(function (x) { return x.code === nb.code && (isNew || x.id !== box.id); })) errs.push('编号「' + nb.code + '」已存在');
+        if (errs.length) { PMUI.toast(errs.join(';'), 'error'); return false; }
+        PMApp.store.update(function (d) {
+          if (isNew) d.boxes.push(Object.assign({ id: Core.genId('b') }, nb));
+          else { var i = d.boxes.findIndex(function (x) { return x.id === box.id; }); d.boxes[i] = Object.assign({ id: box.id }, nb); }
+        });
+        PMUI.toast('已保存', 'success'); PMApp.refresh();
+      } }]
+    });
+  }
+
+  function openImport() {
+    var parsed = null, tabText = null;
+    var ta = h('textarea', { class: 'input', rows: 6, placeholder: '从 Excel 复制整块单元格粘贴到这里,或每行一条,用逗号/制表符分隔。\n列顺序:编号、名称、存放位置、状态、借出人、借出日期、备注(第一行可带表头)。' });
+    var file = h('input', { type: 'file', accept: '.xlsx,.xls,.csv', 'aria-label': '选择 Excel 或 CSV 文件' });
+    var mode = h('select', { class: 'input' }, h('option', { value: 'skip' }, '编号已存在:跳过'), h('option', { value: 'overwrite' }, '编号已存在:覆盖'));
+    var result = h('div');
+    var confirmBtn;
+    function showPreview(p) {
+      parsed = p; PMUI.clear(result);
+      result.appendChild(h('p', null, '共 ' + p.total + ' 行:可导入 ' + p.valid.length + ' 行,有问题 ' + p.errors.length + ' 行(有问题的行不会导入)。'));
+      if (p.errors.length) {
+        var ul = h('ul', { class: 'errlist' });
+        p.errors.slice(0, 50).forEach(function (e) { ul.appendChild(h('li', null, '第 ' + e.line + ' 行:' + e.reason)); });
+        if (p.errors.length > 50) ul.appendChild(h('li', null, '…另有 ' + (p.errors.length - 50) + ' 行'));
+        result.appendChild(ul);
+      }
+      if (confirmBtn) confirmBtn.disabled = p.valid.length === 0;
+    }
+    var preview = PMUI.button('解析预览', {}, function () {
+      PMUI.clear(result); result.appendChild(PMUI.loadingBlock('解析中…'));
+      var f = file.files && file.files[0];
+      return new Promise(function (r) { setTimeout(r, 0); }).then(function () {
+        if (f) {
+          if (typeof XLSX === 'undefined') throw new Error('Excel 组件未加载');
+          return PMUI.readFile(f, false).then(function (buf) {
+            var wb = XLSX.read(buf, { type: 'array' });
+            if (!wb.SheetNames.length) throw new Error('文件里没有工作表');
+            var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+            showPreview(Core.parseBoxRows(rows));
+          });
+        }
+        if (!ta.value.trim()) throw new Error('请先粘贴文本或选择文件');
+        showPreview(Core.parseBoxText(ta.value));
+      }).catch(function (e) { PMUI.clear(result); parsed = null; result.appendChild(PMUI.errorBlock(e.message || String(e))); });
+    });
+    var body = h('div', null, PMUI.field('方式一:粘贴文本', ta), PMUI.field('方式二:选择 Excel / CSV 文件(优先使用文件)', file), h('div', { class: 'edit-row' }, mode, preview), result);
+    var m = PMUI.modal({ title: '批量导入档案盒', body: body, wide: true,
+      actions: [{ text: '取消' }, { text: '确认导入', cls: 'btn-primary', onClick: function () {
+        if (!parsed || !parsed.valid.length) { PMUI.toast('请先解析预览,且至少有一行可导入', 'error'); return false; }
+        var res;
+        PMApp.store.update(function (d) { res = Core.mergeBoxes(d.boxes, parsed.valid, mode.value); d.boxes = res.boxes; });
+        PMUI.toast('导入完成:新增 ' + res.added + ',覆盖 ' + res.overwritten + ',跳过 ' + res.skipped, 'success'); PMApp.refresh();
+      } }] });
+    confirmBtn = m.el.querySelector('.modal-foot .btn-primary'); confirmBtn.disabled = true;
+    // 内容变化后需重新解析
+    var reset = function () { parsed = null; confirmBtn.disabled = true; };
+    ta.addEventListener('input', reset); file.addEventListener('change', reset);
+  }
+
+  root.PMPages.boxes = {
+    render: function (view) {
+      var d = PMApp.store.get();
+      view.appendChild(h('h2', { class: 'page-title' }, '档案盒台账'));
+      var search = h('input', { class: 'input', type: 'search', placeholder: '搜索编号/名称/位置/借出人/备注', value: keyword, 'aria-label': '搜索', style: 'min-width:220px' });
+      var sel = h('select', { class: 'input', 'aria-label': '按状态筛选' }, h('option', { value: '' }, '全部状态'));
+      Core.BOX_STATUS.forEach(function (s) { sel.appendChild(h('option', { value: s, selected: s === status }, s)); });
+      var listHost = h('div');
+      var drawList = function () {
+        PMUI.clear(listHost);
+        var all = PMApp.store.get().boxes, list = Core.filterBoxes(all, keyword, status);
+        if (!all.length) { listHost.appendChild(PMUI.emptyBlock('还没有档案盒,点击"新增"或"批量导入"。')); return; }
+        if (!list.length) { listHost.appendChild(PMUI.emptyBlock('没有符合条件的档案盒', PMUI.button('清除搜索条件', {}, function () { keyword = ''; status = ''; PMApp.refresh(); }))); return; }
+        var tb = h('tbody');
+        list.forEach(function (b) {
+          tb.appendChild(h('tr', null,
+            h('td', { class: 'left', 'data-label': '编号' }, b.code), h('td', { class: 'left wrap', 'data-label': '名称' }, b.name),
+            h('td', { class: 'left wrap', 'data-label': '存放位置' }, b.location), h('td', { 'data-label': '状态' }, h('span', { class: 'tag tag-' + b.status }, b.status)),
+            h('td', { 'data-label': '借出人' }, b.borrower), h('td', { 'data-label': '借出日期' }, b.borrowDate), h('td', { class: 'left wrap', 'data-label': '备注' }, b.remark),
+            h('td', { class: 'print-hide' }, PMUI.button('编辑', { cls: 'btn-sm' }, function () { openEdit(b); }),
+              PMUI.button('删除', { cls: 'btn-sm btn-danger' }, function () {
+                return PMUI.confirm({ title: '删除档案盒', message: '确定删除「' + b.code + ' ' + b.name + '」?', danger: true, okText: '删除' }).then(function (ok) {
+                  if (!ok) return; PMApp.store.update(function (x) { x.boxes = x.boxes.filter(function (y) { return y.id !== b.id; }); }); PMUI.toast('已删除', 'success'); PMApp.refresh();
+                });
+              }))));
+        });
+        listHost.appendChild(h('p', { class: 'muted' }, '显示 ' + list.length + ' / 共 ' + all.length + ' 盒'));
+        listHost.appendChild(h('div', { class: 'table-wrap cards-wrap' }, h('table', { class: 'tbl cards' },
+          h('thead', null, h('tr', null, ['编号', '名称', '存放位置', '状态', '借出人', '借出日期', '备注', '操作'].map(function (t) { return h('th', null, t); }))), tb)));
+      };
+      search.addEventListener('input', function () { keyword = search.value; drawList(); });
+      sel.addEventListener('change', function () { status = sel.value; drawList(); });
+      view.appendChild(h('div', { class: 'toolbar' }, search, sel, h('span', { class: 'spacer' }),
+        PMUI.button('新增', { cls: 'btn-primary' }, function () { openEdit(null); }),
+        PMUI.button('批量导入', {}, openImport),
+        PMUI.button('导出 Excel', {}, function () {
+          var list = Core.filterBoxes(PMApp.store.get().boxes, keyword, status);
+          if (!list.length) { PMUI.toast('当前没有可导出的档案盒', 'error'); return; }
+          PMUI.downloadXlsx([PMExport.boxesSheet(list)], '档案盒台账-' + PMApp.today() + '.xlsx'); PMUI.toast('已导出 ' + list.length + ' 条', 'success');
+        })));
+      view.appendChild(listHost); drawList();
+    }
+  };
+})(window);
