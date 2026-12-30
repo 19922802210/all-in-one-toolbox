@@ -21,8 +21,10 @@ createPage({
     this.setData({ input: e.detail.value });
   },
 
+  // 缩进：2、4 或 'tab'
   onPickIndent(e) {
-    this.setData({ indent: Number(e.currentTarget.dataset.n) });
+    const n = e.currentTarget.dataset.n;
+    this.setData({ indent: n === 'tab' ? 'tab' : Number(n) });
   },
 
   // 统一执行：mode 为 format / minify / check

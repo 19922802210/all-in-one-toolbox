@@ -6,6 +6,7 @@
       <view class="opts">
         <view class="chip press {{indent === 2 ? 'active' : ''}}" data-n="2" bindtap="onPickIndent">缩进 2 空格</view>
         <view class="chip press {{indent === 4 ? 'active' : ''}}" data-n="4" bindtap="onPickIndent">缩进 4 空格</view>
+        <view class="chip press {{indent === 'tab' ? 'active' : ''}}" data-n="tab" bindtap="onPickIndent">缩进 Tab</view>
       </view>
       <view class="acts">
         <button class="btn" bindtap="onFormat">格式化</button>
@@ -14,7 +15,7 @@
       </view>
       <view class="err" wx:if="{{error}}">{{error}}</view>
       <view class="note" wx:if="{{note}}">{{note}}</view>
-      <view class="hint">数字按原文保留，超过 16 位的大整数也不会丢精度</view>
+      <view class="hint">数字和字符串按原文保留，超过 16 位的大整数不会丢精度，重复的键也不会被合并（会提示）；开头的 BOM 会自动去掉</view>
     </view>
 
     <view class="card" wx:if="{{output}}">

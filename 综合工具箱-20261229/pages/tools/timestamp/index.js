@@ -72,8 +72,10 @@ createPage({
       dtInput: text,
       dtError: '',
       dtRows: [
+        { label: '按时区', value: r.zone },
         { label: '秒', value: String(Math.floor(r.ms / 1000)) },
-        { label: '毫秒', value: String(r.ms) }
+        { label: '毫秒', value: String(r.ms) },
+        { label: 'UTC 时间', value: L.formatUtc(r.ms) }
       ]
     });
   },

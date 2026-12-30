@@ -20,10 +20,19 @@ function lengthWarning(text) {
 }
 
 // 生成矩阵：{ ok, size, modules(二维布尔数组), version }
+// 2026-12 第二轮（与网页版对齐）：
+// - 库的 UTF-8 转换遇到不成对的代理（残缺的表情）会把下一个字符一起吞掉，先替换成 U+FFFD；
+// - 先按字节数预检容量；生成时的其他异常如实报告，不再一律说「内容太长」。
+const fixSurrogates = (s) => s.replace(/[\ud800-\udbff](?![\udc00-\udfff])|(^|[^\ud800-\udbff])[\udc00-\udfff]/g, (m, p) => (p || '') + '\ufffd');
+const tooLong = (bytes, lv) => `内容太长：约 ${bytes} 字节，超过 ${lv} 级的容量（最多约 ${CAPACITY[lv]} 字节，一个汉字占 3 字节）。请缩短内容，或把纠错等级调低（L 容量最大）`;
+
 function makeMatrix(text, level = 'M') {
-  const s = String(text == null ? '' : text);
-  if (!s.trim()) return { ok: false, message: '请先输入要生成二维码的内容' };
+  const raw = String(text == null ? '' : text);
+  if (!raw.trim()) return { ok: false, message: '请先输入要生成二维码的内容' };
+  const s = fixSurrogates(raw);
   const lv = LEVELS.some((l) => l.id === level) ? level : 'M';
+  const bytes = qrcode.stringToBytes(s).length;
+  if (bytes > CAPACITY[lv]) return { ok: false, message: tooLong(bytes, lv) };
   try {
     const qr = qrcode(0, lv); // 0 = 自动选择版本
     qr.addData(s);
@@ -35,10 +44,11 @@ function makeMatrix(text, level = 'M') {
       for (let c = 0; c < size; c += 1) row.push(qr.isDark(r, c));
       modules.push(row);
     }
-    return { ok: true, size, modules, version: (size - 17) / 4, warning: lengthWarning(s) };
+    return { ok: true, size, modules, version: (size - 17) / 4, bytes, warning: lengthWarning(s) };
   } catch (e) {
-    const bytes = qrcode.stringToBytes(s).length;
-    return { ok: false, message: `内容太长：约 ${bytes} 字节，超过 ${lv} 级的容量（最多约 ${CAPACITY[lv]} 字节，一个汉字占 3 字节）。请缩短内容，或把纠错等级调低（L 容量最大）` };
+    const msg = String((e && e.message) || e);
+    if (/overflow/i.test(msg)) return { ok: false, message: tooLong(bytes, lv) };
+    return { ok: false, message: `生成失败：${msg}` };
   }
 }
 
@@ -68,4 +78,4 @@ function darkRects(modules, canvasPx, quiet = 4) {
   return rects;
 }
 
-module.exports = { LEVELS, LONG_TEXT, lengthWarning, makeMatrix, layout, darkRects };
+module.exports = { LEVELS, LONG_TEXT, CAPACITY, lengthWarning, makeMatrix, layout, darkRects, fixSurrogates };
