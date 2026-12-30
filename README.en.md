@@ -15,15 +15,15 @@ Folder names are in Chinese and are kept as they are; the English names below ar
 |---|---|---|---|---|
 | Toolbox mini program (personal edition) | [`综合工具箱-20261229/`](综合工具箱-20261229/) | WeChat mini program | Import the folder into WeChat DevTools | Usable; two review rounds merged (#13, #26); Chinese-only interface (personal edition), use the open-source template for English |
 | CloudBase AI Starter (open-source template) | [`cloudbase-miniapp-ai-starter/`](cloudbase-miniapp-ai-starter/) | WeChat mini program template | Import into WeChat DevTools; demo mode when not configured | Usable; three review rounds merged (#14, #29, #31); Chinese & English interface; not public, no release yet |
-| Mall Property Office Toolbox | [`商场物业办公工具台-20261229/`](商场物业办公工具台-20261229/) | Local web page | `index.html` | Usable; review, orange theme and round two merged (#12, #20, #28); Chinese & English interface pending merge (#36) |
+| Mall Property Office Toolbox | [`商场物业办公工具台-20261229/`](商场物业办公工具台-20261229/) | Local web page | `index.html` | Usable; review, orange theme and round two merged (#12, #20, #28); Chinese & English interface merged (#36) |
 | Xiaoding Studio website (new version) | [`XiaodingStudio网站新版-20261229/`](XiaodingStudio网站新版-20261229/) | Static website | `index.html`, `about.html` | Usable; review and round two merged (#11, #25); Chinese & English interface (bilingual from the start); **not deployed**, placeholders still to be replaced |
 | AI Subscriptions & Quotas | [`AI订阅与额度看板-20261229/`](AI订阅与额度看板-20261229/) | Local web page | `index.html` | Usable; review and orange theme merged (#15, #21); Chinese & English interface merged (#32) |
 | Freelance Portfolio & Quote Kit | [`接单作品集与报价工具-20261229/`](接单作品集与报价工具-20261229/) | Local web page | `index.html` | Usable; review and orange theme merged (#17, #23); Chinese & English interface merged (#34) |
-| Personal Toolkit (web) | [`个人工具集网页版-20261229/`](个人工具集网页版-20261229/) | Single-file web page | `index.html` | Usable; review and orange theme merged (#16, #24); Chinese & English interface pending merge (#35) |
+| Personal Toolkit (web) | [`个人工具集网页版-20261229/`](个人工具集网页版-20261229/) | Single-file web page | `index.html` | Usable; review and orange theme merged (#16, #24); Chinese & English interface merged (#35) |
 | Domain & Cloud Ledger | [`域名与云资源台账看板-20261229/`](域名与云资源台账看板-20261229/) | Local web page | `index.html` | Usable; review and orange theme merged (#18, #22); Chinese & English interface merged (#33) |
 | Work records | [`dinglaoban-toolbox-work/`](dinglaoban-toolbox-work/) | Documents | [`总单.md`](dinglaoban-toolbox-work/总单.md) | Original requests and process notes (Chinese), read-only |
 
-"Usable" means the features are done and the automated tests pass. The "Known issues" and "Test results" sections of each project's README state honestly what has not been verified on real devices. "Pending merge" means the PR is not merged yet, so on this branch that project still has a Chinese-only interface.
+"Usable" means the features are done and the automated tests pass. The "Known issues" and "Test results" sections of each project's README state honestly what has not been verified on real devices. As of #38 every PR is merged and no unmerged branches remain.
 
 Item-by-item acceptance results, test counts and the things you need to do yourself are in [docs/验收清单-2026-12.md](docs/验收清单-2026-12.md) (acceptance checklist, Chinese and English side by side).
 
@@ -45,7 +45,7 @@ Item-by-item acceptance results, test counts and the things you need to do yours
 - Run: double-click `index.html`; works offline. Data is stored in the browser's localStorage.
 - Backup: "导出备份（JSON）" (export backup) on the page; on a new computer use "导入备份" (import backup).
 - Tests: `node --test test/*.test.js`.
-- English: the English interface and English README arrive with #36.
+- English: language switch in the header; see the [README.en](商场物业办公工具台-20261229/README.en.md).
 
 ### Xiaoding Studio website (new version)
 - What it does: website for a brand identity and visual design studio, in Chinese and English with light and dark themes. The work section shows concept pieces labelled Concept Work.
@@ -68,7 +68,7 @@ Item-by-item acceptance results, test counts and the things you need to do yours
 - What it does: 11 tools: timestamp, JSON, character count, dedupe / sort, letter case, URL, Base64, random password, date difference, unit conversion and QR code.
 - Run: a single `index.html` that you can copy to a USB stick or phone and open offline. There is no data to back up (only the theme preference is stored).
 - Tests: `node --test` (no arguments) and `node scripts/check.js`.
-- English: the English interface and English README arrive with #35.
+- English: language switch in the header; see the [README.en](个人工具集网页版-20261229/README.en.md).
 
 ### Domain & Cloud Ledger
 - What it does: expiry reminders for domains and cloud resources (VPS, cloud desktops, free tiers), lists of items due in 30 / 90 days, and an estimated yearly cost.
@@ -77,7 +77,7 @@ Item-by-item acceptance results, test counts and the things you need to do yours
 
 ## Screenshots
 
-Desktop dark / mobile light. All screenshots and how they were made are in [docs/screenshots/](docs/screenshots/). All current screenshots show the Chinese interface; English screenshots will be generated together after #35 and #36 are merged.
+Desktop dark / mobile light. All screenshots and how they were made are in [docs/screenshots/](docs/screenshots/). This gallery shows the English interface (files with the `-en` suffix); the Chinese set is linked from the Chinese README.
 
 **Mall Property Office Toolbox** (shift rota, demo data)
 

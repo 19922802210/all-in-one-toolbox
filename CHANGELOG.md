@@ -6,14 +6,16 @@
 
 ## 未发布
 
+- 收尾终版（#38）：#35、#36 已合并，项目地图、验收清单、截图说明更新为最终状态；根 README.en 链接到办公工具台和个人工具集的英文 README；已合并的 35 个远程分支已删除，不留半成品分支。 / Final wrap-up (#38): #35 and #36 merged; project map, checklist and screenshot notes updated to the final state; root README.en links the Office Toolbox and Personal Toolkit English READMEs; the 35 merged remote branches were deleted, leaving no half-finished branches.
+
 - 新增 24 张英文界面截图（`-en` 后缀），README.en.md 画廊改用英文截图。 / Added 24 English UI screenshots (`-en` suffix); the README.en.md gallery now uses them.
 
 ### 中英双语界面 / Chinese & English interface
 - AI 订阅与额度看板（#32）：界面可在中文 / English 间切换，默认按浏览器语言，首屏不闪烁；字典 `i18n.js`，英文演示数据，新增双语单测与冒烟断言；README.en.md，需求 / 设计 / 任务改为中英对照。 / AI Subscriptions & Quotas (#32): the interface switches between Chinese and English, defaults to the browser language and doesn't flash on load; `i18n.js` dictionary, English demo data, new bilingual unit tests and smoke assertions; README.en.md, and requirements / design / tasks now Chinese and English side by side.
 - 域名与云资源台账看板（#33）：同上；另外修正英文窄屏的搜索框占位文字、日期断行和汇总表列宽，以及桌面端提示条对齐。 / Domain & Cloud Ledger (#33): the same; also fixes the English search placeholder, date wrapping and the summary column width on narrow screens, and aligns the desktop banner.
 - 接单作品集与报价工具（#34）：同上；分类和订单状态只在显示时翻译，存储的数据格式不变；修正窄屏报价明细断行。 / Freelance Portfolio & Quote Kit (#34): the same; categories and order statuses are translated only for display, so the stored data format is unchanged; fixes line breaks in the quote breakdown on narrow screens.
-- 个人工具集网页版（#35，待合并）：中英双语界面与 README.en.md。 / Personal Toolkit (#35, pending merge): Chinese & English interface and README.en.md.
-- 商场物业办公工具台（#36，待合并）：中英双语界面与 README.en.md；旧的中文班次、状态、点位在英文界面里按内置词表显示，姓名原样。 / Mall Property Office Toolbox (#36, pending merge): Chinese & English interface and README.en.md; older Chinese shift, status and checkpoint names are shown through a built-in glossary in the English interface, and people's names stay as entered.
+- 个人工具集网页版（#35）：中英双语界面与 README.en.md。 / Personal Toolkit (#35): Chinese & English interface and README.en.md.
+- 商场物业办公工具台（#36）：中英双语界面与 README.en.md；旧的中文班次、状态、点位在英文界面里按内置词表显示，姓名原样。 / Mall Property Office Toolbox (#36): Chinese & English interface and README.en.md; older Chinese shift, status and checkpoint names are shown through a built-in glossary in the English interface, and people's names stay as entered.
 
 ### 开源模板 / Open-source template
 - 第三轮（#31）：补齐社区标配文件；JSON、Base64、时间戳、大小写、字数、去重排序、二维码与自用版对齐；写入画廊失败后清理本机图片文件（R17）；备份恢复后演示图照常显示（R18）。 / Round three (#31): community files completed; JSON, Base64, timestamp, letter case, character count, dedupe / sort and QR code aligned with the personal edition; local image files are cleaned up when saving to the gallery fails (R17); demo images still show after restoring a backup (R18).

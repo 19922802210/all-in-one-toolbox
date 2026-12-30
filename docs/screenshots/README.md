@@ -22,5 +22,5 @@
 
 ## 英文界面截图 / English UI screenshots
 
-同一组画面的英文版，文件名加 `-en` 后缀，例如 `aiboard-desktop-dark-en.jpg`。个人工具集和办公工具台的英文截图来自双语 PR #35、#36 的代码，合并后与 main 一致。
-The same views in English, with an `-en` suffix (e.g. `aiboard-desktop-dark-en.jpg`). The toolset and office toolbox English shots were taken from the code in PRs #35 and #36 and match main once those are merged.
+同一组画面的英文版，文件名加 `-en` 后缀，例如 `aiboard-desktop-dark-en.jpg`。#35、#36 已合并，全部英文截图与 main 一致。
+The same views in English, with an `-en` suffix (e.g. `aiboard-desktop-dark-en.jpg`). #35 and #36 are merged, so every English screenshot matches main.
