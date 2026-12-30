@@ -120,3 +120,15 @@ test('锚点:从菜单跳到各区块后,区块顶部不被顶栏遮住', { skip
   }
   await ctx.close();
 });
+
+test('中文大标题:320/375 宽时每行完整,不让最后一两个字单独掉到下一行', { skip }, async () => {
+  for (const width of [320, 375]) for (const pg of ['index.html', 'about.html']) {
+    const { ctx, page } = await open(pg, width, 'zh');
+    const lines = await page.evaluate(() => {
+      const h = document.querySelector('h1');
+      return (h.children.length ? [...h.children] : [h]).map((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)));
+    });
+    assert.ok(lines.every((n) => n === 1), `${pg} ${width}px h1 行数 ${lines.join('+')}`);
+    await ctx.close();
+  }
+});
