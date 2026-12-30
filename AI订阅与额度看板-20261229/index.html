@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 订阅与额度看板</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <h1>AI 订阅与额度看板</h1>
+  <div class="actions">
+    <button id="btnAdd" class="primary">+ 新增平台</button>
+    <button id="btnDemo">载入演示数据</button>
+    <button id="btnImport">导入 JSON</button>
+    <button id="btnExport">导出 JSON</button>
+    <button id="btnTheme" aria-label="切换主题">切换主题</button>
+  </div>
+</header>
+<div id="banner" class="banner" hidden></div>
+<main>
+  <section id="stats" class="stats" aria-label="统计"></section>
+  <section class="toolbar">
+    <input id="q" type="search" placeholder="搜索名称、套餐、备注" aria-label="搜索">
+    <select id="cat" aria-label="分类筛选"><option value="all">全部类别</option><option value="sub">订阅</option><option value="free">免费额度</option><option value="api">API</option></select>
+    <select id="sort" aria-label="排序"><option value="expire">按到期日</option><option value="name">按名称</option><option value="price">按价格(月均)</option></select>
+  </section>
+  <div id="loading" class="state">加载中…</div>
+  <div id="list" class="grid" hidden></div>
+  <div id="empty" class="state" hidden></div>
+</main>
+
+<dialog id="dlgForm"><form id="form" method="dialog" novalidate>
+  <h2 id="formTitle">新增平台</h2>
+  <div class="cols">
+    <label>名称*<input name="name" maxlength="40"></label>
+    <label>类别<select name="category"><option value="sub">订阅</option><option value="free">免费额度</option><option value="api">API</option></select></label>
+    <label>套餐<input name="plan" maxlength="40"></label>
+    <label>额度单位<input name="unit" maxlength="12" placeholder="如 次、万字、美元"></label>
+    <label>总量<input name="total" type="number" min="0" step="any"></label>
+    <label>已用<input name="used" type="number" min="0" step="any"></label>
+    <label>到期日<input name="expireDate" type="date"></label>
+    <label>续费价格<input name="price" type="number" min="0" step="any"></label>
+    <label>计费周期<select name="cycle"><option value="month">月付</option><option value="year">年付</option></select></label>
+    <label>币种<input name="currency" maxlength="6" value="CNY" placeholder="CNY / USD"></label>
+  </div>
+  <label>官网链接<input name="url" placeholder="https://"></label>
+  <label>备注<textarea name="note" rows="2" maxlength="200"></textarea></label>
+  <label class="inline"><input type="checkbox" name="autoRenew"> 自动续费(仅记录,不会真的扣费)</label>
+  <p id="formErr" class="err" role="alert"></p>
+  <div class="row"><button type="button" id="formCancel">取消</button><button type="submit" id="formOk" class="primary">保存</button></div>
+</form></dialog>
+
+<dialog id="dlgImport"><form method="dialog" id="impForm">
+  <h2>粘贴 JSON 批量导入</h2>
+  <p class="hint">支持本工具导出的文件内容,或卡片数组。导入是追加,不会覆盖现有卡片。</p>
+  <textarea id="impText" rows="10" placeholder='[{"name":"示例AI","category":"sub","expireDate":"2027-01-15","price":20,"currency":"USD"}]'></textarea>
+  <input type="file" id="impFile" accept=".json,application/json" aria-label="选择 JSON 文件">
+  <p id="impMsg" class="err" role="alert"></p>
+  <div class="row"><button type="button" id="impCancel">取消</button><button type="submit" id="impOk" class="primary">导入</button></div>
+</form></dialog>
+
+<dialog id="dlgConfirm"><form method="dialog"><p id="confirmText"></p><div class="row"><button value="no">取消</button><button value="yes" class="danger" id="confirmYes">确认</button></div></form></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="js/core.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
