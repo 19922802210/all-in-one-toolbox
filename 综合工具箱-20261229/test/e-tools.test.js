@@ -158,7 +158,7 @@ test('JSON：错误位置与原因（尾逗号指向逗号、单引号、注释�
   assert.match(J.run('{"name":"张三","age":12,"x":}').message, /附近原文：…/);
 });
 
-test('JSON：Tab 缩进；10 万个数字的数组校验在 1 秒内（原来每个数字复制一遍剩余文本）', () => {
+test('JSON：Tab 缩进；10 万个数字的数组校验在 1 秒内', () => {
   assert.strictEqual(J.run('{"a":[1]}', 'format', 'tab').text, '{\n\t"a": [\n\t\t1\n\t]\n}');
   const big = '[' + Array.from({ length: 100000 }, (_, i) => i * 1.5).join(',') + ']';
   const t0 = Date.now();
