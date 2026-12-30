@@ -1,59 +1,101 @@
-/* Xiaoding Studio 页面脚本:主题、语言、导航、reveal、作品弹窗、联系表单。 */
+/* Xiaoding Studio 页面脚本:主题、语言、导航、reveal、作品弹窗、联系表单。
+   主题与首屏语言由 js/boot.js 在 <head> 中先处理,这里负责交互。 */
 (function () {
   'use strict';
   var doc = document;
+  var root = doc.documentElement;
   var I = window.XD_I18N;
-  var lang = I.detect();
+  /* 字典未加载时退化为键名,其余功能照常 */
+  var lang = I ? I.detect() : 'zh';
 
   function $(s, r) { return (r || doc).querySelector(s); }
   function all(s, r) { return Array.prototype.slice.call((r || doc).querySelectorAll(s)); }
-  function tr(k) { return I.t(lang, k); }
+  function tr(k) { return I ? I.t(lang, k) : k; }
   function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 存储不可用时静默 */ } }
+  /* 双花括号占位符(或其 URL 编码形式)视为未配置 */
+  function isPlaceholder(v) { return /\{\{|%7B%7B/i.test(v || ''); }
+
+  /* ---------- 状态提示(切换语言时随之重译) ---------- */
+  var shown = {}; /* 元素 id -> [key, cls] */
+  function say(el, key, cls) {
+    if (!el) return;
+    shown[el.id] = [key, cls];
+    el.textContent = tr(key);
+    el.className = 'status ' + cls;
+  }
+  function resay() {
+    Object.keys(shown).forEach(function (id) { var el = doc.getElementById(id); if (el) el.textContent = tr(shown[id][0]); });
+  }
 
   /* ---------- 语言 ---------- */
   function setLang(l) {
     lang = I.set(doc, l);
     refreshModal();
+    resay();
   }
-  I.apply(doc, lang);
+  if (I) I.apply(doc, lang);
+  root.classList.remove('i18n-wait');
   var langBtn = $('#langBtn');
-  if (langBtn) langBtn.addEventListener('click', function () { setLang(lang === 'zh' ? 'en' : 'zh'); });
+  if (langBtn && I) langBtn.addEventListener('click', function () { setLang(lang === 'zh' ? 'en' : 'zh'); });
 
   /* ---------- 主题 ---------- */
   var themeBtn = $('#themeBtn');
+  var themeMeta = $('meta[name="theme-color"]');
+  function syncTheme() {
+    var dark = root.getAttribute('data-theme') === 'dark';
+    if (themeBtn) themeBtn.setAttribute('aria-pressed', String(dark));
+    if (themeMeta) themeMeta.setAttribute('content', dark ? '#0f1013' : '#faf9f6');
+  }
+  syncTheme();
   if (themeBtn) themeBtn.addEventListener('click', function () {
-    var root = doc.documentElement;
     var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     root.setAttribute('data-theme', next);
     safeSet('xd-theme', next);
+    syncTheme();
   });
 
   /* ---------- 移动端菜单 ---------- */
   var menuBtn = $('#menuBtn'), nav = $('#nav');
+  function closeMenu(focusBtn) {
+    if (!nav.classList.contains('open')) return;
+    nav.classList.remove('open');
+    menuBtn.setAttribute('aria-expanded', 'false');
+    if (focusBtn) menuBtn.focus();
+  }
   if (menuBtn && nav) {
     menuBtn.addEventListener('click', function () {
       var open = nav.classList.toggle('open');
       menuBtn.setAttribute('aria-expanded', String(open));
     });
     nav.addEventListener('click', function (e) {
-      if (e.target.tagName === 'A') { nav.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false'); }
+      if (e.target.closest && e.target.closest('a')) closeMenu(false);
+    });
+    doc.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !(modal && modal.hasAttribute('open'))) closeMenu(true);
     });
   }
 
-  /* ---------- 滚动 reveal(尊重减少动效) ---------- */
-  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* ---------- 滚动 reveal(尊重减少动效) ----------
+     只有确认能观察时才开启隐藏(html.reveal-on);首屏内的元素直接显示,避免闪一下。 */
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var items = all('.reveal');
-  if (reduce || !('IntersectionObserver' in window)) {
-    items.forEach(function (el) { el.classList.add('in'); });
-  } else {
+  if (!reduce && 'IntersectionObserver' in window) {
+    var vh = window.innerHeight || root.clientHeight || 0;
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
-    }, { threshold: 0.12 });
-    items.forEach(function (el) { io.observe(el); });
+    }, { threshold: 0, rootMargin: '0px 0px -8% 0px' });
+    items.forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.top < vh && r.bottom > 0) el.classList.add('in'); else io.observe(el);
+    });
+    root.classList.add('reveal-on');
+  } else {
+    items.forEach(function (el) { el.classList.add('in'); });
   }
 
   /* ---------- 作品详情弹窗 ---------- */
-  var modal = $('#workModal'), curWork = null;
+  var modal = $('#workModal'), curWork = null, opener = null, restoreFocus = true;
+  var native = !!(modal && typeof modal.showModal === 'function');
   function refreshModal() {
     if (!modal || !curWork) return;
     $('#mTitle').textContent = tr('work.' + curWork + '.name');
@@ -61,42 +103,75 @@
     $('#mIdea').textContent = tr('work.' + curWork + '.idea');
     $('#mOut').textContent = tr('work.' + curWork + '.out');
   }
-  function openWork(n) {
+  function openWork(n, from) {
     curWork = n;
-    var card = $('.work[data-work="' + n + '"] .art');
+    opener = from || doc.activeElement;
+    restoreFocus = true;
+    var svg = $('.work[data-work="' + n + '"] .art svg');
     var art = $('#mArt');
-    art.className = 'modal-art ' + 'w' + n;
-    art.innerHTML = card ? card.querySelector('svg').outerHTML : '';
+    art.className = 'modal-art w' + n;
+    while (art.firstChild) art.removeChild(art.firstChild);
+    if (svg) art.appendChild(svg.cloneNode(true));
     refreshModal();
-    if (typeof modal.showModal === 'function') modal.showModal(); else modal.setAttribute('open', '');
+    if (native) modal.showModal();
+    else { modal.setAttribute('open', ''); $('#mClose').focus(); }
+  }
+  function afterClose() {
+    if (restoreFocus && opener && opener.focus) opener.focus();
+    opener = null;
   }
   function closeModal() {
-    if (typeof modal.close === 'function') modal.close(); else modal.removeAttribute('open');
+    if (!modal.hasAttribute('open')) return;
+    if (native) modal.close(); /* 原生会触发 close 事件 */
+    else { modal.removeAttribute('open'); afterClose(); }
   }
   if (modal) {
-    all('.work').forEach(function (b) {
-      b.addEventListener('click', function () { openWork(b.getAttribute('data-work')); });
+    all('.work [data-open]').forEach(function (b) {
+      b.addEventListener('click', function () { openWork(b.closest('.work').getAttribute('data-work'), b); });
     });
+    modal.addEventListener('close', afterClose);
     $('#mClose').addEventListener('click', closeModal);
-    $('#mCta').addEventListener('click', closeModal);
-    /* 点击遮罩(dialog 自身)关闭 */
-    modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+    $('#mCta').addEventListener('click', function () {
+      /* 要跳到 #contact,关闭后不要把焦点(和滚动)拉回作品卡片 */
+      restoreFocus = false;
+      closeModal();
+      var first = $('#contactForm input');
+      if (first) setTimeout(function () { try { first.focus({ preventScroll: true }); } catch (e) { first.focus(); } }, 0);
+    });
+    /* 点击遮罩关闭:按下和松开都在对话框矩形之外才算,
+       避免滚动条点击、在弹窗内拖选文字松手到外面时误关。 */
+    var downOutside = false;
+    function outside(e) {
+      var r = modal.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    }
+    modal.addEventListener('pointerdown', function (e) { downOutside = e.target === modal && outside(e); });
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal && downOutside && outside(e)) closeModal();
+      downOutside = false;
+    });
+    /* 不支持 <dialog> 的浏览器:手动处理 Esc */
+    if (!native) doc.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
   }
 
   /* ---------- 未配置的占位链接不跳转 ---------- */
-  var status = $('#formStatus');
-  function say(key, cls) {
-    if (!status) return;
-    status.textContent = tr(key);
-    status.className = 'status ' + cls;
-  }
-  all('a[data-ext]').forEach(function (a) {
+  var formStatus = $('#formStatus'), directStatus = $('#directStatus');
+  all('a[href]').forEach(function (a) {
+    if (!isPlaceholder(a.getAttribute('href'))) return;
+    a.setAttribute('aria-disabled', 'true');
     a.addEventListener('click', function (e) {
-      if (/\{\{|%7B%7B/i.test(a.getAttribute('href') || '')) { e.preventDefault(); say('contact.errNoLink', 'err'); }
+      e.preventDefault();
+      say(directStatus || formStatus, /^mailto:/i.test(a.getAttribute('href')) ? 'contact.errNoMail' : 'contact.errNoLink', 'err');
     });
   });
 
   /* ---------- 联系表单:mailto,不假提交,防重复点击 ---------- */
+  /* RFC 6068:地址取自站点自己的 mailto 链接,原样使用;主题与正文百分号编码,正文换行用 CRLF */
+  function buildMailto(to, subject, body) {
+    return 'mailto:' + to + '?subject=' + encodeURIComponent(subject) +
+      '&body=' + encodeURIComponent(String(body).replace(/\r?\n/g, '\r\n'));
+  }
+  window.XD_SITE = { buildMailto: buildMailto };
   var form = $('#contactForm');
   if (form) {
     var busy = false;
@@ -105,16 +180,16 @@
       if (busy) return;
       var f = form.elements;
       var name = f.name.value.trim(), email = f.email.value.trim(), msg = f.msg.value.trim();
-      if (!name || !msg || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { say('contact.errRequired', 'err'); return; }
-      var to = ($('#mailLink').getAttribute('href') || '').replace(/^mailto:/, '');
-      if (!to || /\{\{|%7B%7B/i.test(to)) { say('contact.errNoMail', 'err'); return; }
+      if (!name || !msg || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { say(formStatus, 'contact.errRequired', 'err'); return; }
+      var mailLink = $('#mailLink');
+      var to = ((mailLink && mailLink.getAttribute('href')) || '').replace(/^mailto:/i, '').split('?')[0];
+      if (!to || isPlaceholder(to)) { say(formStatus, 'contact.errNoMail', 'err'); return; }
       busy = true;
       var btn = $('#sendBtn');
       btn.disabled = true;
       btn.textContent = tr('contact.sending');
-      var body = msg + '\n\n' + name + ' <' + email + '>';
-      var url = 'mailto:' + to + '?subject=' + encodeURIComponent(tr('contact.mailSubject') + ' - ' + name) + '&body=' + encodeURIComponent(body);
-      say('contact.ok', 'ok');
+      var url = buildMailto(to, tr('contact.mailSubject') + ' - ' + name, msg + '\n\n' + name + ' <' + email + '>');
+      say(formStatus, 'contact.ok', 'ok');
       window.location.href = url;
       setTimeout(function () {
         busy = false; btn.disabled = false; btn.textContent = tr('contact.send');

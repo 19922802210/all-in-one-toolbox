@@ -8,6 +8,7 @@ const { zh, en, t } = require('../js/i18n.js');
 
 const root = path.join(__dirname, '..');
 const pages = ['index.html', 'about.html'];
+const allPages = [...pages, '404.html'];
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
 
@@ -36,7 +37,7 @@ test('中文不含整句英文遗漏(品牌名与 Fiverr/Concept Work 等除外)
 });
 
 test('HTML 中 data-i18n 与 data-i18n-attr 键均存在', () => {
-  for (const p of pages) {
+  for (const p of allPages) {
     const h = read(p);
     for (const m of h.matchAll(/data-i18n="([^"]+)"/g)) assert.ok(m[1] in zh, p + ' 缺键 ' + m[1]);
     for (const m of h.matchAll(/data-i18n-attr="([^"]+)"/g)) {
@@ -50,11 +51,13 @@ test('HTML 中 data-i18n 与 data-i18n-attr 键均存在', () => {
 
 test('JS 中使用的静态 i18n 键存在', () => {
   const src = read('js/main.js');
-  for (const m of src.matchAll(/(?:tr|say)\('([a-zA-Z.]+)'[,)]/g)) assert.ok(m[1] in zh, '缺键 ' + m[1]);
+  const keys = [...src.matchAll(/'((?:contact|work|works|modal|ctl|nav)\.[a-zA-Z.]+)'/g)].map((m) => m[1]);
+  assert.ok(keys.length >= 5, '应能扫描到 JS 中的键');
+  for (const k of keys) assert.ok(k in zh, '缺键 ' + k);
 });
 
 test('HTML 内预置中文文本与字典一致(无 JS 兜底)', () => {
-  for (const p of pages) {
+  for (const p of allPages) {
     const h = read(p);
     for (const m of h.matchAll(/<(\w+)[^>]*\bdata-i18n="([^"]+)"[^>]*>([^<]*)</g)) {
       assert.strictEqual(unesc(m[3]), zh[m[2]], p + ' 兜底不一致 ' + m[2]);
@@ -63,7 +66,7 @@ test('HTML 内预置中文文本与字典一致(无 JS 兜底)', () => {
 });
 
 test('无外部资源引用(仅允许 schema.org / w3.org 命名空间与占位符)', () => {
-  for (const f of [...pages, 'css/style.css', 'js/main.js', 'js/i18n.js']) {
+  for (const f of [...allPages, 'css/style.css', 'js/main.js', 'js/i18n.js', 'js/boot.js']) {
     const s = read(f);
     const urls = s.match(/https?:\/\/[^\s"'<>)]+/g) || [];
     for (const u of urls) assert.ok(/^https?:\/\/(schema\.org|www\.w3\.org)/.test(u), f + ' 外链: ' + u);
@@ -115,7 +118,7 @@ test('CSS 无超限固定宽度(>375px 的 width/min-width 声明)', () => {
 });
 
 test('HTML 无内联事件与假按钮(每个 button 有 type)', () => {
-  for (const p of pages) {
+  for (const p of allPages) {
     const h = read(p);
     assert.ok(!/\sonclick=/.test(h));
     for (const m of h.matchAll(/<button\b[^>]*>/g)) assert.ok(/type="/.test(m[0]), p + ' button 缺 type');
@@ -127,7 +130,7 @@ test('t() 缺失键回退', () => {
 });
 
 test('站内链接目标存在(文件与锚点)', () => {
-  for (const p of pages) {
+  for (const p of allPages) {
     const h = read(p);
     for (const m of h.matchAll(/\shref="([^"]*)"/g)) {
       const href = m[1];
@@ -145,11 +148,200 @@ test('站内链接目标存在(文件与锚点)', () => {
 
 test('占位符仅出现在预期文件(不进入 JS/CSS)', () => {
   const expected = ['index.html', 'about.html', 'robots.txt', 'sitemap.xml'];
-  const scan = ['index.html', 'about.html', 'robots.txt', 'sitemap.xml', '_headers', 'css/style.css', 'js/i18n.js', 'js/main.js'];
+  const scan = ['index.html', 'about.html', '404.html', 'robots.txt', 'sitemap.xml', '_headers', 'css/style.css', 'js/i18n.js', 'js/main.js', 'js/boot.js'];
   for (const f of scan) {
     const has = /\{\{[A-Z_]+\}\}/.test(read(f));
     assert.strictEqual(has, expected.includes(f), f + (has ? ' 不应含占位符' : ' 应含占位符'));
   }
   const known = new Set(['{{SITE_URL}}', '{{CONTACT_EMAIL}}', '{{FIVERR_URL}}']);
   for (const f of expected) for (const m of read(f).matchAll(/\{\{[A-Z_]+\}\}/g)) assert.ok(known.has(m[0]), f + ' 未知占位符 ' + m[0]);
+});
+
+/* ---------- 本轮评审补充 ---------- */
+
+const headers = () => read('_headers');
+const csp = () => (headers().match(/Content-Security-Policy:\s*(.+)/) || [])[1] || '';
+const directive = (name) => {
+  const d = csp().split(';').map((x) => x.trim()).find((x) => x.startsWith(name + ' '));
+  return d || '';
+};
+
+test('CSP:script-src/style-src 不含 unsafe-inline,且页面没有会被 CSP 拦截的内联脚本或样式', () => {
+  assert.ok(csp(), '_headers 缺 CSP');
+  for (const d of ['script-src', 'style-src']) {
+    assert.ok(directive(d), '缺 ' + d);
+    assert.ok(!/unsafe-inline|unsafe-eval/.test(directive(d)), d + ' 不应放开内联');
+  }
+  assert.ok(/object-src 'none'/.test(csp()) && /frame-ancestors 'none'/.test(csp()));
+  for (const p of allPages) {
+    const h = read(p);
+    for (const m of h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+      const attrs = m[1];
+      if (/type="application\/ld\+json"/.test(attrs)) continue; /* 数据块,不执行,不受 script-src 约束 */
+      assert.ok(/\ssrc="\/?js\/[\w.-]+\.js"/.test(attrs), p + ' 有内联或非本站脚本: ' + m[0].slice(0, 60));
+      assert.strictEqual(m[2].trim(), '', p + ' 外链脚本标签内不应有代码');
+    }
+    assert.ok(!/<style\b/i.test(h), p + ' 含 <style>,会被 style-src 拦截');
+    assert.ok(!/\sstyle="/i.test(h), p + ' 含 style 属性,会被 style-src 拦截');
+    assert.ok(!/\son[a-z]+="/i.test(h), p + ' 含内联事件,会被 script-src 拦截');
+  }
+  /* JS 中也不能通过 setAttribute('style') 或 innerHTML 注入样式 */
+  for (const f of ['js/main.js', 'js/i18n.js', 'js/boot.js']) {
+    const s = read(f);
+    assert.ok(!/setAttribute\(\s*'style'/.test(s) && !/innerHTML\s*=/.test(s), f + ' 含内联样式/HTML 注入');
+  }
+});
+
+test('脚本顺序:i18n.js 与 boot.js 在 <head> 且在样式表之前,main.js 在 body 末尾', () => {
+  for (const p of allPages) {
+    const h = read(p);
+    const head = h.slice(0, h.indexOf('</head>'));
+    const at = (re) => { const m = head.match(re); return m ? m.index : -1; };
+    const iI = at(/src="\/?js\/i18n\.js"/), iB = at(/src="\/?js\/boot\.js"/), iC = at(/href="\/?css\/style\.css"/);
+    assert.ok(iI > -1 && iB > iI && iC > iB, p + ' 首屏脚本顺序不对');
+    assert.ok(h.search(/src="\/?js\/main\.js"/) > h.indexOf('<body'), p + ' main.js 位置');
+    assert.ok(/<html lang="zh-CN" class="no-js">/.test(h), p + ' html 不应写死 data-theme');
+  }
+});
+
+test('reveal 只在 html.reveal-on 下隐藏;无 JS 时隐藏无效控件', () => {
+  const css = read('css/style.css');
+  for (const m of css.matchAll(/([^{}]+)\{[^}]*opacity:\s*0\s*;/g)) {
+    if (/\.reveal\b/.test(m[1])) assert.ok(/\.reveal-on\s+\.reveal/.test(m[1]), '裸 .reveal 隐藏: ' + m[1].trim());
+  }
+  assert.ok(/\.no-js[^{]*\.tools/.test(css) && /\.no-js[^{]*\.menu-btn/.test(css) && /\.no-js \.nav \{ display: flex/.test(css));
+  assert.ok(/\.i18n-wait body \{ visibility: hidden/.test(css));
+});
+
+test('作品卡片:<button> 内不嵌块级元素,按钮有可区分的可访问名', () => {
+  const h = read('index.html');
+  for (const m of h.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)) {
+    assert.ok(!/<(div|p|h[1-6]|article|section|ul)\b/.test(m[1]), 'button 内含块级元素');
+  }
+  for (let n = 1; n <= 6; n++) {
+    const b = h.match(new RegExp('<button[^>]*id="wb' + n + '"[^>]*>'));
+    assert.ok(b && b[0].includes('aria-labelledby="wb' + n + ' wn' + n + '"'), '卡片 ' + n + ' 按钮名');
+    assert.ok(h.includes('id="wn' + n + '"'));
+  }
+  assert.ok(!/role="img" aria-hidden="true"/.test(h), '装饰图不应同时 role=img 与 aria-hidden');
+});
+
+test('语言按钮:可见文字即可访问名,并标注其语言', () => {
+  for (const p of pages) {
+    const b = read(p).match(/<button[^>]*id="langBtn"[^>]*>/)[0];
+    assert.ok(!/aria-label=/.test(b), p + ' 语言按钮不应用与可见文字不符的 aria-label');
+    assert.ok(/\slang="en"/.test(b) && /lang:ctl\.langBtnLang/.test(b));
+  }
+  assert.strictEqual(zh['ctl.langBtnLang'], 'en');
+  assert.strictEqual(en['ctl.langBtnLang'], 'zh-CN');
+});
+
+test('对比度:文字用色在两套主题下 ≥ 4.5:1', () => {
+  const css = read('css/style.css');
+  const block = (sel) => {
+    const i = css.indexOf(sel + ' {');
+    return css.slice(i, css.indexOf('}', i));
+  };
+  const vars = (b) => Object.fromEntries([...b.matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,6})/gi)].map((m) => [m[1], m[2]]));
+  const light = vars(block(':root'));
+  const dark = Object.assign({}, light, vars(block(':root[data-theme="dark"]')));
+  const hex = (h) => (h.length === 4 ? '#' + [...h.slice(1)].map((c) => c + c).join('') : h);
+  const lum = (h) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex(h).slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  for (const [name, v] of [['浅色', light], ['深色', dark]]) {
+    for (const bg of ['bg', 'bg2', 'card']) {
+      for (const fg of ['ink', 'muted', 'accent-text', 'err', 'ok']) {
+        assert.ok(ratio(v[fg], v[bg]) >= 4.5, name + ' --' + fg + ' 在 --' + bg + ' 上 ' + ratio(v[fg], v[bg]).toFixed(2));
+      }
+    }
+    assert.ok(ratio(v['accent-ink'], v['accent-text']) >= 4.5, name + ' 按钮文字对比 ' + ratio(v['accent-ink'], v['accent-text']).toFixed(2));
+  }
+  /* 小字号强调色必须用 --accent-text */
+  for (const sel of ['.eyebrow', '.num', '.work .meta small', '.modal-body h4', '.direct a']) {
+    const i = css.indexOf(sel + ' {');
+    assert.ok(i > -1 && /color: var\(--accent-text\)/.test(css.slice(i, css.indexOf('}', i))), sel);
+  }
+});
+
+test('SEO:canonical 与 og:url 一致、用无 .html 的地址(Cloudflare Pages 会 308 跳转 .html),与 sitemap、JSON-LD 对应', () => {
+  const canon = {};
+  for (const p of pages) {
+    const h = read(p);
+    const c = (h.match(/<link rel="canonical" href="([^"]+)"/) || [])[1];
+    const og = (h.match(/<meta property="og:url" content="([^"]+)"/) || [])[1];
+    assert.ok(c && c === og, p + ' canonical 与 og:url 不一致');
+    assert.ok(c.startsWith('{{SITE_URL}}/') && !/\.html$/.test(c), p + ' canonical 应为占位符根地址且不带 .html: ' + c);
+    canon[p] = c;
+    assert.ok(/og:locale" content="zh_CN"/.test(h) && /og:locale:alternate" content="en_US"/.test(h), p + ' og:locale');
+    /* 同一 URL 靠 JS 切换语言,不应声明指向自身的 hreflang 备选 */
+    assert.ok(!/hreflang=/.test(h), p + ' 单 URL 双语不应写 hreflang');
+    const j = JSON.parse(h.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+    const page = j['@graph'].find((x) => /Page$/.test(x['@type']));
+    assert.ok(page && page.url === c, p + ' JSON-LD 页面节点 url 应等于 canonical');
+    const ids = new Set(j['@graph'].map((x) => x['@id']));
+    const site = j['@graph'].find((x) => x['@type'] === 'WebSite');
+    assert.ok(ids.has(site.publisher['@id']) && ids.has(page.isPartOf['@id']), p + ' JSON-LD @id 引用悬空');
+  }
+  const locs = [...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).sort();
+  assert.deepStrictEqual(locs, Object.values(canon).sort());
+  assert.ok(/^Sitemap: \{\{SITE_URL\}\}\/sitemap\.xml$/m.test(read('robots.txt')));
+  assert.strictEqual((read('robots.txt').match(/\{\{SITE_URL\}\}/g) || []).length, 1, 'robots.txt 注释里不应再含占位符');
+});
+
+test('404 页:noindex、不进 sitemap、资源用根路径', () => {
+  const h = read('404.html');
+  assert.ok(/<meta name="robots" content="noindex">/.test(h));
+  assert.ok(!/rel="canonical"/.test(h));
+  assert.ok(!read('sitemap.xml').includes('404'));
+  for (const m of h.matchAll(/\s(?:src|href)="([^"]+)"/g)) {
+    if (/^(data:|#)/.test(m[1])) continue;
+    assert.ok(m[1].startsWith('/'), '404 页相对路径在深层 URL 下会失效: ' + m[1]);
+  }
+});
+
+test('中文文案用全角标点,无半角逗号/冒号/问号/括号/直引号', () => {
+  const skip = new Set(['contact.emailPh', 'ctl.langBtn', 'ctl.langBtnLang']);
+  for (const [k, v] of Object.entries(zh)) {
+    if (skip.has(k)) continue;
+    assert.ok(!/[,:?;!()"]/.test(v), 'zh 半角标点: ' + k + ' => ' + v);
+  }
+  for (const p of allPages) {
+    const text = read(p).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+    assert.ok(!/[\u4e00-\u9fff][,:?;!(]|[,:?;!)][\u4e00-\u9fff]/.test(text), p + ' 正文中文旁有半角标点');
+  }
+});
+
+test('HTML 兜底(文本与属性)与字典同步:tools/sync-fallback.js 不再产生改动', () => {
+  const { sync } = require('../tools/sync-fallback.js');
+  for (const p of allPages) assert.strictEqual(sync(read(p)), read(p), p + ' 需运行 node tools/sync-fallback.js');
+});
+
+test('文案不夸大、不编造:无评价/获奖/规模/人气暗示,无已知误译', () => {
+  const all = Object.values(zh).join('\n') + '\n' + Object.values(en).join('\n');
+  const banned = [
+    /go public/i, /most common|most popular/i, /^Shown here:/m, /third-party server/i,
+    /常见选择|最受欢迎|示例包含|第三方服务器/,
+    /testimonial|award|years of experience|\d+\+?\s*(clients|projects|brands)/i,
+    /获奖|客户评价|好评|\d+\s*(位|个|家)(客户|品牌|项目)|团队规模|资深/
+  ];
+  for (const re of banned) assert.ok(!re.test(all), '命中 ' + re);
+  /* 价格单位:英文 from 放在金额前 */
+  assert.ok(/:root\[lang="en"\] \.price \.amt small \{ order: -1; \}/.test(read('css/style.css')));
+  /* 概念作品说明不能暗示已有待授权的真实案例 */
+  assert.ok(!/真实案例会在获得授权后/.test(zh['works.note']));
+});
+
+test('移动端:导航展开排在工具按钮之后,锚点偏移不小于顶栏高度', () => {
+  const css = read('css/style.css');
+  const mq = css.slice(css.indexOf('@media (max-width: 820px)'));
+  assert.ok(/\.nav \{[^}]*order: 3/.test(mq), '窄屏 .nav 需 order: 3');
+  const pad = Number((css.match(/scroll-padding-top:\s*(\d+)px/) || [])[1]);
+  const bar = Number((css.match(/\.bar \{[^}]*min-height:\s*(\d+)px/) || [])[1]);
+  assert.ok(pad >= bar + 16, 'scroll-padding-top ' + pad + ' 应大于顶栏高度 ' + bar + ' 留出余量');
+  assert.ok(/dialog\.modal \{[^}]*width: min\(94vw, 760px\)/.test(css));
+  assert.ok(/overflow-wrap: anywhere/.test(css), '长英文单词需可断行');
+  for (const m of css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)rem/g)) assert.ok(Number(m[1]) <= 2.4, '超过 2.4rem 的字号应使用 clamp(): ' + m[0]);
 });

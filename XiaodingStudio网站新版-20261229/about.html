@@ -1,34 +1,33 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light" class="no-js">
+<html lang="zh-CN" class="no-js">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-i18n="title.about">关于 | Xiaoding Studio</title>
-<meta name="description" content="了解 Xiaoding Studio 的做事方式:先弄清楚品牌要说什么,再决定画什么。" data-i18n-attr="content:desc.about">
-<link rel="canonical" href="{{SITE_URL}}/about.html">
+<meta name="description" content="了解 Xiaoding Studio 的做事方式：先弄清楚品牌要说什么，再决定画什么。" data-i18n-attr="content:desc.about">
+<link rel="canonical" href="{{SITE_URL}}/about">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Xiaoding Studio">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
 <meta property="og:title" content="关于 | Xiaoding Studio" data-i18n-attr="content:title.about">
-<meta property="og:description" content="了解 Xiaoding Studio 的做事方式:先弄清楚品牌要说什么,再决定画什么。" data-i18n-attr="content:desc.about">
-<meta property="og:url" content="{{SITE_URL}}/about.html">
+<meta property="og:description" content="了解 Xiaoding Studio 的做事方式：先弄清楚品牌要说什么，再决定画什么。" data-i18n-attr="content:desc.about">
+<meta property="og:url" content="{{SITE_URL}}/about">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="关于 | Xiaoding Studio" data-i18n-attr="content:title.about">
-<meta name="twitter:description" content="了解 Xiaoding Studio 的做事方式:先弄清楚品牌要说什么,再决定画什么。" data-i18n-attr="content:desc.about">
+<meta name="twitter:description" content="了解 Xiaoding Studio 的做事方式：先弄清楚品牌要说什么，再决定画什么。" data-i18n-attr="content:desc.about">
 <meta name="theme-color" content="#faf9f6">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e4572e'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<script src="js/i18n.js"></script>
+<script src="js/boot.js"></script>
 <link rel="stylesheet" href="css/style.css">
-<script>
-/* 首屏前设置主题,避免闪烁;存储不可用时只跟随系统 */
-(function(){var d=document.documentElement;d.className='';var t=null;try{t=localStorage.getItem('xd-theme')}catch(e){}
-if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'}
-d.setAttribute('data-theme',t);})();
-</script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@graph": [
     {
       "@type": "Organization",
+      "@id": "{{SITE_URL}}/#org",
       "name": "Xiaoding Studio",
       "url": "{{SITE_URL}}/",
       "description": "Brand identity and visual design studio.",
@@ -37,9 +36,20 @@ d.setAttribute('data-theme',t);})();
     },
     {
       "@type": "WebSite",
+      "@id": "{{SITE_URL}}/#website",
       "name": "Xiaoding Studio",
       "url": "{{SITE_URL}}/",
-      "inLanguage": ["zh-CN", "en"]
+      "inLanguage": ["zh-CN", "en"],
+      "publisher": { "@id": "{{SITE_URL}}/#org" }
+    },
+    {
+      "@type": "AboutPage",
+      "@id": "{{SITE_URL}}/about#webpage",
+      "url": "{{SITE_URL}}/about",
+      "name": "关于 | Xiaoding Studio",
+      "isPartOf": { "@id": "{{SITE_URL}}/#website" },
+      "about": { "@id": "{{SITE_URL}}/#org" },
+      "inLanguage": "zh-CN"
     }
   ]
 }
@@ -62,39 +72,38 @@ d.setAttribute('data-theme',t);})();
       <a href="index.html#contact" data-i18n="nav.contact">联系</a>
     </nav>
     <div class="tools">
-      <button class="btn-ico" type="button" id="langBtn" aria-label="切换语言" data-i18n-attr="aria-label:ctl.lang" data-i18n="ctl.langBtn">EN</button>
-      <button class="btn-ico" type="button" id="themeBtn" aria-label="切换深浅主题" data-i18n-attr="aria-label:ctl.theme">◐</button>
+      <button class="btn-ico" type="button" id="langBtn" lang="en" data-i18n-attr="lang:ctl.langBtnLang" data-i18n="ctl.langBtn">EN</button>
+      <button class="btn-ico" type="button" id="themeBtn" aria-pressed="false" aria-label="深色模式" data-i18n-attr="aria-label:ctl.theme"><span aria-hidden="true">◐</span></button>
     </div>
   </div>
 </header>
-<main id="main">
+<main id="main" tabindex="-1">
 <section class="page-hero"><div class="wrap">
   <p class="eyebrow" data-i18n="about.eyebrow">关于</p>
-  <h1 data-i18n="about.title">先想清楚,再动手画。</h1>
+  <h1 data-i18n="about.title">先想清楚，再动手画。</h1>
   <p class="lead prose" data-i18n="about.lead">Xiaoding Studio 是一家专注品牌识别与视觉设计的独立工作室。</p>
 </div></section>
 <section><div class="wrap">
-  <div class="prose reveal"><p data-i18n="about.p1">很多品牌的问题不在"不够好看",而在"说不清自己是谁"。所以我们的第一步总是提问,而不是打开画板。</p><p data-i18n="about.p2">设计要经得起真实使用:放得很小、印成单色、放到深色背景上,仍然认得出来。</p><p data-i18n="about.p3">我们用中文和英文工作,两个站点(dingshuyi.com 与 wanwenjiao.com)分别面向不同的沟通习惯,内容和方法一致。</p></div>
+  <div class="prose reveal"><p data-i18n="about.p1">很多品牌的问题不在“不够好看”，而在“说不清自己是谁”。所以我们的第一步总是提问，而不是打开画板。</p><p data-i18n="about.p2">设计要经得起真实使用：放得很小、印成单色、放到深色背景上，仍然认得出来。</p><p data-i18n="about.p3">我们用中文和英文工作。本站同时通过 dingshuyi.com 和 wanwenjiao.com 访问，两个域名内容相同。</p></div>
 </div></section>
 <section class="alt"><div class="wrap">
   <div class="sec-head reveal"><h2 data-i18n="about.v.title">做事原则</h2></div>
   <div class="grid cols">
     <article class="card reveal"><span class="num">01</span><h3 data-i18n="about.v.1.t">清晰</h3><p data-i18n="about.v.1.d">一个品牌只说一件最重要的事。</p></article>
-    <article class="card reveal"><span class="num">02</span><h3 data-i18n="about.v.2.t">克制</h3><p data-i18n="about.v.2.d">少一点装饰,多一点辨识度。</p></article>
+    <article class="card reveal"><span class="num">02</span><h3 data-i18n="about.v.2.t">克制</h3><p data-i18n="about.v.2.d">少一点装饰，多一点辨识度。</p></article>
     <article class="card reveal"><span class="num">03</span><h3 data-i18n="about.v.3.t">可用</h3><p data-i18n="about.v.3.d">交付的东西要方便以后自己继续用。</p></article>
   </div>
-  <p class="note reveal" style="margin-top:28px" data-i18n="about.note">本站展示的作品均为概念作品,用于说明方法,不是客户项目。</p>
+  <p class="note note-gap reveal" data-i18n="about.note">本站展示的作品均为概念作品，用于说明方法，不是客户项目。</p>
   <p class="reveal"><a class="btn primary" href="index.html#contact" data-i18n="about.cta">聊聊你的项目</a></p>
 </div></section>
 </main>
 <footer>
   <div class="wrap">
     <span data-i18n="foot.copy">© Xiaoding Studio</span>
-    <span data-i18n="foot.sites">双站:dingshuyi.com / wanwenjiao.com</span>
+    <span data-i18n="foot.sites">双站：dingshuyi.com / wanwenjiao.com</span>
     <span data-i18n="foot.concept">站内作品均为概念作品。</span>
   </div>
 </footer>
-<script src="js/i18n.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

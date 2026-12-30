@@ -1,5 +1,5 @@
 User-agent: *
 Allow: /
 
-# 上线前把 {{SITE_URL}} 替换为真实域名
+# 上线前把下面一行的站点地址占位符替换为主域名(与页面 canonical 一致)
 Sitemap: {{SITE_URL}}/sitemap.xml
