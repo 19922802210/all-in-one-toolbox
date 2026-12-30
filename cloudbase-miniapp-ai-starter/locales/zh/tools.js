@@ -37,7 +37,9 @@ module.exports = {
   tool_url: {
     inputLabel: '输入文本', placeholder: '例如 https://example.com/搜索?q=张三', modeLabel: '模式', hint: '参数值模式用于 ?a=这里 的内容；整条网址模式只转义中文和空格等', encode: '编码', decode: '解码',
     modeComponent: '参数值（全部转义）', modeFull: '整条网址（保留 : / ? & =）', noResult: '还没有可用的结果', copyEmpty: '还没有可复制的结果，请先编码或解码',
-    empty: '请先输入要处理的文本', badEncoding: '这段文本不是有效的 URL 编码，可能有不完整的 %XX，或编码的不是 UTF-8 文字', cannotEncode: '文本里有无法编码的字符（例如不成对的表情符号），请检查后重试', failed: '处理失败，请检查输入'
+    empty: '请先输入要处理的文本', badEncoding: '这段文本不是有效的 URL 编码，可能有不完整的 %XX，或编码的不是 UTF-8 文字', cannotEncode: '文本里有无法编码的字符（例如不成对的表情符号），请检查后重试', failed: '处理失败，请检查输入',
+    plusSpace: '解码时把 + 当作空格', plusHint: '表单提交和多数网站的查询串用 + 表示空格，默认打开。原文里的加号编码后是 %2B，不受影响；如果要解码的内容里 + 就是加号本身（例如整条网址模式编码过的文本），请关掉',
+    badAt: '这段文本不是有效的 URL 编码：第 {n} 个字符「{frag}」处，{why}', whyHex: '% 后面应该是两位十六进制数', whyUtf8: '这组 %XX 拼不成合法的 UTF-8 文字'
   },
   tool_base64: {
     inputLabel: '输入文本', placeholder: '例如 你好，世界 或 5L2g5aW9', hint: '支持中文和表情（UTF-8），解码时可粘贴带换行的 Base64', encode: '编码', decode: '解码',
@@ -46,9 +48,9 @@ module.exports = {
   },
   tool_password: {
     length: '长度：{n} 位', lengthPre: '长度：', lengthPost: ' 位', include: '包含', hint: '每个选中的类型至少出现一次。易混淆字符指 O 0 o I l 1 |', generate: '生成密码', resultLabel: '结果（长按可选中）', strength: '强度：',
-    copyPwd: '复制密码', another: '换一个', foot: '密码只在本机生成，不保存、不上传', copyFirst: '请先点「生成密码」',
+    copyPwd: '复制密码', another: '换一个', foot: '密码只在本机生成，不保存、不上传。随机数来自系统安全随机数接口，拿不到时不会生成', copyFirst: '请先点「生成密码」',
     optLower: '小写字母', optUpper: '大写字母', optDigit: '数字', optSymbol: '符号', optNoAmbiguous: '排除易混淆字符',
-    strengthText: '{label}（约 {bits} 位）', fallbackNote: '当前环境无法使用系统随机数，已降级为 Math.random 生成，不建议用于重要账号',
+    strengthText: '{label}（约 {bits} 位）', noApi: '当前微信版本没有系统安全随机数接口（wx.getRandomValues），为避免生成能被猜到的密码，没有生成。请升级微信后再试', apiFailed: '系统安全随机数获取失败，没有生成密码，请再点一次', apiFailedWhy: '系统安全随机数获取失败（{why}），没有生成密码，请再点一次', shortBytes: '返回的随机数长度不对',
     levelWeak: '弱', levelFair: '一般', levelGood: '较强', levelStrong: '很强',
     errRandom: '随机数不够用', lengthRange: '长度需要是 {min} 到 {max} 之间的整数', pickType: '请至少选择一种字符类型', noRandom: '没有拿到随机数，请重试', randomShort: '随机数不够用，请再点一次生成'
   },

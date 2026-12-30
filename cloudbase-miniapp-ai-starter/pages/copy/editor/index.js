@@ -15,6 +15,7 @@ createPage({
     errorInfo: { code: '', message: '' },
     tplName: '',
     tplDesc: '',
+    tempNote: '', // 本模板的生成温度说明
     fields: [],
     generating: false,
     result: '',
@@ -53,7 +54,7 @@ createPage({
     // 先放下拉默认值，再用草稿覆盖
     this.values = Object.assign(L.defaultValues(tpl), L.restoreDraft(tpl, storage.getDraft(L.draftName(tpl.id))));
     storage.pushRecent(L.recentEntry(tpl));
-    this.setData({ state: 'ready', tplName: tpl.name, tplDesc: tpl.desc, fields: L.fieldRows(tpl, this.values) });
+    this.setData({ state: 'ready', tplName: tpl.name, tplDesc: tpl.desc, tempNote: L.temperatureNote(tpl), fields: L.fieldRows(tpl, this.values) });
   },
 
   // 导航栏标题用模板名（随语言变化）
@@ -66,7 +67,7 @@ createPage({
     if (!this.tpl) return;
     this.values = L.normalizeSelects(this.tpl, this.values);
     // 标题由 utils/page 的 $syncLang 按 navTitle() 刷新（只改前台页面）
-    this.setData({ tplName: this.tpl.name, tplDesc: this.tpl.desc, fields: L.fieldRows(this.tpl, this.values) });
+    this.setData({ tplName: this.tpl.name, tplDesc: this.tpl.desc, tempNote: L.temperatureNote(this.tpl), fields: L.fieldRows(this.tpl, this.values) });
   },
 
   // 找不到模板时「返回」：有上一页就返回，否则回文案列表

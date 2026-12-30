@@ -17,14 +17,20 @@ module.exports = {
     tooBig: 'Content is too large to store', noSpace: 'Not enough storage space. Please clear some history', removeFailed: 'Could not delete',
     newSession: 'New chat', sessionFull: 'You already have {n} chats. Delete an old one first', sessionMissing: 'Chat not found',
     favEmpty: 'Nothing to favorite', favDup: 'Already in your favorites', favFull: 'Favorites are full ({n}). Delete some first',
-    imageMissing: 'Image record not found', draftTooLong: 'Draft is too long', unknownScope: 'Unknown clear scope'
+    imageMissing: 'Image record not found', draftTooLong: 'Draft is too long', unknownScope: 'Unknown clear scope',
+    aux: { recent: 'recent items', draft: 'your draft', usage: 'usage stats', noSpace: 'Storage is full, so {what} could not be saved. Clear history or the gallery in Settings', tooBig: 'Could not save {what}: it is too long' }
   },
   backupCheck: {
     notBackup: 'This is not a backup file from this app', schema: 'Backup version is not supported', tooBig: 'Backup is larger than 5 MB',
     settingsMissing: 'Settings are missing', customPrompts: 'Custom prompts have a wrong format', lang: 'Language setting has a wrong format', sessions: 'Chats have a wrong format', messages: 'Messages have a wrong format',
     favs: 'Favorites have a wrong format', gallery: 'Gallery has a wrong format', recent: 'Recent items have a wrong format', usage: 'Usage has a wrong format', drafts: 'Drafts have a wrong format',
-    allInvalid: 'Every entry in this backup is malformed, so it was not imported', wipeFailed: 'Could not clear the old data', rollbackFailed: '. The rollback did not fully succeed either: {n} items could not be restored. Do not clear the mini program data. Import a backup again, or restart and check',
-    shareUnsupported: 'This WeChat version cannot share files. Please use copy', writeFailed: 'Could not write the file', readFailed: 'Could not read the file'
+    allInvalid: 'Every entry in this backup is malformed, so it was not imported', rollbackFailed: '. The rollback did not fully succeed either: {n} items could not be restored. Do not clear the mini program data. Import a backup again, or restart and check',
+    shareUnsupported: 'This WeChat version cannot share files. Please use copy', writeFailed: 'Could not write the file', readFailed: 'Could not read the file',
+    stageNoSpace: 'Not enough storage: importing temporarily needs extra space about the size of the backup. Clear the gallery or history in Settings, then try again',
+    stageMismatch: 'The staged data did not match the backup when read back ({key}), so the import was abandoned',
+    commitNoSpace: 'Not enough storage. Writing the new data failed while replacing the old data',
+    recoverDone: 'Your last backup import was interrupted and has now been completed', recoverFailTitle: 'Last import not finished',
+    recoverFailBody: 'Storage is full and {n} items have not been written yet. Clear the gallery or history in Me > Settings and the import will continue the next time you open the app. You can also import again from Backup.'
   },
   errors: {
     E_SDK_MISSING: 'Your WeChat base library is too old. Update WeChat, or set the DevTools base library to 3.17.4 or later',

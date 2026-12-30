@@ -4,6 +4,7 @@ const { storage } = require('./utils/storage');
 const config = require('./utils/config');
 const demoService = require('./services/demo');
 const i18n = require('./utils/i18n');
+const backup = require('./utils/backup');
 
 App({
   globalData: {
@@ -18,8 +19,11 @@ App({
   langListeners: [], // 页面和组件注册，切换语言时统一通知
 
   onLaunch() {
+    // 上次导入备份如果在提交途中被打断，先凭暂存补完，否则下面读到的设置可能是半套数据
+    const recovered = this.recoverImport();
     // 先确定界面语言（设置里的偏好，默认跟随系统），后面的文案都依赖它
     i18n.setLang(storage.getSettings().lang);
+    this.reportRecover(recovered);
     // 演示模式不调用 wx.cloud.init
     if (!this.globalData.demo && wx.cloud) wx.cloud.init({ env: this.globalData.envId, traceUser: true });
     // 演示模式首次启动：预置示例会话和示例图片（已有数据时不会覆盖）
@@ -28,6 +32,30 @@ App({
     }
     this.refreshTheme();
     if (wx.onThemeChange) wx.onThemeChange(() => this.refreshTheme());
+  },
+
+  // 处理被中断的导入，见 utils/backup.js。出错不影响启动
+  recoverImport() {
+    try {
+      return backup.recoverImport(storage);
+    } catch (e) {
+      return { action: 'error' };
+    }
+  },
+
+  // 语言确定后再提示，文案才是对的语言
+  reportRecover(r) {
+    if (!r) return;
+    if (r.action === 'resumed' && wx.showToast) {
+      wx.showToast({ title: i18n.t('backupCheck.recoverDone'), icon: 'none', duration: 3000 });
+    } else if (r.action === 'resume-failed' && wx.showModal) {
+      wx.showModal({
+        title: i18n.t('backupCheck.recoverFailTitle'),
+        content: i18n.t('backupCheck.recoverFailBody', { n: r.failed.length }),
+        confirmText: i18n.t('common.ok'),
+        showCancel: false
+      });
+    }
   },
 
   // 按设置重新计算主题并通知所有页面

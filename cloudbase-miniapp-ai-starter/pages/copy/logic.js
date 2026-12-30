@@ -1,5 +1,5 @@
 // 文案工坊：纯函数（不访问 wx，Node 里可直接测试）
-const { TEMPLATES, CATEGORY_KEYS, getTemplate } = require('../../config/copy-templates');
+const { TEMPLATES, CATEGORY_KEYS, getTemplate, DEFAULT_TEMPERATURE } = require('../../config/copy-templates');
 const { t, LANGS } = require('../../utils/i18n');
 
 const ALL = 'all'; // 分类筛选的「全部」，其余是分类 key
@@ -104,9 +104,22 @@ function recentEntry(template) {
   return { key: `copy:${template.id}`, type: 'copy', title: template.name, path: `/pages/copy/editor/index?id=${template.id}` };
 }
 
+// 模板的生成温度：模板里配了 0～1 的数就用，否则 0.7（见 config/copy-templates.js 的说明）
+function templateTemperature(template) {
+  const x = template && template.temperature;
+  return typeof x === 'number' && x >= 0 && x <= 1 ? x : DEFAULT_TEMPERATURE;
+}
+
+// 编辑页上的说明文字（按界面语言）
+function temperatureNote(template) {
+  const x = templateTemperature(template);
+  const feel = x <= 0.4 ? 'tempFaithful' : x <= 0.6 ? 'tempSteady' : 'tempFlexible';
+  return t('editor.tempNote', { t: x.toFixed(1), feel: t('editor.' + feel) });
+}
+
 // 流式生成：返回 ai.stream 的任务，页面用 task.done / task.stop
 function startGenerate({ ai, model, template, values, onText, onModelReplaced }) {
-  return ai.stream({ model, messages: buildMessages(template, values), temperature: 0.7, onText, onModelReplaced });
+  return ai.stream({ model, messages: buildMessages(template, values), temperature: templateTemperature(template), onText, onModelReplaced });
 }
 
 module.exports = {
@@ -114,5 +127,5 @@ module.exports = {
   getTemplate, categoryRows, filterTemplates,
   fieldRows, defaultValues, normalizeSelects, validate, buildMessages,
   draftName, restoreDraft, hasValues,
-  favPayload, recentEntry, startGenerate
+  favPayload, recentEntry, startGenerate, templateTemperature, temperatureNote
 };

@@ -37,7 +37,9 @@ module.exports = {
   tool_url: {
     inputLabel: 'Input text', placeholder: 'e.g. https://example.com/search?q=Zhang San', modeLabel: 'Mode', hint: 'Parameter mode is for the value in ?a=here. Full URL mode only escapes Chinese characters, spaces and similar', encode: 'Encode', decode: 'Decode',
     modeComponent: 'Parameter value (escape all)', modeFull: 'Full URL (keep : / ? & =)', noResult: 'No result to use yet', copyEmpty: 'Nothing to copy yet. Encode or decode first',
-    empty: 'Enter the text to process first', badEncoding: 'This is not valid URL encoding. It may contain an incomplete %XX, or the data is not UTF-8 text', cannotEncode: 'The text has characters that cannot be encoded (e.g. an unpaired emoji). Check and retry', failed: 'Processing failed. Check the input'
+    empty: 'Enter the text to process first', badEncoding: 'This is not valid URL encoding. It may contain an incomplete %XX, or the data is not UTF-8 text', cannotEncode: 'The text has characters that cannot be encoded (e.g. an unpaired emoji). Check and retry', failed: 'Processing failed. Check the input',
+    plusSpace: 'Decode + as a space', plusHint: 'Form submissions and most query strings use + for a space, so this is on by default. A real plus sign is encoded as %2B and is not affected. Turn this off if a + in your text really means a plus sign (for example, text encoded in Full URL mode)',
+    badAt: 'This is not valid URL encoding: at character {n} ("{frag}"), {why}', whyHex: '% must be followed by two hex digits', whyUtf8: 'this run of %XX bytes is not valid UTF-8 text'
   },
   tool_base64: {
     inputLabel: 'Input text', placeholder: 'e.g. Hello, world or SGVsbG8=', hint: 'Chinese and emoji are supported (UTF-8). When decoding you can paste Base64 with line breaks', encode: 'Encode', decode: 'Decode',
@@ -46,9 +48,9 @@ module.exports = {
   },
   tool_password: {
     length: 'Length: {n}', lengthPre: 'Length: ', lengthPost: ' characters', include: 'Include', hint: 'Every selected type appears at least once. Ambiguous characters are O 0 o I l 1 |', generate: 'Generate password', resultLabel: 'Result (long press to select)', strength: 'Strength: ',
-    copyPwd: 'Copy password', another: 'Another one', foot: 'Passwords are generated on this phone only. They are not saved or uploaded', copyFirst: 'Tap "Generate password" first',
+    copyPwd: 'Copy password', another: 'Another one', foot: 'Passwords are generated on this phone only. They are not saved or uploaded. Randomness comes from the system secure random API, and nothing is generated without it', copyFirst: 'Tap "Generate password" first',
     optLower: 'Lowercase letters', optUpper: 'Uppercase letters', optDigit: 'Digits', optSymbol: 'Symbols', optNoAmbiguous: 'Exclude ambiguous characters',
-    strengthText: '{label} (about {bits} bits)', fallbackNote: 'System random numbers are unavailable here, so Math.random was used. Not recommended for important accounts',
+    strengthText: '{label} (about {bits} bits)', noApi: 'This WeChat version has no secure random API (wx.getRandomValues). No password was generated, because one made without it could be guessed. Update WeChat and try again', apiFailed: 'Could not get secure random numbers, so no password was generated. Tap again', apiFailedWhy: 'Could not get secure random numbers ({why}), so no password was generated. Tap again', shortBytes: 'the random data returned was too short',
     levelWeak: 'Weak', levelFair: 'Fair', levelGood: 'Good', levelStrong: 'Strong',
     errRandom: 'Not enough random numbers', lengthRange: 'Length must be a whole number from {min} to {max}', pickType: 'Pick at least one character type', noRandom: 'Could not get random numbers. Please retry', randomShort: 'Not enough random numbers. Tap generate again'
   },

@@ -107,8 +107,10 @@ createPage({
       if (!yes) return;
       const res = L.runImport(storage, parsed.backup);
       if (!res.ok) {
-        this.setData({ result: { ok: false, text: t('backup.importFailedResult', { err: res.error }) } });
-        return this.$toast(t('backup.importFailedToast'), 'error');
+        const f = L.failTexts(res);
+        this.setData({ result: { ok: false, text: f.result } });
+        if (!res.untouched) this.refresh(); // 回滚后本机数据可能和导入前不同，概况要重读
+        return this.$toast(f.toast, 'error');
       }
       getApp().refreshTheme(); // 设置可能变了，主题立即生效
       getApp().refreshLang(); // 备份里的语言偏好也立即生效（旧备份没有该字段时回到默认 auto）

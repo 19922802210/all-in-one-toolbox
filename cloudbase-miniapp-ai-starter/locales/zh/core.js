@@ -17,14 +17,20 @@ module.exports = {
     tooBig: '内容太大，存不下', noSpace: '存储空间不足，请清理历史', removeFailed: '删除失败',
     newSession: '新对话', sessionFull: '会话已满 {n} 个，请先删除旧会话', sessionMissing: '会话不存在',
     favEmpty: '没有可收藏的内容', favDup: '已经收藏过了', favFull: '收藏已满 {n} 条，请先删除一些',
-    imageMissing: '图片记录不存在', draftTooLong: '草稿太长', unknownScope: '未知的清理范围'
+    imageMissing: '图片记录不存在', draftTooLong: '草稿太长', unknownScope: '未知的清理范围',
+    aux: { recent: '最近使用', draft: '草稿', usage: '用量统计', noSpace: '存储空间不足，{what}没能保存，可到「设置」清理历史或画廊', tooBig: '{what}太长，没能保存' }
   },
   backupCheck: {
     notBackup: '不是本工具箱的备份文件', schema: '备份版本不支持', tooBig: '备份超过 5MB',
     settingsMissing: '设置缺失', customPrompts: '自定义提示词格式错误', lang: '语言设置格式错误', sessions: '会话格式错误', messages: '消息格式错误',
     favs: '收藏格式错误', gallery: '画廊格式错误', recent: '最近使用格式错误', usage: '用量格式错误', drafts: '草稿格式错误',
-    allInvalid: '备份里的条目全部格式异常，已拒绝导入', wipeFailed: '清理旧数据失败', rollbackFailed: '；回滚也没有完全成功，有 {n} 项数据没能恢复，请不要清除小程序数据，重新导入一次备份或重启后再查看',
-    shareUnsupported: '当前版本不支持分享文件，请用复制', writeFailed: '写文件失败', readFailed: '读取文件失败'
+    allInvalid: '备份里的条目全部格式异常，已拒绝导入', rollbackFailed: '；回滚也没有完全成功，有 {n} 项数据没能恢复，请不要清除小程序数据，重新导入一次备份或重启后再查看',
+    shareUnsupported: '当前版本不支持分享文件，请用复制', writeFailed: '写文件失败', readFailed: '读取文件失败',
+    stageNoSpace: '存储空间不足：导入时要临时多占一份备份大小的空间。可先到「设置」清理画廊或历史后再试',
+    stageMismatch: '暂存的数据读回来和备份不一致（{key}），已放弃导入',
+    commitNoSpace: '存储空间不足，替换成新数据时写入失败',
+    recoverDone: '上次导入备份被中断，已自动完成', recoverFailTitle: '上次导入没有完成',
+    recoverFailBody: '存储空间不足，还有 {n} 项数据没写进去。请到「我的 → 设置」清理画廊或历史，下次打开小程序会继续完成；也可以到「数据备份」重新导入。'
   },
   errors: {
     E_SDK_MISSING: '当前微信基础库太旧，请升级微信，或把开发者工具基础库调到 3.17.4 以上',

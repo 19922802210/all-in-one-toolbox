@@ -145,6 +145,18 @@ const TEMPLATES = MODEL.map(build);
 // 分类 key：office / marketing / language，显示名在 locales 的 copy.categories
 const CATEGORY_KEYS = ['office', 'marketing', 'language'];
 
+// 生成温度：按模板类型给默认值，不跟随设置页的「对话参数」（那个滑块对话页也会改）。
+// 办公文书要稳定、不编造，取 0.5；营销文案需要多几种说法，取 0.9；
+// 翻译要忠实原文，取 0.3；润色在保留原意的前提下改写，取 0.5。其他情况 0.7。
+const DEFAULT_TEMPERATURE = 0.7;
+const CATEGORY_TEMPERATURE = { office: 0.5, marketing: 0.9, language: 0.5 };
+const TEMPLATE_TEMPERATURE = { translate: 0.3 };
+TEMPLATES.forEach((x) => {
+  const own = TEMPLATE_TEMPERATURE[x.id];
+  const cat = CATEGORY_TEMPERATURE[x.categoryKey];
+  x.temperature = own !== undefined ? own : cat !== undefined ? cat : DEFAULT_TEMPERATURE;
+});
+
 const getTemplate = (id) => TEMPLATES.find((x) => x.id === id) || null;
 
-module.exports = { TEMPLATES, CATEGORY_KEYS, getTemplate };
+module.exports = { TEMPLATES, CATEGORY_KEYS, getTemplate, DEFAULT_TEMPERATURE };

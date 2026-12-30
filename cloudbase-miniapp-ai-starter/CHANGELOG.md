@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+### 第二轮 / Round 2
+
+- 备份导入改为事务式：新数据先写入临时键并逐项读回核对，写提交日志后才替换原数据；暂存失败时原数据不变，替换途中被中断会在下次启动时补完。 / Backup import is now staged and verified before commit; an interrupted import is completed on next launch.
+- 最近使用、草稿、用量统计写满时给一次轻提示（同类 60 秒一次）。 / A light notice when recents, drafts or usage can't be saved because storage is full.
+- 文案工坊按模板类型取默认温度，编辑页上有说明。 / Copy templates now use a per-type default temperature, shown on the editor page.
+- URL 解码默认把 `+` 当空格，可关闭；解码失败时指出位置和原因。 / URL decode treats `+` as a space by default (toggle available) and reports where decoding failed.
+- 没有 `wx.getRandomValues` 时拒绝生成密码，不再降级到 `Math.random`。 / The password tool refuses to generate when `wx.getRandomValues` is unavailable instead of falling back to `Math.random`.
+
 语义评审修复，详见 [docs/review-2026-12.md](docs/review-2026-12.md)。 / Fixes from the semantic review.
 
 ### 修复 / Fixed
