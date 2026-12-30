@@ -11,11 +11,16 @@ const root = path.join(__dirname, '../..');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const LOCK = 450; // app.js 的防重复点击锁 400ms
 
+// opts.lang：模拟浏览器语言（navigator.language，jsdom 默认 en-US）；
+// 存储里没有语言设置时默认写入 fk_lang=zh，保持下面的中文断言不变；opts.keepLang 为 true 时不写，测试按浏览器语言自动选择
 function boot(storage, opts) {
   opts = opts || {};
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<script src="[^"]+"><\/script>/g, '');
+  if (!opts.keepLang && !(storage && storage.fk_lang)) storage = Object.assign({ fk_lang: 'zh' }, storage || {});
+  const raw = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const html = raw.replace(/<script src="[^"]+"><\/script>/g, '');
   const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/', pretendToBeVisual: true });
   const w = dom.window;
+  if (opts.lang) Object.defineProperty(w.navigator, 'language', { value: opts.lang, configurable: true });
   const ctx = { confirmAnswer: true, confirms: [], objectUrls: 0, observed: [], copied: null, drawThrows: false, decodeFails: false };
   w.confirm = msg => { ctx.confirms.push(msg); return ctx.confirmAnswer; };
   w.scrollTo = () => {};
@@ -53,7 +58,10 @@ function boot(storage, opts) {
       return orig.call(this, k, v);
     };
   }
-  ['lib.js', 'app.js'].forEach(f => w.eval(fs.readFileSync(path.join(root, f), 'utf8')));
+  // 防闪烁脚本（head 里的内联 script）先执行一遍，记录它设置的 <html lang>
+  const headJs = /<head>[\s\S]*?<script>([\s\S]*?)<\/script>/.exec(raw)[1];
+  w.eval(headJs); ctx.headLang = w.document.documentElement.getAttribute('lang');
+  ['i18n.js', 'lib.js', 'app.js'].forEach(f => w.eval(fs.readFileSync(path.join(root, f), 'utf8')));
   const $ = id => w.document.getElementById(id);
   const fire = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true, cancelable: true }));
   const submit = id => fire($(id), 'submit');
@@ -487,4 +495,170 @@ test('作品图片：点开预览大图，Esc 与遮罩关闭；逾期订单用 
   addOrder(t, { name: 'Alex', project: '示例公司官网', amount: 300, status: '进行中', due: ymd(-2) });
   const tag = t.doc.querySelector('#oList .order.over .tag.tag-danger');
   assert.ok(tag && /已逾期/.test(tag.textContent));
+});
+
+/* ---------- 中英双语（规范 v1 第 5 节） ---------- */
+const CJK = /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/;
+// 收集可见文字与 placeholder / aria-label / title / alt：跳过 hidden 元素和脚本；语言按钮在英文界面显示「中文」，是白名单。
+// panels 为 true 时把四个标签页都当作可见（逐页检查）
+function visibleCjk(t, panels) {
+  const d = t.doc, bad = [];
+  const hiddenUp = (el) => { for (let e = el; e; e = e.parentElement) { if (e.hidden && !(panels && e.classList.contains('panel'))) return true; if (e.tagName === 'SCRIPT') return true; } return false; };
+  const tw = d.createTreeWalker(d.body, t.w.NodeFilter.SHOW_TEXT);
+  for (let n; (n = tw.nextNode());) if (CJK.test(n.nodeValue) && !hiddenUp(n.parentElement) && n.parentElement.id !== 'btnLang') bad.push(n.nodeValue.trim());
+  d.querySelectorAll('[placeholder],[aria-label],[title],[alt]').forEach((el) => { if (hiddenUp(el)) return; ['placeholder', 'aria-label', 'title', 'alt'].forEach((a) => { const v = el.getAttribute(a); if (v && CJK.test(v)) bad.push(a + '=' + v); }); });
+  if (CJK.test(d.title)) bad.push('title=' + d.title);
+  return bad;
+}
+// 英文演示数据（假数据）：数据里的分类和状态照旧存中文枚举值，界面按语言显示
+const EN_SEED = () => ({
+  fk_works: JSON.stringify([
+    { id: 'w1', title: 'Example Co. Logo', cat: 'Logo', note: 'Minimal line mark' },
+    { id: 'w2', title: 'Example Co. Brand Kit', cat: '品牌识别', note: 'Fake demo data' },
+    { id: 'w3', title: 'Music Night Poster', cat: '海报', note: '' }
+  ]),
+  fk_orders: JSON.stringify([
+    { id: 'o1', name: 'Alex', project: 'Example Co. Logo', amount: 300, cur: 'USD', status: '待交付', due: ymd(-3) },
+    { id: 'o2', name: 'Alex', project: 'Example Co. Poster', amount: 1234.5, cur: 'EUR', status: '进行中', due: ymd(0) },
+    { id: 'o3', name: 'Example Co.', project: 'Brand kit', amount: 2000, cur: 'USD', status: '已完成', due: '' }
+  ])
+});
+
+test('双语：浏览器为英文且未保存设置时默认英文，各页无中文，枚举按语言显示、数据不变', async () => {
+  const t = boot(EN_SEED(), { keepLang: true, lang: 'en-US' });
+  assert.strictEqual(t.ctx.headLang, 'en', '防闪烁脚本按浏览器语言设 lang');
+  assert.strictEqual(t.doc.documentElement.lang, 'en');
+  assert.strictEqual(t.doc.title, 'Freelance Portfolio & Quote Kit');
+  assert.strictEqual(t.$('btnLang').textContent, '中文');
+  assert.strictEqual(t.$('btnLang').getAttribute('aria-label'), 'Switch to Chinese');
+  assert.strictEqual(t.$('btnTheme').textContent, 'Theme: System');
+  // 分类与状态：显示英文，选项的 value 仍是数据里的中文
+  assert.deepStrictEqual([...t.doc.querySelectorAll('.work .tag')].map((x) => x.textContent), ['Logo', 'Brand identity', 'Poster']);
+  assert.deepStrictEqual([...t.$('wCat').options].map((o) => o.value), ['', 'Logo', '品牌识别', '海报', '其他']);
+  assert.deepStrictEqual([...t.$('oStatus').options].map((o) => o.textContent), ['Awaiting payment', 'In progress', 'Ready to deliver', 'Completed', 'Cancelled']);
+  assert.match(t.$('oList').textContent, /Ready to deliver/);
+  assert.match(t.$('oList').textContent, /Amount USD 300/);
+  assert.match(t.$('oList').textContent, /Due not set/);
+  assert.match(t.$('alertBar').textContent, /^1 order is overdue: Alex\/Example Co\. Logo$/);
+  assert.ok(t.doc.querySelector('.over-tag').textContent === 'Overdue' && t.doc.querySelector('.today-tag').textContent === 'Due today');
+  // 筛选按中文 value 照常工作
+  t.$('wCat').value = '品牌识别'; t.fire(t.$('wCat'), 'change');
+  assert.strictEqual(t.doc.querySelectorAll('.work').length, 1);
+  t.$('wCat').value = ''; t.fire(t.$('wCat'), 'change');
+  // 报价：明细行、自动加急提示、输入修正提示为英文；发给客户的英文文案不变
+  t.$('qService').value = '品牌识别'; t.fire(t.$('qService'), 'change');
+  setVal(t, 'qRev', '4'); setVal(t, 'qDays', '3'); setVal(t, 'qQty', '1.5');
+  assert.match(t.$('qResult').querySelector('small').textContent, /^Base 1,200 \+ extra revisions 240 × rush 1\.3 = 1,872$/);
+  assert.match(t.$('qRushHint').textContent, /^Delivery is shorter than the standard 10 days/);
+  assert.match(t.$('qWarn').textContent, /rounded up to 2/);
+  assert.match(t.$('qText').value, /- Service: Brand Identity\n/);
+  // 模板：标题和说明英文，正文仍是原英文模板
+  assert.strictEqual(t.doc.querySelector('#tList h2').textContent, 'Order confirmation');
+  assert.match(t.doc.querySelector('#tList textarea').value, /^Hi \{name\},\n\nThank you for choosing me/);
+  assert.match(t.doc.querySelector('[data-i18n="tpl.help"]').textContent, /Keep the \{name\} and \{project\} placeholders/);
+  assert.strictEqual(t.$('tProject').placeholder, 'Example Co. Logo');
+  // 单价设置标签
+  assert.match(t.$('pItems').textContent, /Brand identity unit price/);
+  t.$('pForm').closest('details').open = true;
+  assert.deepStrictEqual(visibleCjk(t, true), [], '四个标签页都没有中文');
+});
+
+test('双语：英文下的提示、确认框、导入错误；保存的订单状态仍存中文', async () => {
+  const t = boot(undefined, { keepLang: true, lang: 'en-GB' });
+  t.submit('wForm'); assert.strictEqual(t.toast(), 'Enter a title');
+  t.$('oName').value = 'Alex'; t.$('oProject').value = ''; t.$('oAmount').value = '1'; t.submit('oForm');
+  await sleep(LOCK); assert.strictEqual(t.toast(), 'Enter a client name and a project');
+  addOrder(t, { name: 'Alex', project: 'Example Co. Logo', amount: 300, status: '待交付' });
+  await sleep(LOCK); assert.strictEqual(t.toast(), 'Order saved');
+  assert.strictEqual(JSON.parse(t.w.localStorage.getItem('fk_orders'))[0].status, '待交付', '数据格式不变');
+  t.doc.querySelector('#oList [data-act=del]').click();
+  assert.strictEqual(t.ctx.confirms.pop(), "Delete this order? This can't be undone.");
+  // 单价设置非法值
+  t.$('pCur').value = '1'; t.submit('pForm');
+  assert.match(t.toast(), /^1 field is invalid, so nothing was saved\./);
+  await sleep(LOCK);
+  // 图片类型
+  t.$('wAdd').click();
+  t.setFiles(t.$('wFile'), [new t.w.File(['<svg/>'], 'a.svg', { type: 'image/svg+xml' })]);
+  assert.strictEqual(t.toast(), "SVG isn't supported. Export it as PNG or JPG first.");
+  // 导入：坏 JSON、新版本、确认框（含单复数）
+  const file = (obj) => new t.w.File([typeof obj === 'string' ? obj : JSON.stringify(obj)], 'b.json', { type: 'application/json' });
+  t.setFiles(t.$('fileImport'), [file('{bad')]); await sleep(LOCK + 50);
+  assert.strictEqual(t.toast(), 'Import failed: the file is not valid JSON');
+  t.setFiles(t.$('fileImport'), [file({ app: 'freelance-kit', version: 9, works: [], orders: [] })]); await sleep(LOCK + 50);
+  assert.strictEqual(t.toast(), 'Import failed: This backup is from a newer version (v9). Update this tool first.');
+  // 旧的中文备份照常导入，数据原样
+  const old = { app: 'freelance-kit', version: 1, works: [{ id: 'a', title: '示例公司 Logo', cat: '品牌识别' }], orders: [{ id: 'o', name: 'Alex', project: '示例公司', amount: 99, status: '已完成' }, { name: '' }], tpls: {}, prices: {} };
+  t.setFiles(t.$('fileImport'), [file(old)]); await sleep(LOCK + 50);
+  assert.strictEqual(t.ctx.confirms.pop(), 'Importing replaces all current data (1 portfolio item, 1 order; 1 invalid record will be skipped). Continue?');
+  assert.strictEqual(t.toast(), 'Import complete. Skipped 1 invalid record.');
+  assert.strictEqual(JSON.parse(t.w.localStorage.getItem('fk_works'))[0].cat, '品牌识别');
+  assert.match(t.$('wList').textContent, /示例公司 Logo/, '用户数据原样显示');
+  assert.match(t.$('wList').textContent, /Brand identity/);
+  assert.match(t.$('oList').textContent, /Completed/);
+  // 读取失败的错误区
+  const e = boot({ fk_works: '{bad', fk_lang: 'en' });
+  assert.match(e.$('wList').textContent, /^Couldn't read portfolio data \(browser storage is unavailable or the data is damaged\)\. Showing an empty list/);
+  assert.strictEqual(e.toast(), "Some data couldn't be read, so defaults are used");
+  assert.deepStrictEqual(visibleCjk(e), []);
+});
+
+test('双语：切换语言立即重绘，不丢未保存输入；刷新后保持；导出备份数据不变', async () => {
+  let t = boot(EN_SEED(), { keepLang: true, lang: 'en-US' });
+  // 未保存的输入：报价、模板变量与编辑区、单价设置、订单表单、作品表单
+  t.$('qService').value = '海报'; setVal(t, 'qQty', '3');
+  t.$('tName').value = 'Alex';
+  const ta = t.doc.querySelector('#tList textarea'); ta.value = 'Hi {name}, draft edit';
+  t.doc.querySelector('#pItems input').value = '999';
+  t.$('oName').value = 'Draft client'; t.$('oStatus').value = '待付款';
+  t.$('wAdd').click(); t.$('wTitle').value = 'Unsaved work'; t.$('wCatSel').value = '海报';
+  t.$('btnLang').click();
+  assert.strictEqual(t.doc.documentElement.lang, 'zh-CN');
+  assert.strictEqual(t.w.localStorage.getItem('fk_lang'), 'zh');
+  assert.strictEqual(t.toast(), '已切换到中文');
+  assert.strictEqual(t.$('btnLang').textContent, 'EN');
+  assert.strictEqual(t.$('btnLang').getAttribute('aria-label'), '切换到英文');
+  assert.strictEqual(t.$('btnTheme').textContent, '主题：跟随系统');
+  assert.strictEqual(t.doc.title, '接单作品集与报价工具');
+  assert.strictEqual(t.doc.querySelector('[data-tab=quote]').textContent, '报价计算器');
+  assert.deepStrictEqual([...t.doc.querySelectorAll('.work .tag')].map((x) => x.textContent), ['Logo', '品牌识别', '海报']);
+  assert.match(t.$('alertBar').textContent, /^有 1 个订单已逾期：Alex\/Example Co\. Logo$/);
+  assert.match(t.$('qResult').querySelector('small').textContent, /^基础 300/);
+  assert.strictEqual(t.doc.querySelector('#tList h2').textContent, '接单确认');
+  assert.strictEqual(t.$('oStatus').options[0].textContent, '待付款');
+  // 输入保留
+  assert.strictEqual(t.$('qService').value, '海报'); assert.strictEqual(t.$('qQty').value, '3');
+  assert.strictEqual(t.$('tName').value, 'Alex'); assert.strictEqual(t.doc.querySelector('#tList textarea').value, 'Hi {name}, draft edit');
+  assert.strictEqual(t.doc.querySelector('#pItems input').value, '999');
+  assert.match(t.doc.querySelector('#pItems label').textContent, /^Logo 单价$/);
+  assert.strictEqual(t.$('oName').value, 'Draft client'); assert.strictEqual(t.$('oStatus').value, '待付款');
+  assert.ok(!t.$('wForm').hidden); assert.strictEqual(t.$('wTitle').value, 'Unsaved work'); assert.strictEqual(t.$('wCatSel').value, '海报');
+  // 刷新后保持中文（即使浏览器是英文）
+  t = boot(t.dump(), { keepLang: true, lang: 'en-US' });
+  assert.strictEqual(t.ctx.headLang, 'zh-CN'); assert.strictEqual(t.doc.documentElement.lang, 'zh-CN');
+  assert.match(t.$('oList').textContent, /待交付/);
+  // 再切回英文，刷新后保持英文（即使浏览器是中文）
+  t.$('btnLang').click();
+  assert.strictEqual(t.toast(), 'Switched to English');
+  t = boot(t.dump(), { keepLang: true, lang: 'zh-CN' });
+  assert.strictEqual(t.ctx.headLang, 'en'); assert.strictEqual(t.$('btnLang').textContent, '中文');
+  assert.deepStrictEqual(visibleCjk(t), []);
+  // 浏览器为中文、没有保存设置：默认中文
+  const z = boot(undefined, { keepLang: true, lang: 'zh-TW' });
+  assert.strictEqual(z.ctx.headLang, 'zh-CN'); assert.strictEqual(z.$('btnLang').textContent, 'EN');
+  // 英文下导出：数据里的中文枚举值不变，文件名不含中文
+  let blob = null, name = '';
+  t.w.URL.createObjectURL = (b) => { blob = b; return 'blob:x'; };
+  t.w.HTMLAnchorElement.prototype.click = function () { name = this.download; };
+  t.$('btnExport').click();
+  const data = JSON.parse(await new Promise((r) => { const fr = new t.w.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(blob); }));
+  assert.deepStrictEqual(data.works.map((w) => w.cat), ['Logo', '品牌识别', '海报']);
+  assert.strictEqual(data.orders[0].status, '待交付');
+  assert.ok(Object.keys(data.prices.items).includes('品牌识别'));
+  assert.match(name, /^freelance-kit-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  // 其他标签页切换语言：本页跟随
+  t.w.localStorage.setItem('fk_lang', 'zh');
+  t.w.dispatchEvent(new t.w.StorageEvent('storage', { key: 'fk_lang', newValue: 'zh' }));
+  assert.strictEqual(t.doc.documentElement.lang, 'zh-CN');
+  assert.strictEqual(t.doc.querySelector('[data-tab=orders]').textContent, '订单记录');
 });
