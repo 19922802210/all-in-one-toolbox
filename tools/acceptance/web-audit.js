@@ -35,6 +35,7 @@ const P = {
   ledger: { dir: '域名与云资源台账看板-20261229', lang: ['domain-cloud-ledger:lang', 'en'], seed: async (p) => { await p.click('#btnDemo'); await p.waitForTimeout(300); },
     views: [['domain', tab('[data-tab="domain"]')], ['cloud', tab('[data-tab="cloud"]')], ['sum', tab('[data-tab="sum"]')]] },
 };
+const THEME_BTN = { office: '#theme-btn', studio: '#themeBtn', aiboard: '#btnTheme', freelance: '#btnTheme', toolset: '#theme', ledger: '#btnTheme' };
 const cfg = P[key];
 if (!cfg) { console.error('未知项目 / unknown project: ' + key + '（可选 / choose: ' + Object.keys(P).join(', ') + '）'); process.exit(2); }
 const root = path.join(repo, cfg.dir);
@@ -127,6 +128,30 @@ const CJK = /[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/;
       }
     }
   }
+  // 主题三档：默认跟随系统；点击循环 跟随系统→浅色→深色→跟随系统；刷新后保持；手机和电脑都测
+  result.theme = [];
+  for (const [w, scheme] of [[1280, 'dark'], [1280, 'light'], [375, 'dark']]) {
+    const ctx = await b.newContext({ viewport: { width: w, height: 800 }, colorScheme: scheme, isMobile: w < 800, hasTouch: w < 800 });
+    await ctx.route(/^(?!http:\/\/localhost)/, (r) => r.abort());
+    const p = await ctx.newPage(); await p.goto(base + 'index.html', { waitUntil: 'load' }); await p.waitForTimeout(300);
+    const th = () => p.evaluate(() => document.documentElement.getAttribute('data-theme'));
+    const sel = THEME_BTN[key];
+    const clickTheme = async () => {
+      if (!(await p.locator(sel).isVisible())) { const m = p.locator('#menuBtn'); if (await m.count() && await m.isVisible()) await m.click(); await p.waitForTimeout(150); }
+      await p.locator(sel).click(); await p.waitForTimeout(150);
+    };
+    const seq = [await th()];
+    for (let i = 0; i < 3; i++) { await clickTheme(); seq.push(await th()); }
+    await clickTheme(); await clickTheme(); // 到“深色”
+    const chosen = await th();
+    await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(300);
+    const afterReload = await th();
+    const other = scheme === 'dark' ? 'light' : 'dark';
+    // 期望：seq = [系统, light, dark, 系统]；第二轮停在 dark，刷新后仍为 dark
+    const ok = seq[0] === scheme && seq[1] === 'light' && seq[2] === 'dark' && seq[3] === scheme && chosen === 'dark' && afterReload === 'dark';
+    result.theme.push({ width: w, scheme, seq, afterReload, ok, other });
+    await ctx.close();
+  }
   // 手机 / 电脑横向溢出
   result.overflow = [];
   for (const w of [320, 375, 1440]) {
@@ -142,13 +167,15 @@ const CJK = /[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/;
   const noEff = result.buttons.filter((x) => !x.effect);
   if (!result.buttons.length) result.errors.push('没有找到任何可点击的按钮 / no clickable buttons found');
   const cjk = result.bilingual.reduce((a, v) => a + v.hits.length, 0);
-  console.log(`${key}: overflow=${result.overflow.length} views=${result.bilingual.length} enCJK=${cjk} buttons=${result.buttons.length} noEffect=${noEff.length} pageErrors=${result.errors.length}`);
+  console.log(`${key}: theme3=${result.theme.filter((x) => x.ok).length}/${result.theme.length} overflow=${result.overflow.length} views=${result.bilingual.length} enCJK=${cjk} buttons=${result.buttons.length} noEffect=${noEff.length} pageErrors=${result.errors.length}`);
   for (const v of result.bilingual) for (const h of v.hits) console.log(`  [en ${v.view}] ${h}`);
   for (const o of result.overflow) console.log(`  [overflow] ${o.width}px ${o.view} +${o.over}px`);
   for (const x of noEff) console.log(`  [noeffect ${x.view}] <${x.tag}> "${x.text}" ${x.href} ${x.err}`);
   for (const e of [...new Set(result.errors)].slice(0, 5)) console.log('  [pageerror] ' + e);
   const realCjk = result.bilingual.reduce((a, v) => a + v.hits.filter((h) => h !== 'text: 中文').length, 0);
-  const bad = noEff.length + realCjk + result.errors.length + result.overflow.length;
+  const themeBad = result.theme.filter((x) => !x.ok);
+  for (const x of themeBad) console.log(`  [theme] ${x.width}px 系统=${x.scheme} 顺序=${x.seq.join('→')} 刷新后=${x.afterReload}`);
+  const bad = noEff.length + realCjk + result.errors.length + result.overflow.length + themeBad.length;
   console.log(bad ? `FAIL ${key}` : `PASS ${key}`);
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

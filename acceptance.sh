@@ -5,6 +5,13 @@
 set -u
 cd "$(dirname "$0")"
 command -v node >/dev/null || { echo "需要 Node 20+ / Node 20+ is required"; exit 2; }
+# --install：先装验收依赖（jsdom、playwright-core）和 Chromium，再跑验收 / install test deps and Chromium first
+if [ "${1:-}" = "--install" ]; then
+  shift
+  (cd tools/acceptance && npm install --no-audit --no-fund) || { echo "依赖安装失败 / install failed"; exit 2; }
+  (cd tools/acceptance && npx playwright-core install chromium) || echo "Chromium 下载失败，可用 CHROMIUM_PATH 指定本机 Chromium / Chromium download failed; set CHROMIUM_PATH"
+  export NODE_PATH="$PWD/tools/acceptance/node_modules${NODE_PATH:+:$NODE_PATH}"
+fi
 if [ -z "${NODE_PATH:-}" ]; then
   # 自动找 jsdom / playwright-core（全局 npm 或常见位置）
   G="$(npm root -g 2>/dev/null || true)"
