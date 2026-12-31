@@ -1,0 +1,31 @@
+<view class="page {{themeClass}}">
+  <view class="page-inner">
+    <view class="card">
+      <view class="lab">长度：{{length}} 位</view>
+      <slider min="4" max="64" step="1" value="{{length}}" activeColor="#FF7A1A" backgroundColor="{{theme === 'dark' ? '#3A2F27' : '#F1E2D2'}}" block-size="20" bindchanging="onLenChanging" bindchange="onLenChange" />
+      <view class="lab">包含</view>
+      <view class="opts">
+        <view class="chip press {{opts[item.key] ? 'active' : ''}}" wx:for="{{switches}}" wx:key="key" data-key="{{item.key}}" bindtap="onToggle">{{item.name}}</view>
+      </view>
+      <view class="hint">每个选中的类型至少出现一次。易混淆字符指 O 0 o I l 1 |</view>
+      <view class="acts">
+        <button class="btn" disabled="{{locks.gen}}" bindtap="onGenerate">生成密码</button>
+      </view>
+      <view class="err" wx:if="{{error}}">{{error}}</view>
+    </view>
+
+    <view class="card" wx:if="{{password}}">
+      <view class="lab">结果（长按可选中）</view>
+      <text class="out mono pwd" user-select>{{password}}</text>
+      <view class="hint">强度：{{strength}}</view>
+      <view class="acts">
+        <button class="btn" bindtap="onCopy">复制密码</button>
+        <button class="btn ghost" disabled="{{locks.gen}}" bindtap="onGenerate">换一个</button>
+      </view>
+    </view>
+    <view class="hint">密码只在本机生成，不保存、不上传。随机数来自系统安全随机数接口，拿不到时不会生成</view>
+  </view>
+  <aio-toast id="aio-toast" />
+  <aio-menu id="aio-menu" />
+  <aio-loading id="aio-loading" mode="overlay" theme="{{theme}}" />
+</view>

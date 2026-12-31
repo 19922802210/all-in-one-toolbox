@@ -12,7 +12,7 @@
 需要 Node 20 或更高（Node 18 也能跑预检）。Requires Node 20+ (the pre-check also runs on 18).
 
 ```bash
-cd 综合工具箱-20261229            # 或 / or cloudbase-miniapp-ai-starter
+cd all-in-one-toolbox            # 或 / or cloudbase-miniapp-ai-starter
 node scripts/verify-import.js          # 检查当前文件夹 / check this folder
 node scripts/verify-import.js --zip    # 先打包再检查打包结果 / pack, then check the packed result
 node --test                            # 全部单元测试 / all unit tests

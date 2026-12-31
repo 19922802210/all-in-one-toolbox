@@ -1,0 +1,14 @@
+{
+  "navigationBarTitleText": "AI 对话",
+  "usingComponents": {
+    "aio-icon": "/components/aio-icon/index",
+    "aio-toast": "/components/aio-toast/index",
+    "aio-menu": "/components/aio-menu/index",
+    "aio-loading": "/components/aio-loading/index",
+    "aio-empty": "/components/aio-empty/index",
+    "aio-error": "/components/aio-error/index",
+    "aio-skeleton": "/components/aio-skeleton/index",
+    "aio-markdown": "/components/aio-markdown/index",
+    "session-drawer": "./session-drawer/index"
+  }
+}

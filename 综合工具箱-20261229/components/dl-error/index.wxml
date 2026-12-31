@@ -1,7 +1,0 @@
-<view class="state theme-{{theme}}">
-  <dl-icon name="{{icon}}" color="danger" theme="{{theme}}" size="96" />
-  <view class="title">{{title}}</view>
-  <view class="desc" wx:if="{{desc}}">{{desc}}</view>
-  <view class="code" wx:if="{{code}}">错误码：{{code}}</view>
-  <view class="action" wx:if="{{showRetry}}" hover-class="hover" bindtap="onRetry">{{retryText}}</view>
-</view>

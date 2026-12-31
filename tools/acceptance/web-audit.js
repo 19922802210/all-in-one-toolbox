@@ -31,7 +31,7 @@ const P = {
   freelance: { dir: '接单作品集与报价工具-20261229', lang: ['fk_lang', 'en'],
     seed: async () => {},
     views: [['works', tab('[data-tab="works"]')], ['quote', async (p) => { await tab('[data-tab="quote"]')(p); await p.fill('#qQty', '2'); await p.locator('#qQty').dispatchEvent('input'); }], ['tpl', tab('[data-tab="tpl"]')], ['orders', tab('[data-tab="orders"]')]] },
-  toolset: { dir: '个人工具集网页版-20261229', lang: ['webtoolset.lang', 'en'], seed: async () => {}, views: 'nav' },
+  toolset: { dir: 'all-in-one-toolbox-web', lang: ['webtoolset.lang', 'en'], seed: async () => {}, views: 'nav' },
   ledger: { dir: '域名与云资源台账看板-20261229', lang: ['domain-cloud-ledger:lang', 'en'], seed: async (p) => { await p.click('#btnDemo'); await p.waitForTimeout(300); },
     views: [['domain', tab('[data-tab="domain"]')], ['cloud', tab('[data-tab="cloud"]')], ['sum', tab('[data-tab="sum"]')]] },
 };

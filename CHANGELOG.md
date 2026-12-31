@@ -27,7 +27,7 @@
 - 收尾文档：新增根目录 README.en.md、Studio 网站与自用版小程序的 README.en.md、[docs/验收清单-2026-12.md](docs/验收清单-2026-12.md)；项目地图状态更新到 #36；自用版小程序 README 写明界面仅中文。 / Wrap-up docs: new root README.en.md, README.en.md for the Studio website and the personal-edition mini program, and [docs/验收清单-2026-12.md](docs/验收清单-2026-12.md) (acceptance checklist); project map status updated to #36; the personal-edition README now states that its interface is Chinese only.
 
 ### 安全
-- 脱敏复查报告第一版（#19）写出了真实云环境 ID、小程序原始 ID 和个人邮箱，已改为掩码，复查命令改为运行时读取，不再含真实片段。`dinglaoban-toolbox-work/request*.md` 里的环境 ID 和原始 ID 也已掩码。当前文件中只剩 `综合工具箱-20261229/app.js` 一处运行所需的环境 ID。这些值仍在 git 历史中，按要求未改写历史，公开前的处理见 [docs/脱敏复查-2026-12.md](docs/脱敏复查-2026-12.md) 第 3 节。
+- 脱敏复查报告第一版（#19）写出了真实云环境 ID、小程序原始 ID 和个人邮箱，已改为掩码，复查命令改为运行时读取，不再含真实片段。`toolbox-hub-work/request*.md` 里的环境 ID 和原始 ID 也已掩码。当前文件中只剩 `all-in-one-toolbox/app.js` 一处运行所需的环境 ID。这些值仍在 git 历史中，按要求未改写历史，公开前的处理见 [docs/脱敏复查-2026-12.md](docs/脱敏复查-2026-12.md) 第 3 节。
 
 ### 文档
 - 根 README 改为项目地图：每个子项目的入口、运行方法、测试命令、状态，第三方代码清单，截图位。
