@@ -24,7 +24,16 @@ w.localStorage.setItem('pm_toolbox:lang', 'zh');
 for (const s of scripts) { w.eval(fs.readFileSync(path.join(root, s), 'utf8') + '\n//# sourceURL=' + s); }
 const $ = (s, r) => (r || w.document).querySelector(s), $$ = (s, r) => [...(r || w.document).querySelectorAll(s)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function go(hash) { w.location.hash = hash; await sleep(30); }
+// 切换路由：等 hashchange 真正触发并渲染完，而不是固定等 30ms（机器慢时 30ms 不够，Muse 上就因此失败过）
+async function go(hash) {
+  if (w.location.hash === hash) { await sleep(30); return; }
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('等待 hashchange 超时 / hashchange timeout: ' + hash)), 10000);
+    w.addEventListener('hashchange', function once() { w.removeEventListener('hashchange', once); clearTimeout(timer); setTimeout(resolve, 0); });
+    w.location.hash = hash;
+  });
+  await sleep(30);
+}
 const click = el => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
 const btn = (text, r) => $$('button', r).find(b => b.textContent.trim() === text);
 // 按钮有 400ms 防重复点击冷却,同一按钮连续操作之间要等过冷却

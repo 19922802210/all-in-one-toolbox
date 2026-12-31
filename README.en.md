@@ -92,7 +92,7 @@ On Windows / macOS you can also run `node tools/acceptance/run.js`. What it chec
   - no horizontal overflow at 320 / 375 / 1440 px;
   - the three-way theme cycles system → light → dark → system on desktop and mobile, and the choice survives a reload.
 - **Pinned versions**: jsdom 26.1.0 and playwright-core 1.66.1, locked in `tools/acceptance/package-lock.json`. The first run does `npm ci` automatically, and that copy always wins over other versions on an external NODE_PATH. Also tested with jsdom 31.3.0 on Node 24.22.1.
-- **Browser**: uses `CHROMIUM_PATH`, otherwise searches common folders (headless shell first). If none is found or it won't launch, browser acceptance is marked skipped with the reason; other steps are judged normally.
+- **Browser**: uses `CHROMIUM_PATH`, then common folders and system installs (headless shell first), launching each candidate once to confirm it works. If none works, a **headless Chromium is downloaded automatically** into `tools/acceptance/.browsers` (~130 MB, once, git-ignored). Missing system libraries are installed automatically when running as root; otherwise the command is printed. Only if the download also fails (e.g. offline) is browser acceptance marked skipped, with the reason. `bash acceptance.sh --reinstall-browser` forces a fresh download.
 - Steps with missing dependencies are marked skipped, never passed. The report is printed and written to `acceptance-report.md` in the system temp folder.
 - What it can't cover: real import and compile in WeChat DevTools, real devices, and Safari / Firefox. DevTools has no official Linux build; see [docs/Linux云电脑测试方式.md](docs/Linux云电脑测试方式.md).
 

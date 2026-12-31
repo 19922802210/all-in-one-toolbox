@@ -7,20 +7,11 @@
 let chromium;
 try { chromium = require('playwright-core').chromium; } catch (e) { console.error('SKIP: 找不到 playwright-core / playwright-core not found'); process.exit(3); }
 const http = require('http'); const fs = require('fs'); const path = require('path');
-// 找 Chromium：先 CHROMIUM_PATH，再在常见目录里找。优先无头 shell（体积小、在容器里最稳），其次完整 chrome。
-// Find Chromium: CHROMIUM_PATH first, then common folders; prefer the headless shell, then full chrome.
-function findChromium() {
-  if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return process.env.CHROMIUM_PATH;
-  const roots = [process.env.PLAYWRIGHT_BROWSERS_PATH, path.join(require('os').homedir(), '.cache/ms-playwright'), '/opt/playwright', '/inner_container/opt/playwright', '/ms-playwright'].filter(Boolean);
-  const found = [];
-  const walk = (d, depth) => { try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isFile() && /^(chrome-headless-shell|headless_shell|chrome)$/.test(e.name)) found.push(f); else if (e.isDirectory() && depth > 0) walk(f, depth - 1); } } catch (e) { /* 目录不存在 */ } };
-  roots.forEach((r) => walk(r, 4));
-  const rank = (f) => (/headless/.test(path.basename(f)) ? 0 : 1);
-  found.sort((a, b) => rank(a) - rank(b));
-  return found[0] || null;
-}
-// 容器里完整 chrome 会因 crashpad 启动失败，关掉崩溃上报即可 / full chrome dies on crashpad in containers; disable it
-const LAUNCH_ARGS = ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--disable-crash-reporter', '--disable-crashpad-for-testing'];
+// 找 Chromium 与启动参数统一放在 chromium.js（acceptance.sh 会先用它找到或自动下载，并设置 CHROMIUM_PATH）
+// Chromium lookup and launch flags live in chromium.js (acceptance.sh uses it to find or download one and sets CHROMIUM_PATH)
+const CH = require('./chromium');
+const LAUNCH_ARGS = CH.LAUNCH_ARGS;
+function findChromium() { return CH.candidates()[0] || null; }
 const H = findChromium();
 if (!H) { console.error('SKIP: 找不到 Chromium，请设置 CHROMIUM_PATH / Chromium not found; set CHROMIUM_PATH'); process.exit(3); }
 const [repo, key, outArg] = process.argv.slice(2);
