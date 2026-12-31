@@ -6,6 +6,8 @@
 
 ## 未发布
 
+- 验收：浏览器验收不再因为找不到 Chromium 而跳过。新增 `tools/acceptance/find-chromium.js`：按 CHROMIUM_PATH → playwright 浏览器目录 → 系统 chromium / chrome 查找，每个候选真的启动一次；都不行就自动下载 playwright 的无头 shell（约 110MB，官方源不通时改用镜像），缺系统库且有 root / 免密 sudo 时自动安装；`acceptance.sh` 默认执行并把结果放进 CHROMIUM_PATH（Studio 的浏览器单测也因此不再跳过），`--no-install` 可关闭。 / Acceptance: browser steps no longer skip when Chromium is missing. New `tools/acceptance/find-chromium.js` locates and test-launches CHROMIUM_PATH, playwright's browser folder and system browsers, downloads the headless shell if none works (mirror fallback), and installs system libraries when root or passwordless sudo is available; `acceptance.sh` runs it by default and exports CHROMIUM_PATH (so Studio's browser tests run too); opt out with `--no-install`.
+
 - 验收：锁定 jsdom 26.1.0 / playwright-core 1.66.1，`acceptance.sh` 自动安装并优先使用，不再依赖外部 NODE_PATH 的版本；Chromium 优先无头 shell 并关闭 crashpad，启动失败标为跳过；报告开头写明 Node、jsdom、playwright-core 版本。 / Acceptance: pinned jsdom and playwright-core, auto-installed and preferred over external NODE_PATH; robust Chromium launch with skip-on-failure; versions printed in the report.
 
 - 安全：自用版小程序的云开发环境 ID 移出代码，改为本机 `config.js`（已忽略、不打包），仓库只放占位 `config.example.js`；未配置时 AI 功能给出明确提示；check.js 规则 6 防止再写死。公开前复查结果见 docs/脱敏复查-2026-12.md。 / Security: the env ID moved out of the code into a local, ignored `config.js`; only a placeholder example is committed; clear message when unconfigured; rule 6 prevents regressions. See the redaction report for the pre-publication scan.

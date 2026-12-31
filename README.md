@@ -74,8 +74,9 @@
 ## 一键验收（Linux 云电脑可直接跑）
 
 ```bash
-bash acceptance.sh --install   # 第一次：装验收依赖（jsdom、playwright-core）和 Chromium，再跑全部验收
-bash acceptance.sh             # 之后：直接跑；只跑某几个项目：bash acceptance.sh office ledger
+bash acceptance.sh                 # 第一次会自动装验收依赖（jsdom、playwright-core）和无头 Chromium，再跑全部验收
+bash acceptance.sh office ledger   # 只跑某几个项目
+bash acceptance.sh --no-install    # 不自动下载任何东西（缺什么就标为跳过并说明）
 ```
 
 Windows / macOS 也可以运行 `node tools/acceptance/run.js`。验收内容：
@@ -88,7 +89,7 @@ Windows / macOS 也可以运行 `node tools/acceptance/run.js`。验收内容：
   - 320 / 375 / 1440 宽度没有横向溢出；
   - 主题三档在电脑和手机上都按“跟随系统 → 浅色 → 深色 → 跟随系统”切换，刷新后保持选择。
 - **依赖版本锁定**：jsdom 26.1.0、playwright-core 1.66.1，锁在 `tools/acceptance/package-lock.json`。第一次运行会自动 `npm ci`，之后总是优先用这份，外部 NODE_PATH 里的其他版本不会被用到。也实测兼容 jsdom 31.3.0（Node 24.22.1）。
-- **浏览器**：先用 `CHROMIUM_PATH`，没有就在常见目录里自动找（优先无头 shell）；找不到或启动不了时，浏览器验收标为“跳过”并写明原因，其余步骤照常判定。
+- **浏览器**：`tools/acceptance/find-chromium.js` 依次找 `CHROMIUM_PATH`、playwright 的浏览器目录（`PLAYWRIGHT_BROWSERS_PATH`，默认 `~/.cache/ms-playwright`，无头 shell 优先）、系统里的 chromium / chrome，每个候选都真的启动一次。都不行就自动下载 playwright 的无头 shell（约 110MB，只需一次；官方源不通时改用 npmmirror 镜像）；缺系统库时，如果是 root 或有免密 sudo 就自动装，否则打印要执行的命令。下载失败或仍启动不了，浏览器验收才标为“跳过”并写明原因，其余步骤照常判定。`--install` 仍可用，现在默认就会下载。
 - 缺依赖的步骤标为“跳过”，不算通过。报告写到终端和系统临时目录的 `acceptance-report.md`。
 - 它测不到的：微信开发者工具里的真实导入和编译、真机、Safari / Firefox。官方开发者工具没有 Linux 版，详见 [docs/Linux云电脑测试方式.md](docs/Linux云电脑测试方式.md)。
 

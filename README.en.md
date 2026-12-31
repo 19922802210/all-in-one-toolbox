@@ -78,8 +78,9 @@ Item-by-item acceptance results, test counts and the things you need to do yours
 ## One-click acceptance (runs on a Linux cloud machine)
 
 ```bash
-bash acceptance.sh --install   # first time: install test deps (jsdom, playwright-core) and Chromium, then run everything
-bash acceptance.sh             # afterwards; only some projects: bash acceptance.sh office ledger
+bash acceptance.sh                 # the first run installs test deps (jsdom, playwright-core) and a headless Chromium, then runs everything
+bash acceptance.sh office ledger   # only some projects
+bash acceptance.sh --no-install    # download nothing (anything missing is skipped with the reason)
 ```
 
 On Windows / macOS you can also run `node tools/acceptance/run.js`. What it checks:
@@ -92,7 +93,7 @@ On Windows / macOS you can also run `node tools/acceptance/run.js`. What it chec
   - no horizontal overflow at 320 / 375 / 1440 px;
   - the three-way theme cycles system → light → dark → system on desktop and mobile, and the choice survives a reload.
 - **Pinned versions**: jsdom 26.1.0 and playwright-core 1.66.1, locked in `tools/acceptance/package-lock.json`. The first run does `npm ci` automatically, and that copy always wins over other versions on an external NODE_PATH. Also tested with jsdom 31.3.0 on Node 24.22.1.
-- **Browser**: uses `CHROMIUM_PATH`, otherwise searches common folders (headless shell first). If none is found or it won't launch, browser acceptance is marked skipped with the reason; other steps are judged normally.
+- **Browser**: `tools/acceptance/find-chromium.js` tries `CHROMIUM_PATH`, playwright's browser folder (`PLAYWRIGHT_BROWSERS_PATH`, default `~/.cache/ms-playwright`, headless shell first) and system chromium / chrome, and actually launches each candidate. If none works it downloads playwright's headless shell (about 110 MB, once; falls back to the npmmirror mirror if the official host is unreachable). If system libraries are missing it installs them when running as root or with passwordless sudo, and otherwise prints the command to run. Only if the download fails or Chromium still won't launch is browser acceptance marked skipped with the reason; other steps are judged normally. `--install` still works; downloading is now the default.
 - Steps with missing dependencies are marked skipped, never passed. The report is printed and written to `acceptance-report.md` in the system temp folder.
 - What it can't cover: real import and compile in WeChat DevTools, real devices, and Safari / Firefox. DevTools has no official Linux build; see [docs/Linux云电脑测试方式.md](docs/Linux云电脑测试方式.md).
 
