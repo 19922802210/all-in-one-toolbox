@@ -71,6 +71,25 @@
 - 运行：双击 `index.html`。备份：导出 / 导入 JSON。
 - 测试：`node --test test/*.test.js`。
 
+## 一键验收（Linux 云电脑可直接跑）
+
+```bash
+bash acceptance.sh --install   # 第一次：装验收依赖（jsdom、playwright-core）和 Chromium，再跑全部验收
+bash acceptance.sh             # 之后：直接跑；只跑某几个项目：bash acceptance.sh office ledger
+```
+
+Windows / macOS 也可以运行 `node tools/acceptance/run.js`。验收内容：
+
+- **两个小程序**：单元测试、静态规则、导入预检。导入预检会检查 `project.config.json` 没有写死 AppID（包括游客号），页面和组件文件齐全，JSON 和 JS 合法，WXML 标签闭合；`--zip` 会先打包再检查打包结果。
+- **6 个网页项目**：单元测试、冒烟测试，以及用真实浏览器（无头 Chromium）做的验收：
+  - 页面能打开，没有脚本报错；
+  - 每个按钮点了都有反应；
+  - 英文界面没有残留中文；
+  - 320 / 375 / 1440 宽度没有横向溢出；
+  - 主题三档在电脑和手机上都按“跟随系统 → 浅色 → 深色 → 跟随系统”切换，刷新后保持选择。
+- 缺依赖的步骤标为“跳过”，不算通过。报告写到终端和系统临时目录的 `acceptance-report.md`。
+- 它测不到的：微信开发者工具里的真实导入和编译、真机、Safari / Firefox。官方开发者工具没有 Linux 版，详见 [docs/Linux云电脑测试方式.md](docs/Linux云电脑测试方式.md)。
+
 ## 截图
 
 桌面深色 / 手机浅色，全部截图和生成方法见 [docs/screenshots/](docs/screenshots/)。中文界面和英文界面各 24 张，英文截图文件名带 `-en` 后缀。

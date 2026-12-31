@@ -75,6 +75,25 @@ Item-by-item acceptance results, test counts and the things you need to do yours
 - Run: double-click `index.html`. Backup: export / import JSON.
 - Tests: `node --test test/*.test.js`.
 
+## One-click acceptance (runs on a Linux cloud machine)
+
+```bash
+bash acceptance.sh --install   # first time: install test deps (jsdom, playwright-core) and Chromium, then run everything
+bash acceptance.sh             # afterwards; only some projects: bash acceptance.sh office ledger
+```
+
+On Windows / macOS you can also run `node tools/acceptance/run.js`. What it checks:
+
+- **Both mini programs**: unit tests, static rules and the import pre-check. The pre-check verifies that `project.config.json` has no hard-coded AppID (tourist ID included), that page and component files are all present, that JSON and JS are valid and that WXML tags are closed. `--zip` packs first, then checks the packed result.
+- **The 6 web projects**: unit tests, smoke tests and a real-browser (headless Chromium) acceptance:
+  - pages open without script errors;
+  - every button does something when clicked;
+  - no Chinese is left in the English UI;
+  - no horizontal overflow at 320 / 375 / 1440 px;
+  - the three-way theme cycles system → light → dark → system on desktop and mobile, and the choice survives a reload.
+- Steps with missing dependencies are marked skipped, never passed. The report is printed and written to `acceptance-report.md` in the system temp folder.
+- What it can't cover: real import and compile in WeChat DevTools, real devices, and Safari / Firefox. DevTools has no official Linux build; see [docs/Linux云电脑测试方式.md](docs/Linux云电脑测试方式.md).
+
 ## Screenshots
 
 Desktop dark / mobile light. All screenshots and how they were made are in [docs/screenshots/](docs/screenshots/). This gallery shows the English interface (files with the `-en` suffix); the Chinese set is linked from the Chinese README.

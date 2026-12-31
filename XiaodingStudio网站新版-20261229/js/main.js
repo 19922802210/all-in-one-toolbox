@@ -12,6 +12,8 @@
   function all(s, r) { return Array.prototype.slice.call((r || doc).querySelectorAll(s)); }
   function tr(k) { return I ? I.t(lang, k) : k; }
   function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 存储不可用时静默 */ } }
+  function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function safeDel(k) { try { localStorage.removeItem(k); } catch (e) { /* 存储不可用时静默 */ } }
   /* 双花括号占位符(或其 URL 编码形式)视为未配置 */
   function isPlaceholder(v) { return /\{\{|%7B%7B/i.test(v || ''); }
 
@@ -32,27 +34,46 @@
     lang = I.set(doc, l);
     refreshModal();
     resay();
+    if (typeof syncTheme === 'function') syncTheme();
   }
   if (I) I.apply(doc, lang);
   root.classList.remove('i18n-wait');
   var langBtn = $('#langBtn');
   if (langBtn && I) langBtn.addEventListener('click', function () { setLang(lang === 'zh' ? 'en' : 'zh'); });
 
-  /* ---------- 主题 ---------- */
+  /* ---------- 主题：跟随系统 / 浅色 / 深色 三档 ---------- */
+  /* 偏好存 xd-theme：'light' / 'dark' 为手动选择；没有值即跟随系统（旧版只存过 light/dark，直接兼容）。
+     按钮依次切换 跟随系统 → 浅色 → 深色，aria-label 与 title 写当前档位；跟随系统时随系统即时切换。 */
   var themeBtn = $('#themeBtn');
   var themeMeta = $('meta[name="theme-color"]');
+  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  var memTheme = null; // 存储不可用时本次会话内记住选择
+  function themePref() {
+    // 本次会话里点过按钮就以点的为准（存储写不进或删不掉时也能切换）；否则读本地记忆
+    var t = memTheme != null ? memTheme : safeGet('xd-theme');
+    return t === 'light' || t === 'dark' ? t : 'auto';
+  }
   function syncTheme() {
-    var dark = root.getAttribute('data-theme') === 'dark';
-    if (themeBtn) themeBtn.setAttribute('aria-pressed', String(dark));
+    var pref = themePref();
+    var dark = pref === 'auto' ? !!(mq && mq.matches) : pref === 'dark';
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
     if (themeMeta) themeMeta.setAttribute('content', dark ? '#0f1013' : '#faf9f6');
+    if (themeBtn) {
+      themeBtn.setAttribute('aria-pressed', String(dark));
+      themeBtn.setAttribute('data-mode', pref);
+      var THEME_KEYS = { auto: 'ctl.theme.auto', light: 'ctl.theme.light', dark: 'ctl.theme.dark' };
+      var label = I ? I.t(lang, THEME_KEYS[pref]) : '';
+      if (label) { themeBtn.setAttribute('aria-label', label); themeBtn.setAttribute('title', label); }
+    }
   }
   syncTheme();
   if (themeBtn) themeBtn.addEventListener('click', function () {
-    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    root.setAttribute('data-theme', next);
-    safeSet('xd-theme', next);
+    var next = { auto: 'light', light: 'dark', dark: 'auto' }[themePref()];
+    memTheme = next;
+    if (next === 'auto') safeDel('xd-theme'); else safeSet('xd-theme', next);
     syncTheme();
   });
+  if (mq) { var onSys = function () { if (themePref() === 'auto') syncTheme(); }; if (mq.addEventListener) mq.addEventListener('change', onSys); else if (mq.addListener) mq.addListener(onSys); }
 
   /* ---------- 移动端菜单 ---------- */
   var menuBtn = $('#menuBtn'), nav = $('#nav');

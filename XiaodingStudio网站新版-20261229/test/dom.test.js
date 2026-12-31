@@ -42,7 +42,7 @@ function load(page, opts = {}) {
       const mem = Object.assign({}, opts.preset || {});
       const store = opts.storage === 'throw'
         ? { getItem() { throw new Error('SecurityError'); }, setItem() { throw new Error('SecurityError'); } }
-        : { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, _mem: mem };
+        : { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; }, _mem: mem };
       Object.defineProperty(w, 'localStorage', { value: store, configurable: true });
       w.matchMedia = (q) => ({
         matches: (/reduced-motion/.test(q) && !!opts.reduce) || (/color-scheme: dark/.test(q) && !!opts.dark),
@@ -90,24 +90,37 @@ test('boot.js 在 body 解析前就设置 lang 与 i18n-wait(避免中文闪一�
 test('localStorage 抛错:页面正常,主题与语言仍可切换', { skip }, async () => {
   const { w, d, errors } = await load('index.html', { storage: 'throw' });
   assert.deepStrictEqual(errors, []);
-  const before = d.documentElement.getAttribute('data-theme');
+  // 三档:跟随系统(浅)→浅色→深色;存储抛错时仍能切换
   d.querySelector('#themeBtn').click();
-  assert.notStrictEqual(d.documentElement.getAttribute('data-theme'), before);
+  d.querySelector('#themeBtn').click();
+  assert.strictEqual(d.documentElement.getAttribute('data-theme'), 'dark');
   d.querySelector('#langBtn').click();
   assert.strictEqual(d.documentElement.lang, 'en');
   assert.ok(w.XD_I18N);
 });
 
-test('主题:记忆优先,其次系统偏好;按钮 aria-pressed 与 theme-color 同步', { skip }, async () => {
+test('主题三档:默认跟随系统,依次 跟随系统→浅色→深色→跟随系统,记忆在本地;按钮 aria-pressed 与 theme-color 同步', { skip }, async () => {
   let r = await load('index.html', { dark: true });
-  assert.strictEqual(r.d.documentElement.getAttribute('data-theme'), 'dark');
-  assert.strictEqual(r.d.querySelector('#themeBtn').getAttribute('aria-pressed'), 'true');
+  const btn = () => r.d.querySelector('#themeBtn');
+  assert.strictEqual(r.d.documentElement.getAttribute('data-theme'), 'dark', '没有记忆时跟随系统(深色)');
+  assert.strictEqual(btn().getAttribute('data-mode'), 'auto');
+  assert.strictEqual(btn().getAttribute('aria-pressed'), 'true');
   assert.strictEqual(r.d.querySelector('meta[name="theme-color"]').getAttribute('content'), '#0f1013');
-  r = await load('index.html', { dark: true, preset: { 'xd-theme': 'light' } });
+  btn().click();
+  assert.strictEqual(btn().getAttribute('data-mode'), 'light');
   assert.strictEqual(r.d.documentElement.getAttribute('data-theme'), 'light');
-  r.d.querySelector('#themeBtn').click();
+  assert.strictEqual(r.w.localStorage._mem['xd-theme'], 'light');
+  btn().click();
+  assert.strictEqual(btn().getAttribute('data-mode'), 'dark');
   assert.strictEqual(r.w.localStorage._mem['xd-theme'], 'dark');
-  assert.strictEqual(r.d.querySelector('#themeBtn').getAttribute('aria-pressed'), 'true');
+  btn().click();
+  assert.strictEqual(btn().getAttribute('data-mode'), 'auto');
+  assert.ok(!('xd-theme' in r.w.localStorage._mem), '跟随系统时不存值');
+  assert.match(btn().getAttribute('aria-label'), /跟随系统/);
+  r = await load('index.html', { dark: true, preset: { 'xd-theme': 'light' } });
+  assert.strictEqual(r.d.documentElement.getAttribute('data-theme'), 'light', '记忆优先于系统');
+  r.d.querySelector('#langBtn').click();
+  assert.match(r.d.querySelector('#themeBtn').getAttribute('aria-label'), /^Theme: light/);
 });
 
 test('reveal:无 IO、减少动效、脚本失败时都不隐藏内容', { skip }, async () => {

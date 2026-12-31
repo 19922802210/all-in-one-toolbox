@@ -21,7 +21,10 @@
     'nav.label': '主导航',
     'ctl.langBtn': 'EN',
     'ctl.langBtnLang': 'en',
-    'ctl.theme': '深色模式',
+    'ctl.theme': '主题：跟随系统',
+    'ctl.theme.auto': '主题：跟随系统（点击切到浅色）',
+    'ctl.theme.light': '主题：浅色（点击切到深色）',
+    'ctl.theme.dark': '主题：深色（点击切回跟随系统）',
 
     'hero.eyebrow': '品牌识别 · 视觉设计',
     'hero.t1': '把想法，做成',
@@ -191,7 +194,10 @@
     'nav.label': 'Main navigation',
     'ctl.langBtn': '中文',
     'ctl.langBtnLang': 'zh-CN',
-    'ctl.theme': 'Dark mode',
+    'ctl.theme': 'Theme: system',
+    'ctl.theme.auto': 'Theme: system (click for light)',
+    'ctl.theme.light': 'Theme: light (click for dark)',
+    'ctl.theme.dark': 'Theme: dark (click to follow system)',
 
     'hero.eyebrow': 'Brand identity · Visual design',
     'hero.t1': 'Brands people',
