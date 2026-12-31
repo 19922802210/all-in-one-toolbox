@@ -6,6 +6,8 @@
 
 ## 未发布
 
+- 测试：两个小程序的打包测试改为在临时副本里放 config.js 和 project.private.config.json，不再往真实项目目录写文件；原来开源模板的单测并行运行时，「演示模式」测试会读到这个临时 config.js 而失败（几乎每次都失败），测试中断还可能把示例文件留在使用者的项目里。`pack()` 增加可选的源目录参数，命令行用法不变。 / Tests: the pack tests in both mini programs now put config.js and project.private.config.json in a temporary copy instead of the real project folder. Before, the starter's demo-mode test read that temporary config.js when files ran in parallel and failed almost every time, and an interrupted run could leave sample files in the user's project. `pack()` takes an optional source folder; the command line is unchanged.
+
 - 迁移：物业办公工具台（`商场物业办公工具台-20261229/` 和 `docs/screenshots/office-*.jpg`）已迁至私有仓库，本仓库不再包含；README 项目地图和验收清单只留一行说明，一键验收（`tools/acceptance/`、`acceptance.sh` 示例）去掉 `office`，截图说明和第三方代码表随之更新；网页项目从 5 个变为 4 个。 / Moved: the Property Office Toolbox (`商场物业办公工具台-20261229/` and `docs/screenshots/office-*.jpg`) now lives in a private repository and is no longer part of this one; the README project map and the acceptance checklist keep a one-line note, the one-click acceptance drops `office`, and the screenshot notes and third-party table are updated; the web projects go from 5 to 4.
 
 - Xiaoding Studio 网站已迁至私有仓库：本仓库删除该站文件夹、8 张截图和一键验收里的该站配置，README、验收清单、截图说明、脱敏复查只保留一句说明；网页项目从 6 个变为 5 个。 / The Xiaoding Studio website moved to a private repository: its folder, 8 screenshots and acceptance entries are removed here, and the READMEs, acceptance checklist, screenshot notes and redaction review keep a one-line note; web projects go from 6 to 5.
