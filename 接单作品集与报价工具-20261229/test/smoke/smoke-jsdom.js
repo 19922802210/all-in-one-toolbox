@@ -9,6 +9,19 @@ const { JSDOM } = require('jsdom');
 
 const root = path.join(__dirname, '../..');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 等条件成立（默认最多 10 秒）。机器慢时固定 sleep 不够，这里改为等真正的完成信号。
+async function waitFor(cond, what, ms = 10000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (cond()) return; await sleep(10); }
+  throw new Error('等待超时 / timed out waiting for: ' + what);
+}
+// 导入文件：等上一次导入的防重复锁释放 → 选文件 → 等这次读取完成且锁释放
+async function importFile(t, f) {
+  await waitFor(() => !t.$('btnImport').disabled, '导入按钮可用');
+  t.setFiles(t.$('fileImport'), [f]);
+  await sleep(0);
+  await waitFor(() => !t.$('btnImport').disabled, '导入完成');
+}
 const LOCK = 450; // app.js 的防重复点击锁 400ms
 
 // opts.lang：模拟浏览器语言（navigator.language，jsdom 默认 en-US）；
@@ -249,7 +262,8 @@ test('图片：压缩到 ≤1024、异步解码、懒加载生效', async () => 
   t.setFiles(t.$('wFile'), [new t.w.File([new Uint8Array(10)], 'a.jpg', { type: 'image/jpeg' })]);
   assert.match(t.$('wPreview').textContent, /压缩中/);
   assert.ok(t.$('wSave').disabled, '压缩期间禁止保存');
-  await sleep(60);
+  // 等压缩真正完成（解码桩 20ms + toBlob + 读成 dataURL），不用固定 60ms
+  await waitFor(() => t.ctx.canvasSize && !t.$('wSave').disabled && t.$('wPreview').querySelector('img'), '图片压缩完成');
   assert.deepStrictEqual(t.ctx.canvasSize, [1024, 768]);
   assert.ok(t.ctx.closed, 'ImageBitmap 已释放');
   assert.ok(!t.$('wSave').disabled);
@@ -370,8 +384,7 @@ test('导入：恶意备份被清洗，不产生可执行属性，页面不崩�
     tpls: { review: '</textarea><img src=x onerror=alert(1)>' },
     prices: { currency: '<img src=x onerror=alert(1)>', items: { Logo: { unit: '"><svg onload=alert(1)>' } } }
   };
-  t.setFiles(t.$('fileImport'), [new t.w.File([JSON.stringify(bad)], 'b.json', { type: 'application/json' })]);
-  await sleep(50);
+  await importFile(t, new t.w.File([JSON.stringify(bad)], 'b.json', { type: 'application/json' }));
   assert.match(t.ctx.confirms.pop(), /另有 2 条无效记录/);
   assert.match(t.toast(), /导入成功，跳过 2 条/);
   // head 里的防闪烁脚本和状态区的装饰图标（.state-icon svg）是页面自带的，不算注入
@@ -390,17 +403,17 @@ test('导入：版本校验、坏 JSON、写入失败整体回滚、重复导入
   const good = { app: 'freelance-kit', version: 1, works: [{ id: 'a', title: '示例公司 Logo', cat: 'Logo' }], orders: [{ id: 'o', name: 'Alex', project: '示例公司', amount: 99 }], tpls: {}, prices: {} };
   const file = (t, obj) => new t.w.File([typeof obj === 'string' ? obj : JSON.stringify(obj)], 'b.json', { type: 'application/json' });
   let t = boot();
-  t.setFiles(t.$('fileImport'), [file(t, Object.assign({}, good, { version: 9 }))]); await sleep(LOCK + 50);
+  await importFile(t, file(t, Object.assign({}, good, { version: 9 })));
   assert.match(t.toast(), /更新版本/);
-  t.setFiles(t.$('fileImport'), [file(t, '{坏')]); await sleep(LOCK + 50);
+  await importFile(t, file(t, '{坏'));
   assert.match(t.toast(), /不是有效的 JSON/);
   t.ctx.confirmAnswer = false;
-  t.setFiles(t.$('fileImport'), [file(t, good)]); await sleep(LOCK + 50);
+  await importFile(t, file(t, good));
   assert.strictEqual(t.w.localStorage.getItem('fk_works'), null, '取消确认不写入');
   t.ctx.confirmAnswer = true;
-  t.setFiles(t.$('fileImport'), [file(t, good)]); await sleep(LOCK + 50);
+  await importFile(t, file(t, good));
   const first = t.dump();
-  t.setFiles(t.$('fileImport'), [file(t, good)]); await sleep(LOCK + 50);
+  await importFile(t, file(t, good));
   assert.deepStrictEqual(t.dump(), first, '重复导入结果一致');
   assert.strictEqual(t.doc.querySelectorAll('.work').length, 1);
 
@@ -409,7 +422,7 @@ test('导入：版本校验、坏 JSON、写入失败整体回滚、重复导入
   let armed = false;
   t = boot(seed, { quota: k => armed && k === 'fk_orders' });
   armed = true;
-  t.setFiles(t.$('fileImport'), [file(t, good)]); await sleep(50);
+  await importFile(t, file(t, good));
   assert.match(t.toast(), /已还原/);
   assert.strictEqual(JSON.parse(t.w.localStorage.getItem('fk_works'))[0].id, 'keep');
   assert.strictEqual(t.w.localStorage.getItem('fk_orders'), null);
@@ -605,13 +618,13 @@ test('双语：英文下的提示、确认框、导入错误；保存的订单�
   assert.strictEqual(t.toast(), "SVG isn't supported. Export it as PNG or JPG first.");
   // 导入：坏 JSON、新版本、确认框（含单复数）
   const file = (obj) => new t.w.File([typeof obj === 'string' ? obj : JSON.stringify(obj)], 'b.json', { type: 'application/json' });
-  t.setFiles(t.$('fileImport'), [file('{bad')]); await sleep(LOCK + 50);
+  await importFile(t, file('{bad'));
   assert.strictEqual(t.toast(), 'Import failed: the file is not valid JSON');
   t.setFiles(t.$('fileImport'), [file({ app: 'freelance-kit', version: 9, works: [], orders: [] })]); await sleep(LOCK + 50);
   assert.strictEqual(t.toast(), 'Import failed: This backup is from a newer version (v9). Update this tool first.');
   // 旧的中文备份照常导入，数据原样
   const old = { app: 'freelance-kit', version: 1, works: [{ id: 'a', title: '示例公司 Logo', cat: '品牌识别' }], orders: [{ id: 'o', name: 'Alex', project: '示例公司', amount: 99, status: '已完成' }, { name: '' }], tpls: {}, prices: {} };
-  t.setFiles(t.$('fileImport'), [file(old)]); await sleep(LOCK + 50);
+  await importFile(t, file(old));
   assert.strictEqual(t.ctx.confirms.pop(), 'Importing replaces all current data (1 portfolio item, 1 order; 1 invalid record will be skipped). Continue?');
   assert.strictEqual(t.toast(), 'Import complete. Skipped 1 invalid record.');
   assert.strictEqual(JSON.parse(t.w.localStorage.getItem('fk_works'))[0].cat, '品牌识别');

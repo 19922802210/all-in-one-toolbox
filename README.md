@@ -88,7 +88,7 @@ Windows / macOS 也可以运行 `node tools/acceptance/run.js`。验收内容：
   - 320 / 375 / 1440 宽度没有横向溢出；
   - 主题三档在电脑和手机上都按“跟随系统 → 浅色 → 深色 → 跟随系统”切换，刷新后保持选择。
 - **依赖版本锁定**：jsdom 26.1.0、playwright-core 1.66.1，锁在 `tools/acceptance/package-lock.json`。第一次运行会自动 `npm ci`，之后总是优先用这份，外部 NODE_PATH 里的其他版本不会被用到。也实测兼容 jsdom 31.3.0（Node 24.22.1）。
-- **浏览器**：先用 `CHROMIUM_PATH`，没有就在常见目录里自动找（优先无头 shell）；找不到或启动不了时，浏览器验收标为“跳过”并写明原因，其余步骤照常判定。
+- **浏览器**：先用 `CHROMIUM_PATH`，再在常见目录和系统里找（优先无头 shell），每个候选都真正启动一次确认可用；都不可用就**自动下载无头 Chromium** 到 `tools/acceptance/.browsers`（约 130MB，只下载一次，已忽略不提交）。缺系统库时，以 root 运行会自动补装，否则给出补装命令。只有下载也失败（例如离线）时，浏览器验收才标为“跳过”并写明原因。`bash acceptance.sh --reinstall-browser` 可强制重新下载。
 - 缺依赖的步骤标为“跳过”，不算通过。报告写到终端和系统临时目录的 `acceptance-report.md`。
 - 它测不到的：微信开发者工具里的真实导入和编译、真机、Safari / Firefox。官方开发者工具没有 Linux 版，详见 [docs/Linux云电脑测试方式.md](docs/Linux云电脑测试方式.md)。
 
