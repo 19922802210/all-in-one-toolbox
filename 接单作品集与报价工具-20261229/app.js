@@ -86,12 +86,17 @@
     if (themeMq.addEventListener) themeMq.addEventListener('change', onSys); else if (themeMq.addListener) themeMq.addListener(onSys);
   }
   if (window.HScroll) window.HScroll.enable($('tabs'));
+  // 切换标签页；其他地方需要跳到某个面板时也调用它（例如「填写第一个订单」要先让订单面板可见，隐藏元素无法获得焦点）
+  function showTab(name) {
+    var b = null;
+    [].forEach.call($('tabs').children, function (x) { var on = x.dataset.tab === name; x.classList.toggle('on', on); if (on) b = x; });
+    if (b && window.HScroll) window.HScroll.reveal($('tabs'), b);
+    ['works', 'quote', 'tpl', 'orders'].forEach(function (id) { $(id).hidden = id !== name; });
+    if (name === 'works') observeImgs();
+  }
   $('tabs').onclick = function (e) {
     var b = e.target.closest('button'); if (!b) return;
-    [].forEach.call($('tabs').children, function (x) { x.classList.toggle('on', x === b); });
-    if (window.HScroll) window.HScroll.reveal($('tabs'), b);
-    ['works', 'quote', 'tpl', 'orders'].forEach(function (id) { $(id).hidden = id !== b.dataset.tab; });
-    if (b.dataset.tab === 'works') observeImgs();
+    showTab(b.dataset.tab);
   };
 
   /* ---------- 复制 ---------- */
@@ -174,7 +179,7 @@
     var act = b.dataset.sa;
     if (act === 'addWork') openWorkForm(null);
     if (act === 'clearFilter') { $('wSearch').value = ''; $('wCat').value = ''; renderWorks(); }
-    if (act === 'addOrder') { resetOrderForm(); $('oName').focus(); }
+    if (act === 'addOrder') { showTab('orders'); resetOrderForm(); $('oName').focus(); }
     if (act === 'import') $('btnImport').click();
     if (act === 'retry') {
       var k = b.dataset.k; delete loadErrKeys[k];
