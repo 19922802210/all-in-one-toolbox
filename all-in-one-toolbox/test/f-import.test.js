@@ -12,6 +12,16 @@ const { verify, unzipTo } = require('../scripts/verify-import.js');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'imp-'));
 const NAME = path.basename(root);
 
+// 本项目的临时副本（不含 node_modules、.git），返回副本目录；文件夹名和项目一致
+function copyProject() {
+  const dst = path.join(tmp(), NAME);
+  fs.cpSync(root, dst, {
+    recursive: true,
+    filter: (p) => !path.relative(root, p).split(path.sep).some((seg) => seg === 'node_modules' || seg === '.git')
+  });
+  return dst;
+}
+
 test('project.config.json 不写死 appid，项目名中性 / no hard-coded appid', () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(root, 'project.config.json'), 'utf8'));
   assert.ok(!('appid' in cfg));
@@ -26,26 +36,22 @@ test('project.private.config.json 被 .gitignore 忽略 / private config is git-
 
 test('pack：单一顶层文件夹、不带 appid、不带个人文件 / pack output', () => {
   const dir = tmp();
-  const priv = path.join(root, 'project.private.config.json');
-  const had = fs.existsSync(priv) ? fs.readFileSync(priv) : null;
-  fs.writeFileSync(priv, JSON.stringify({ appid: 'wx0123456789abcdef' }));
-  
-  try {
-    const { out, files } = pack(dir);
-    assert.ok(fs.existsSync(out));
-    assert.ok(!files.includes('project.private.config.json'));
-    
-    assert.ok(!files.some((f) => /^(test|scripts|node_modules)\//.test(f)));
-    const x = path.join(dir, 'x'); unzipTo(out, x);
-    assert.deepStrictEqual(fs.readdirSync(x), [NAME]);
-    const pc = JSON.parse(fs.readFileSync(path.join(x, NAME, 'project.config.json'), 'utf8'));
-    assert.ok(!('appid' in pc));
-    assert.ok(fs.existsSync(path.join(x, NAME, 'app.json')));
-    assert.deepStrictEqual(verify(path.join(x, NAME)).errors, []);
-  } finally {
-    if (had) fs.writeFileSync(priv, had); else fs.unlinkSync(priv);
-    
-  }
+  // 在临时副本里放「个人文件」，不往真实项目目录写：其他测试文件同时在跑，
+  // 真实目录里多出一个 config.js 会让它们读到非演示配置（并行时的竞态），测试中断还会把文件留在使用者的项目里
+  const before = ['config.js', 'project.private.config.json'].map((n) => fs.existsSync(path.join(root, n)));
+  const src = copyProject();
+  fs.writeFileSync(path.join(src, 'project.private.config.json'), JSON.stringify({ appid: ['wx', '0123456789', 'abcdef'].join('') }));
+  const { out, files } = pack(dir, src);
+  assert.deepStrictEqual(['config.js', 'project.private.config.json'].map((n) => fs.existsSync(path.join(root, n))), before, '真实项目目录没有被改动 / the real project folder is untouched');
+  assert.ok(fs.existsSync(out));
+  assert.ok(!files.includes('project.private.config.json'));
+  assert.ok(!files.some((f) => /^(test|scripts|node_modules)\//.test(f)));
+  const x = path.join(dir, 'x'); unzipTo(out, x);
+  assert.deepStrictEqual(fs.readdirSync(x), [NAME]);
+  const pc = JSON.parse(fs.readFileSync(path.join(x, NAME, 'project.config.json'), 'utf8'));
+  assert.ok(!('appid' in pc));
+  assert.ok(fs.existsSync(path.join(x, NAME, 'app.json')));
+  assert.deepStrictEqual(verify(path.join(x, NAME)).errors, []);
 });
 
 test('set-appid：只写 project.private.config.json，校验格式，可清除 / set-appid', () => {

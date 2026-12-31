@@ -19,7 +19,8 @@ const EXCLUDE_TOP = new Set(['project.private.config.json', 'config.js', 'test',
 const EXCLUDE_ANY = new Set(['.git', 'node_modules', '.DS_Store', 'Thumbs.db']);
 const EXCLUDE_SUFFIX = ['.log', '.zip'];
 
-function listFiles() {
+// src：要打包的目录，默认是本项目；单测传入临时副本，避免往真实项目目录里写文件
+function listFiles(src = projectDir) {
   const out = [];
   (function walk(dir, rel) {
     for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -29,7 +30,7 @@ function listFiles() {
       if (e.isDirectory()) walk(path.join(dir, e.name), r);
       else if (e.isFile()) out.push(r);
     }
-  })(projectDir, '');
+  })(src, '');
   return out;
 }
 
@@ -44,11 +45,11 @@ function projectConfig(buf) {
   return Buffer.from(JSON.stringify(cfg, null, 2) + '\n', 'utf8');
 }
 
-function buildZip(files) {
+function buildZip(files, src = projectDir) {
   const parts = []; const central = []; let offset = 0;
   const DOS_TIME = 0, DOS_DATE = (2026 - 1980) << 9 | 12 << 5 | 31; // 固定时间，zip 可重复生成
   for (const rel of files) {
-    let data = fs.readFileSync(path.join(projectDir, rel));
+    let data = fs.readFileSync(path.join(src, rel));
     if (rel === 'project.config.json') data = projectConfig(data);
     const name = Buffer.from(NAME + '/' + rel, 'utf8');
     // Info-ZIP Unicode Path 扩展字段：老版本 unzip 不认 UTF-8 标志时也能还原中文文件名
@@ -79,13 +80,13 @@ function buildZip(files) {
   return Buffer.concat([...parts, cenBuf, end]);
 }
 
-function pack(outDir) {
-  const files = listFiles();
+function pack(outDir, src = projectDir) {
+  const files = listFiles(src);
   if (!files.includes('project.config.json') || !files.includes('app.json')) throw new Error('缺少 project.config.json 或 app.json / missing project.config.json or app.json');
   const dir = path.resolve(outDir || path.dirname(projectDir));
   fs.mkdirSync(dir, { recursive: true });
   const out = path.join(dir, NAME + '.zip');
-  fs.writeFileSync(out, buildZip(files));
+  fs.writeFileSync(out, buildZip(files, src));
   return { out, files };
 }
 

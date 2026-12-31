@@ -6,6 +6,8 @@
 
 ## 未发布
 
+- 测试：两个小程序的打包测试改为在临时副本里放 config.js 和 project.private.config.json，不再往真实项目目录写文件；原来开源模板的单测并行运行时，「演示模式」测试会读到这个临时 config.js 而失败（几乎每次都失败），测试中断还可能把示例文件留在使用者的项目里。`pack()` 增加可选的源目录参数，命令行用法不变。 / Tests: the pack tests in both mini programs now put config.js and project.private.config.json in a temporary copy instead of the real project folder. Before, the starter's demo-mode test read that temporary config.js when files ran in parallel and failed almost every time, and an interrupted run could leave sample files in the user's project. `pack()` takes an optional source folder; the command line is unchanged.
+
 - 验收：锁定 jsdom 26.1.0 / playwright-core 1.66.1，`acceptance.sh` 自动安装并优先使用，不再依赖外部 NODE_PATH 的版本；Chromium 优先无头 shell 并关闭 crashpad，启动失败标为跳过；报告开头写明 Node、jsdom、playwright-core 版本。 / Acceptance: pinned jsdom and playwright-core, auto-installed and preferred over external NODE_PATH; robust Chromium launch with skip-on-failure; versions printed in the report.
 
 - 安全：自用版小程序的云开发环境 ID 移出代码，改为本机 `config.js`（已忽略、不打包），仓库只放占位 `config.example.js`；未配置时 AI 功能给出明确提示；check.js 规则 6 防止再写死。公开前复查结果见 docs/脱敏复查-2026-12.md。 / Security: the env ID moved out of the code into a local, ignored `config.js`; only a placeholder example is committed; clear message when unconfigured; rule 6 prevents regressions. See the redaction report for the pre-publication scan.
