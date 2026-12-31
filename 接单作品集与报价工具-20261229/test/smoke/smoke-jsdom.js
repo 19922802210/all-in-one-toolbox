@@ -448,7 +448,8 @@ test('多标签页：其他标签页写入后本页同步，不会用旧数据�
   assert.strictEqual(t.$('tb_final').value, '别处改的 final');
 });
 
-test('界面状态：空状态按钮可用、筛选无结果可清除、读取失败显示错误区并可重试', async () => {
+// 原来是一条测试包含三个场景；拆成三条，失败时能直接看出是哪一个场景（断言一条没删、没放宽）
+test('界面状态①：空状态按钮可用（新增作品、填写第一个订单）', async () => {
   const t = boot();
   // 列表初始的加载占位在渲染后被替换
   assert.strictEqual(t.doc.querySelectorAll('#wList .state-loading, #oList .state-loading, #tList .state-loading').length, 0);
@@ -456,16 +457,37 @@ test('界面状态：空状态按钮可用、筛选无结果可清除、读取�
   assert.ok(we && we.querySelector('.state-icon svg'), '作品空状态有 SVG 图标');
   we.querySelector('[data-sa=addWork]').click();
   assert.ok(!t.$('wForm').hidden, '「新增第一个作品」打开表单');
+  // 像用户一样先切到「订单记录」再点按钮：隐藏面板里的元素在真实浏览器里拿不到焦点
+  t.doc.querySelector('[data-tab="orders"]').click();
+  assert.ok(!t.$('orders').hidden, '订单面板可见');
+  const oe = t.$('oList').querySelector('[data-sa=addOrder]');
+  assert.ok(oe, '订单空状态有「填写第一个订单」'); oe.click();
+  assert.strictEqual(t.doc.activeElement, t.$('oName'), '「填写第一个订单」把焦点放到客户昵称');
+});
+
+test('界面状态②：在别的面板触发「填写第一个订单」也会切到订单面板并聚焦', async () => {
+  const t = boot();
+  assert.ok(t.$('orders').hidden, '初始在作品集面板');
+  t.$('oList').querySelector('[data-sa=addOrder]').click();
+  assert.ok(!t.$('orders').hidden, '自动切到订单面板');
+  assert.ok(t.doc.querySelector('[data-tab="orders"]').classList.contains('on'), '标签高亮跟着切换');
+  assert.strictEqual(t.doc.activeElement, t.$('oName'));
+});
+
+test('界面状态③：筛选无结果可清除', async () => {
+  const t = boot();
+  t.$('wList').querySelector('[data-sa=addWork]').click();
   t.$('wTitle').value = '示例公司 Logo'; t.$('wCatSel').value = 'Logo'; t.submit('wForm');
   await sleep(LOCK);
+  assert.strictEqual(t.doc.querySelectorAll('.work').length, 1, '作品已保存');
   setVal(t, 'wSearch', '不存在的关键词');
   const clr = t.$('wList').querySelector('[data-sa=clearFilter]');
   assert.ok(clr, '筛选无结果有「清除筛选」');
   clr.click();
   assert.strictEqual(t.$('wSearch').value, ''); assert.strictEqual(t.doc.querySelectorAll('.work').length, 1);
-  const oe = t.$('oList').querySelector('[data-sa=addOrder]');
-  assert.ok(oe); oe.click(); assert.strictEqual(t.doc.activeElement, t.$('oName'));
-  // 读取失败：作品、订单区显示错误状态，带「重试读取」「导入备份」
+});
+
+test('界面状态④：读取失败显示错误区，可导入备份、可重试', async () => {
   const t2 = boot({ fk_works: '{坏', fk_orders: '{坏', fk_prices: '{坏', fk_tpls: '{坏' });
   for (const id of ['wList', 'oList', 'qState', 'tState']) {
     const e = t2.$(id).querySelector('.state.state-error');
