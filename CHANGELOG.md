@@ -6,6 +6,8 @@
 
 ## 未发布
 
+- 验收：锁定 jsdom 26.1.0 / playwright-core 1.66.1，`acceptance.sh` 自动安装并优先使用，不再依赖外部 NODE_PATH 的版本；Chromium 优先无头 shell 并关闭 crashpad，启动失败标为跳过；报告开头写明 Node、jsdom、playwright-core 版本。 / Acceptance: pinned jsdom and playwright-core, auto-installed and preferred over external NODE_PATH; robust Chromium launch with skip-on-failure; versions printed in the report.
+
 - 安全：自用版小程序的云开发环境 ID 移出代码，改为本机 `config.js`（已忽略、不打包），仓库只放占位 `config.example.js`；未配置时 AI 功能给出明确提示；check.js 规则 6 防止再写死。公开前复查结果见 docs/脱敏复查-2026-12.md。 / Security: the env ID moved out of the code into a local, ignored `config.js`; only a placeholder example is committed; clear message when unconfigured; rule 6 prevents regressions. See the redaction report for the pre-publication scan.
 
 - Xiaoding Studio 主题改为三档（跟随系统 / 浅色 / 深色，默认跟随系统，本地记忆），6 个网页项目主题行为一致；一键验收新增主题三档的浏览器检查（电脑与手机）和 `--install` 选项。 / Studio theme is now three-way (system / light / dark, defaults to system, remembered locally), matching the other 5 web tools; acceptance adds a browser check of the three-way theme (desktop and mobile) and an `--install` option.

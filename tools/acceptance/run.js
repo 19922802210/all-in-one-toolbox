@@ -63,7 +63,10 @@ for (const p of list) {
   }
   rows.push(row);
 }
-let md = `# 验收结果 / Acceptance result\n\n运行于 / run: ${new Date().toISOString()}，Node ${process.version}，${os.platform()}\n\n`;
+const ver = (m) => { try { return require(m + '/package.json').version; } catch (e) { return '未找到 / not found'; } };
+const resolved = (m) => { try { return path.dirname(require.resolve(m + '/package.json')); } catch (e) { return '-'; } };
+let md = `# 验收结果 / Acceptance result\n\n运行于 / run: ${new Date().toISOString()}，Node ${process.version}，${os.platform()} ${os.arch()}\n\n`;
+md += `- jsdom ${ver('jsdom')}（${resolved('jsdom')}）\n- playwright-core ${ver('playwright-core')}（${resolved('playwright-core')}）\n- CHROMIUM_PATH ${process.env.CHROMIUM_PATH || '未设置，自动查找 / not set, auto-detect'}\n\n`;
 for (const r of rows) {
   md += `## ${r.p.name}\n\n`;
   for (const s of r.steps) md += `- ${s.status === 'PASS' ? '✅' : s.status === 'SKIP' ? '⏭️' : '❌'} ${s.label}${s.detail ? '：' + s.detail : ''}\n`;

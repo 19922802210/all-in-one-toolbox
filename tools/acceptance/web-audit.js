@@ -7,13 +7,20 @@
 let chromium;
 try { chromium = require('playwright-core').chromium; } catch (e) { console.error('SKIP: 找不到 playwright-core / playwright-core not found'); process.exit(3); }
 const http = require('http'); const fs = require('fs'); const path = require('path');
+// 找 Chromium：先 CHROMIUM_PATH，再在常见目录里找。优先无头 shell（体积小、在容器里最稳），其次完整 chrome。
+// Find Chromium: CHROMIUM_PATH first, then common folders; prefer the headless shell, then full chrome.
 function findChromium() {
   if (process.env.CHROMIUM_PATH && fs.existsSync(process.env.CHROMIUM_PATH)) return process.env.CHROMIUM_PATH;
-  const roots = [process.env.PLAYWRIGHT_BROWSERS_PATH, path.join(require('os').homedir(), '.cache/ms-playwright'), '/opt/playwright', '/inner_container/opt/playwright'].filter(Boolean);
-  const hit = (d, depth) => { try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isFile() && /^(chrome-headless-shell|headless_shell|chrome)$/.test(e.name)) return f; if (e.isDirectory() && depth > 0) { const r = hit(f, depth - 1); if (r) return r; } } } catch (e) {} return null; };
-  for (const r of roots) { const f = hit(r, 4); if (f) return f; }
-  return null;
+  const roots = [process.env.PLAYWRIGHT_BROWSERS_PATH, path.join(require('os').homedir(), '.cache/ms-playwright'), '/opt/playwright', '/inner_container/opt/playwright', '/ms-playwright'].filter(Boolean);
+  const found = [];
+  const walk = (d, depth) => { try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isFile() && /^(chrome-headless-shell|headless_shell|chrome)$/.test(e.name)) found.push(f); else if (e.isDirectory() && depth > 0) walk(f, depth - 1); } } catch (e) { /* 目录不存在 */ } };
+  roots.forEach((r) => walk(r, 4));
+  const rank = (f) => (/headless/.test(path.basename(f)) ? 0 : 1);
+  found.sort((a, b) => rank(a) - rank(b));
+  return found[0] || null;
 }
+// 容器里完整 chrome 会因 crashpad 启动失败，关掉崩溃上报即可 / full chrome dies on crashpad in containers; disable it
+const LAUNCH_ARGS = ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--disable-crash-reporter', '--disable-crashpad-for-testing'];
 const H = findChromium();
 if (!H) { console.error('SKIP: 找不到 Chromium，请设置 CHROMIUM_PATH / Chromium not found; set CHROMIUM_PATH'); process.exit(3); }
 const [repo, key, outArg] = process.argv.slice(2);
@@ -45,7 +52,9 @@ const CJK = /[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/;
   const srv = http.createServer((q, s) => { let u = decodeURIComponent(q.url.split('?')[0]); if (u.endsWith('/')) u += 'index.html'; const f = path.join(root, u); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.statusCode = 404; return s.end(); } s.setHeader('Content-Type', MIME[path.extname(f)] || 'application/octet-stream'); fs.createReadStream(f).pipe(s); });
   await new Promise((r) => srv.listen(0, r));
   const base = `http://localhost:${srv.address().port}/`;
-  const b = await chromium.launch({ executablePath: H, args: ['--no-sandbox', '--disable-gpu'] });
+  let b;
+  try { b = await chromium.launch({ executablePath: H, args: LAUNCH_ARGS, timeout: 30000 }); }
+  catch (e) { console.error('SKIP: Chromium 启动失败 / could not launch Chromium (' + H + '): ' + e.message.split('\n')[0]); srv.close(); process.exit(3); }
   const result = { key, bilingual: [], buttons: [], errors: [] };
 
   async function fresh(lang) {
