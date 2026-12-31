@@ -2,7 +2,7 @@
 
 中文 | [English](README.en.md)
 
-个人工具仓库：一个微信小程序、它的开源模板，以及 4 个本地网页工具和 1 个工作室官网。
+个人工具仓库：一个微信小程序、它的开源模板，以及 4 个本地网页工具。
 每个子项目都在自己的文件夹里，互不依赖。网页工具都是零构建，双击 `index.html` 就能用，数据只存在你自己的浏览器里。
 
 > 仓库内已不含真实云环境 ID（改为本机 `config.js`），但 git 历史里还有旧值，详见 [docs/脱敏复查-2026-12.md](docs/脱敏复查-2026-12.md)。
@@ -13,8 +13,8 @@
 |---|---|---|---|---|
 | 综合工具箱（小程序） | [`all-in-one-toolbox/`](all-in-one-toolbox/) | 微信小程序 | 微信开发者工具导入该文件夹 | 可用；两轮评审已合并（#13、#26）；界面仅中文（自用版），英文界面用开源模板 |
 | 小程序开源模板 | [`cloudbase-miniapp-ai-starter/`](cloudbase-miniapp-ai-starter/) | 微信小程序模板 | 微信开发者工具导入；未配置时进入演示模式 | 可用；三轮评审已合并（#14、#29、#31）；中英双语界面；未公开、未发 Release |
-| 物业办公工具台 | — | — | — | 已迁至私有仓库，不再在本仓库公开 |
-| Xiaoding Studio 网站新版 | [`XiaodingStudio网站新版-20261229/`](XiaodingStudio网站新版-20261229/) | 静态网站 | `index.html`、`about.html` | 可用；评审与第二轮已合并（#11、#25）；中英双语界面（建站即双语）；**未部署**，占位符待替换 |
+| 物业办公工具台 | — | — | — | 已迁至私有仓库，不在本仓库 |
+| Xiaoding Studio 网站 | — | — | — | 已迁至私有仓库，不在本仓库 |
 | AI 订阅与额度看板 | [`AI订阅与额度看板-20261229/`](AI订阅与额度看板-20261229/) | 本地网页 | `index.html` | 可用；评审与橙色主题已合并（#15、#21）；中英双语界面已合并（#32） |
 | 接单作品集与报价工具 | [`接单作品集与报价工具-20261229/`](接单作品集与报价工具-20261229/) | 本地网页 | `index.html` | 可用；评审与橙色主题已合并（#17、#23）；中英双语界面已合并（#34） |
 | 综合工具箱（网页版） | [`all-in-one-toolbox-web/`](all-in-one-toolbox-web/) | 单文件网页 | `index.html` | 可用；评审与橙色主题已合并（#16、#24）；中英双语界面已合并（#35） |
@@ -37,13 +37,6 @@
 - 用途：从自用版脱敏而来的 CloudBase AI 小程序模板，中英双语，MIT 许可证。
 - 运行：复制 `config.example.js` 为 `config.js` 并填 envId；不填时自动进入演示模式。见 [README](cloudbase-miniapp-ai-starter/README.md) / [README.en](cloudbase-miniapp-ai-starter/README.en.md)。
 - 测试：`npm ci && npx eslint . && node --test && node scripts/check.js`。
-
-### Xiaoding Studio 网站新版
-- 用途：品牌识别与视觉设计工作室官网，中英双语、深浅主题，作品区为标注了 Concept Work 的概念作品。
-- 运行：双击 `index.html` 本地预览；部署方式见 [README](XiaodingStudio网站新版-20261229/README.md) / [README.en](XiaodingStudio网站新版-20261229/README.en.md)（Cloudflare Pages，本仓库没有部署）。
-- 测试：`node --test test/*.test.js` 和 `node --check js/*.js`；jsdom 行为测试和浏览器测试要另设 `NODE_PATH`、`CHROMIUM_PATH`，见该项目 README。
-- 上线前：按 README 的替换表替换 `{{SITE_URL}}`、`{{CONTACT_EMAIL}}`、`{{FIVERR_URL}}`，把示例价格改成真实价格。
-- Lighthouse（无头 Chromium 实测首页）：性能 / 无障碍 / 最佳实践均为 100；SEO 在占位符状态下为 83，替换成真实域名后为 100。数据见该项目 README「Lighthouse 分数」。
 
 ### AI 订阅与额度看板
 - 用途：记录各 AI 平台的订阅、免费额度和 API 余额，按到期日倒计时提醒，统计月度支出（多币种分开）。
@@ -75,7 +68,7 @@ bash acceptance.sh             # 之后：直接跑；只跑某几个项目：ba
 Windows / macOS 也可以运行 `node tools/acceptance/run.js`。验收内容：
 
 - **两个小程序**：单元测试、静态规则、导入预检。导入预检会检查 `project.config.json` 没有写死 AppID（包括游客号），页面和组件文件齐全，JSON 和 JS 合法，WXML 标签闭合；`--zip` 会先打包再检查打包结果。
-- **5 个网页项目**：单元测试、冒烟测试，以及用真实浏览器（无头 Chromium）做的验收：
+- **4 个网页项目**：单元测试、冒烟测试，以及用真实浏览器（无头 Chromium）做的验收：
   - 页面能打开，没有脚本报错；
   - 每个按钮点了都有反应；
   - 英文界面没有残留中文；
@@ -88,11 +81,7 @@ Windows / macOS 也可以运行 `node tools/acceptance/run.js`。验收内容：
 
 ## 截图
 
-桌面深色 / 手机浅色，全部截图和生成方法见 [docs/screenshots/](docs/screenshots/)。中文界面和英文界面各 20 张，英文截图文件名带 `-en` 后缀。
-
-**Xiaoding Studio 网站**（首页）
-
-<img src="docs/screenshots/studio-desktop-dark.jpg" width="640" alt="Xiaoding Studio 网站 桌面深色"> <img src="docs/screenshots/studio-mobile-light.jpg" width="180" alt="Xiaoding Studio 网站 手机浅色">
+桌面深色 / 手机浅色，全部截图和生成方法见 [docs/screenshots/](docs/screenshots/)。中文界面和英文界面各 16 张，英文截图文件名带 `-en` 后缀。
 
 **AI 订阅与额度看板**（载入演示数据后）
 
