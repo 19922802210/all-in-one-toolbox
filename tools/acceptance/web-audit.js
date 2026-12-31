@@ -21,9 +21,6 @@ const click = (re) => async (p) => { const b = p.getByRole('button', { name: re 
 const hash = (h) => async (p) => { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(300); };
 const tab = (sel) => async (p) => { await p.click(sel); await p.waitForTimeout(250); };
 const P = {
-  office: { dir: '商场物业办公工具台-20261229', lang: ['pm_toolbox:lang', 'en'],
-    seed: async (p) => { await hash('#/')(p); await click(/Load demo data|载入演示数据/)(p); await click(/Replace and load|覆盖载入/)(p); await click(/Remind me later|稍后提醒/)(p); },
-    views: [['home', hash('#/')], ['schedule', hash('#/schedule')], ['attendance', hash('#/attendance')], ['boxes', hash('#/boxes')], ['inspection', hash('#/inspection')], ['data', hash('#/data')]] },
   studio: { dir: 'XiaodingStudio网站新版-20261229', lang: ['xd-lang', 'en'], seed: async () => {}, views: [['index', async () => {}], ['about', async (p, base) => { await p.goto(base + 'about.html'); await p.waitForTimeout(400); }]] },
   aiboard: { dir: 'AI订阅与额度看板-20261229', lang: ['ai-quota-board:lang', 'en'], seed: async (p) => { await p.click('#btnDemo'); await p.waitForTimeout(300); }, views: [['main', async () => {}]] },
   freelance: { dir: '接单作品集与报价工具-20261229', lang: ['fk_lang', 'en'],
@@ -33,7 +30,7 @@ const P = {
   ledger: { dir: '域名与云资源台账看板-20261229', lang: ['domain-cloud-ledger:lang', 'en'], seed: async (p) => { await p.click('#btnDemo'); await p.waitForTimeout(300); },
     views: [['domain', tab('[data-tab="domain"]')], ['cloud', tab('[data-tab="cloud"]')], ['sum', tab('[data-tab="sum"]')]] },
 };
-const THEME_BTN = { office: '#theme-btn', studio: '#themeBtn', aiboard: '#btnTheme', freelance: '#btnTheme', toolset: '#theme', ledger: '#btnTheme' };
+const THEME_BTN = { studio: '#themeBtn', aiboard: '#btnTheme', freelance: '#btnTheme', toolset: '#theme', ledger: '#btnTheme' };
 const cfg = P[key];
 if (!cfg) { console.error('未知项目 / unknown project: ' + key + '（可选 / choose: ' + Object.keys(P).join(', ') + '）'); process.exit(2); }
 const root = path.join(repo, cfg.dir);

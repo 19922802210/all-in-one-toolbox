@@ -2,7 +2,7 @@
 
 中文 | [English](README.en.md)
 
-个人工具仓库：一个微信小程序、它的开源模板，以及 5 个本地网页工具和 1 个工作室官网。
+个人工具仓库：一个微信小程序、它的开源模板，以及 4 个本地网页工具和 1 个工作室官网。
 每个子项目都在自己的文件夹里，互不依赖。网页工具都是零构建，双击 `index.html` 就能用，数据只存在你自己的浏览器里。
 
 > 仓库内已不含真实云环境 ID（改为本机 `config.js`），但 git 历史里还有旧值，详见 [docs/脱敏复查-2026-12.md](docs/脱敏复查-2026-12.md)。
@@ -13,7 +13,7 @@
 |---|---|---|---|---|
 | 综合工具箱（小程序） | [`all-in-one-toolbox/`](all-in-one-toolbox/) | 微信小程序 | 微信开发者工具导入该文件夹 | 可用；两轮评审已合并（#13、#26）；界面仅中文（自用版），英文界面用开源模板 |
 | 小程序开源模板 | [`cloudbase-miniapp-ai-starter/`](cloudbase-miniapp-ai-starter/) | 微信小程序模板 | 微信开发者工具导入；未配置时进入演示模式 | 可用；三轮评审已合并（#14、#29、#31）；中英双语界面；未公开、未发 Release |
-| 物业办公工具台 | [`商场物业办公工具台-20261229/`](商场物业办公工具台-20261229/) | 本地网页 | `index.html` | 可用；评审、橙色主题、第二轮已合并（#12、#20、#28）；中英双语界面已合并（#36） |
+| 物业办公工具台 | — | — | — | 已迁至私有仓库，不再在本仓库公开 |
 | Xiaoding Studio 网站新版 | [`XiaodingStudio网站新版-20261229/`](XiaodingStudio网站新版-20261229/) | 静态网站 | `index.html`、`about.html` | 可用；评审与第二轮已合并（#11、#25）；中英双语界面（建站即双语）；**未部署**，占位符待替换 |
 | AI 订阅与额度看板 | [`AI订阅与额度看板-20261229/`](AI订阅与额度看板-20261229/) | 本地网页 | `index.html` | 可用；评审与橙色主题已合并（#15、#21）；中英双语界面已合并（#32） |
 | 接单作品集与报价工具 | [`接单作品集与报价工具-20261229/`](接单作品集与报价工具-20261229/) | 本地网页 | `index.html` | 可用；评审与橙色主题已合并（#17、#23）；中英双语界面已合并（#34） |
@@ -37,12 +37,6 @@
 - 用途：从自用版脱敏而来的 CloudBase AI 小程序模板，中英双语，MIT 许可证。
 - 运行：复制 `config.example.js` 为 `config.js` 并填 envId；不填时自动进入演示模式。见 [README](cloudbase-miniapp-ai-starter/README.md) / [README.en](cloudbase-miniapp-ai-starter/README.en.md)。
 - 测试：`npm ci && npx eslint . && node --test && node scripts/check.js`。
-
-### 物业办公工具台
-- 用途：排班表、考勤统计、档案盒台账、夜间抽查表、首页仪表盘；可导出 Excel、A4 横向打印。
-- 运行：双击 `index.html`，断网可用。数据存在浏览器 localStorage。
-- 备份：页面里「导出备份（JSON）」，换电脑时「导入备份」。
-- 测试：`node --test test/*.test.js`。
 
 ### Xiaoding Studio 网站新版
 - 用途：品牌识别与视觉设计工作室官网，中英双语、深浅主题，作品区为标注了 Concept Work 的概念作品。
@@ -75,13 +69,13 @@
 
 ```bash
 bash acceptance.sh --install   # 第一次：装验收依赖（jsdom、playwright-core）和 Chromium，再跑全部验收
-bash acceptance.sh             # 之后：直接跑；只跑某几个项目：bash acceptance.sh office ledger
+bash acceptance.sh             # 之后：直接跑；只跑某几个项目：bash acceptance.sh aiboard ledger
 ```
 
 Windows / macOS 也可以运行 `node tools/acceptance/run.js`。验收内容：
 
 - **两个小程序**：单元测试、静态规则、导入预检。导入预检会检查 `project.config.json` 没有写死 AppID（包括游客号），页面和组件文件齐全，JSON 和 JS 合法，WXML 标签闭合；`--zip` 会先打包再检查打包结果。
-- **6 个网页项目**：单元测试、冒烟测试，以及用真实浏览器（无头 Chromium）做的验收：
+- **5 个网页项目**：单元测试、冒烟测试，以及用真实浏览器（无头 Chromium）做的验收：
   - 页面能打开，没有脚本报错；
   - 每个按钮点了都有反应；
   - 英文界面没有残留中文；
@@ -94,11 +88,7 @@ Windows / macOS 也可以运行 `node tools/acceptance/run.js`。验收内容：
 
 ## 截图
 
-桌面深色 / 手机浅色，全部截图和生成方法见 [docs/screenshots/](docs/screenshots/)。中文界面和英文界面各 24 张，英文截图文件名带 `-en` 后缀。
-
-**物业办公工具台**（排班表（演示数据））
-
-<img src="docs/screenshots/office-desktop-dark.jpg" width="640" alt="物业办公工具台 桌面深色"> <img src="docs/screenshots/office-mobile-light.jpg" width="180" alt="物业办公工具台 手机浅色">
+桌面深色 / 手机浅色，全部截图和生成方法见 [docs/screenshots/](docs/screenshots/)。中文界面和英文界面各 20 张，英文截图文件名带 `-en` 后缀。
 
 **Xiaoding Studio 网站**（首页）
 
@@ -130,7 +120,6 @@ Windows / macOS 也可以运行 `node tools/acceptance/run.js`。验收内容：
 
 | 名称 | 版本 | 用在哪里 | 许可证 |
 |---|---|---|---|
-| SheetJS（xlsx） | 0.18.5 | 物业办公工具台导出 / 导入 Excel | Apache-2.0 |
 | qrcode-generator（Kazuhiko Arase） | 1.4.4 | 小程序、开源模板、综合工具箱（网页版）的二维码 | MIT |
 
 各项目 README 里写了具体来源。开源模板的开发依赖（ESLint）只在开发时用，不打进小程序。

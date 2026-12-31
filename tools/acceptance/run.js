@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 一键验收：node tools/acceptance/run.js [项目key ...]   （Linux / macOS / Windows 都能跑）
 // One-click acceptance for every project. Exit code 0 only if everything passes.
-// 项目 key / keys: mini starter office studio aiboard freelance toolset ledger
+// 项目 key / keys: mini starter studio aiboard freelance toolset ledger
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -12,7 +12,6 @@ const NODE = process.execPath;
 const P = [
   { key: 'mini', dir: 'all-in-one-toolbox', name: '综合工具箱 / All-in-One Toolbox (mini program)', kind: 'mini', tests: [['--test']], extra: [['scripts/check.js'], ['scripts/verify-import.js'], ['scripts/verify-import.js', '--zip']] },
   { key: 'starter', dir: 'cloudbase-miniapp-ai-starter', name: 'CloudBase AI Starter (mini program template)', kind: 'mini', tests: [['--test']], extra: [['scripts/check.js'], ['scripts/verify-import.js'], ['scripts/verify-import.js', '--zip']] },
-  { key: 'office', dir: '商场物业办公工具台-20261229', name: '物业办公工具台 / Property Office Toolbox', kind: 'web', tests: [['--test', 'test/'], ['test/smoke/smoke-jsdom.js']] },
   { key: 'studio', dir: 'XiaodingStudio网站新版-20261229', name: 'Xiaoding Studio', kind: 'web', tests: [['--test', 'test/']] },
   { key: 'aiboard', dir: 'AI订阅与额度看板-20261229', name: 'AI 订阅与额度看板 / AI Subscriptions & Quotas', kind: 'web', tests: [['--test', 'test/'], ['test/smoke/smoke-jsdom.js']] },
   { key: 'freelance', dir: '接单作品集与报价工具-20261229', name: '接单作品集与报价工具 / Freelance Kit', kind: 'web', tests: [['--test', 'test/lib.test.js', 'test/ui.test.js', 'test/i18n.test.js', 'test/hscroll.test.js'], ['--test', 'test/smoke/smoke-jsdom.js']] },
