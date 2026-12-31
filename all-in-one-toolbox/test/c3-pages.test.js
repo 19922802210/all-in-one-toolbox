@@ -45,7 +45,7 @@ test('入口都真实可达：我的页、首页入口路径全部在 app.json �
 
 test('关于页：不硬编码环境 ID，额度说明含四模型、下线日期与自动转 1214 计费风险', () => {
   const appJs = read('app.js');
-  const envId = appJs.match(/ENV_ID = '([^']+)'/)[1];
+  const envId = 'your-env-id-here'; // 页面不应写任何环境 ID（真实值只在本机 config.js）
   PAGES.forEach((p) => ['js', 'wxml', 'wxss'].concat(fs.existsSync(path.join(ROOT, `pages/${p}/logic.js`)) ? [] : []).forEach((ext) => {
     assert.ok(!read(`pages/${p}/index.${ext}`).includes(envId), `${p}/index.${ext} 含环境 ID`);
   }));

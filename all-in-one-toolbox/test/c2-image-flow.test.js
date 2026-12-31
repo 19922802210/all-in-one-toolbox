@@ -10,7 +10,7 @@ const PNG = { url: 'https://img.example.com/x.png', width: 1024, height: 1024 };
 function setup(opts = {}) {
   const store = new Map();
   const log = { toasts: [], menuKey: null, confirm: true, album: [], openSetting: 0, preview: [], removed: [], albumErr: null, downloadFail: null, calls: [] };
-  const app = { globalData: { theme: 'light', pendingPrompt: null }, themeListeners: [], refreshTheme() { return 'light'; } };
+  const app = { globalData: { theme: 'light', envId: 'env-test', pendingPrompt: null }, themeListeners: [], refreshTheme() { return 'light'; } };
   global.getApp = () => app;
   global.wx = {
     getStorageSync: (k) => (store.has(k) ? JSON.parse(store.get(k)) : ''),

@@ -69,6 +69,7 @@ const ERRORS = {
   E_RATE: ['请求太频繁，请稍等几秒再试', true],
   E_MODERATION: ['内容没通过安全审核，请换个说法', false],
   E_AUTH: ['云开发环境未就绪：请确认填了自己的 AppID（游客模式不行）', false],
+  E_NO_ENV: ['还没配置云开发环境 ID：复制 config.example.js 为 config.js，填入你的环境 ID 后重新编译（见 README）', false],
   E_PARAM: ['参数不被接受，请在设置里恢复默认温度', false],
   E_TIMEOUT: ['等太久了，可能网络慢或模型忙，请重试', true],
   E_NET: ['网络不通，请检查网络后重试', true],

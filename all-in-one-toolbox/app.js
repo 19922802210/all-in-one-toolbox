@@ -3,11 +3,14 @@ const theme = require('./utils/theme');
 const { storage } = require('./utils/storage');
 const backup = require('./utils/backup');
 
-const ENV_ID = 'dinglaoban-toolbox-d9c9jaf1c6ffc'; // 环境 ID 只在此处出现
+// 云开发环境 ID 不写在代码里：放在本机 config.js（已忽略），见 config.example.js 与 README
+// The CloudBase environment ID is not in the code: put it in the local, git-ignored config.js (see config.example.js and README)
+const env = require('./utils/env').read();
 
 App({
   globalData: {
-    envId: ENV_ID,
+    envId: env.envId, // 未配置时为空字符串 / empty when not configured
+    envConfigured: env.configured,
     version: '1.0.0',
     theme: 'light',
     pendingPrompt: null // {target:'chat'|'image', text}：首页/收藏写入，目标页 onShow 读取后清空
@@ -15,7 +18,8 @@ App({
   themeListeners: [],
 
   onLaunch() {
-    if (wx.cloud) wx.cloud.init({ env: ENV_ID, traceUser: true });
+    // 未配置环境 ID 时不初始化云开发：本地工具照常用，AI 功能会提示先配置 / without an env ID, local tools still work and AI asks you to configure it
+    if (wx.cloud && env.configured) wx.cloud.init({ env: env.envId, traceUser: true });
     this.recoverImport();
     this.refreshTheme();
     // 系统切换深浅色：除了通知页面，还要立即改导航栏和窗口背景，不等下次 onShow

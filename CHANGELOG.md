@@ -6,6 +6,8 @@
 
 ## 未发布
 
+- 安全：自用版小程序的云开发环境 ID 移出代码，改为本机 `config.js`（已忽略、不打包），仓库只放占位 `config.example.js`；未配置时 AI 功能给出明确提示；check.js 规则 6 防止再写死。公开前复查结果见 docs/脱敏复查-2026-12.md。 / Security: the env ID moved out of the code into a local, ignored `config.js`; only a placeholder example is committed; clear message when unconfigured; rule 6 prevents regressions. See the redaction report for the pre-publication scan.
+
 - Xiaoding Studio 主题改为三档（跟随系统 / 浅色 / 深色，默认跟随系统，本地记忆），6 个网页项目主题行为一致；一键验收新增主题三档的浏览器检查（电脑与手机）和 `--install` 选项。 / Studio theme is now three-way (system / light / dark, defaults to system, remembered locally), matching the other 5 web tools; acceptance adds a browser check of the three-way theme (desktop and mobile) and an `--install` option.
 
 - 展示名中性化：仓库总览「工具箱中枢 / Toolbox Hub」，小程序与网页工具集「综合工具箱 / All-in-One Toolbox」，办公台「物业办公工具台 / Property Office Toolbox」；README、界面标题、文档、截图说明同步，截图重新生成；仓库 slug 与文件夹名待确认后再改。 / Neutral display names: Toolbox Hub, All-in-One Toolbox, Property Office Toolbox; READMEs, UI titles, docs and screenshots updated; repo slug and folder names await confirmation.

@@ -158,16 +158,9 @@ test('project.config.json 与环境 ID', () => {
   // 不写死 appid（包括游客模式 touristappid）：导入开发者工具时由使用者在弹窗里填自己的 AppID
   assert.ok(!('appid' in cfg), 'project.config.json 不应写死 appid');
   assert.strictEqual(cfg.libVersion, '3.17.4');
-  const m = /ENV_ID = '([^']+)'/.exec(read('app.js'));
-  assert.ok(m);
-  const hits = [];
-  (function walk(dir) {
-    for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (['node_modules', '.git', '.kiro'].includes(f.name) || f.name === 'README.md' || f.name === '进度.md') continue;
-      const p = path.join(dir, f.name);
-      if (f.isDirectory()) walk(p);
-      else if (fs.readFileSync(p, 'utf8').includes(m[1])) hits.push(path.relative(root, p));
-    }
-  })(root);
-  assert.deepStrictEqual(hits, ['app.js']);
+  // 环境 ID 不写在代码里：app.js 从 utils/env 读取本机 config.js
+  assert.ok(!/ENV_ID\s*=\s*'/.test(read('app.js')), 'app.js 不应写死环境 ID');
+  assert.match(read('app.js'), /require\('\.\/utils\/env'\)/);
+  assert.match(read('config.example.js'), /envId: 'your-env-id-here'/);
+  assert.match(read('.gitignore'), /^\/config\.js$/m);
 });

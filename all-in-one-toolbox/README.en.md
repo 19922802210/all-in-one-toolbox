@@ -40,7 +40,7 @@ This project calls CloudBase AI, so **you must use your own AppID**. Tourist mod
    - **Backend service**: choose "WeChat Cloud Development".
 4. Click OK. DevTools saves the AppID you entered to the project config.
 5. Under "Details → Local Settings → Debug base library" choose **3.17.4 or later** (chat needs 3.15.1, image generation 3.17.4).
-6. The cloud environment ID is the `ENV_ID` constant in `app.js` (the only place in the project). To use your own environment, change it there; the environment needs CloudBase enabled and AI quota.
+6. **Set your CloudBase environment ID**: copy `config.example.js` in this folder to `config.js` and replace `envId` with your own environment ID (Tencent Cloud CloudBase console → Environment overview, or the top of the Cloud panel in DevTools). `config.js` is git-ignored, never committed and never packed by `scripts/pack.js`. Without it the app still opens and the local tools work; AI chat and image generation ask you to configure it first. The environment needs CloudBase enabled and AI quota.
 7. Click "Compile" to run.
 
 ### Changing the AppID after import
