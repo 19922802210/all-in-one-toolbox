@@ -1,0 +1,42 @@
+<view class="page {{themeClass}}">
+  <view class="page-inner">
+    <view class="card">
+      <view class="lab">开始日期</view>
+      <view class="row">
+        <picker class="pick" mode="date" value="{{start}}" start="1000-01-01" end="9999-12-31" bindchange="onPickStart">
+          <view class="field pick-box {{start ? '' : 'empty'}}">{{start || '点这里选择日期'}}</view>
+        </picker>
+        <view class="chip press tdy" bindtap="onStartToday">今天</view>
+      </view>
+      <view class="lab">结束日期</view>
+      <view class="row">
+        <picker class="pick" mode="date" value="{{end}}" start="1000-01-01" end="9999-12-31" bindchange="onPickEnd">
+          <view class="field pick-box {{end ? '' : 'empty'}}">{{end || '点这里选择日期'}}</view>
+        </picker>
+        <view class="chip press tdy" bindtap="onEndToday">今天</view>
+      </view>
+      <view class="opts">
+        <view class="chip press {{includeEnd ? 'active' : ''}}" bindtap="onToggleEnd">把结束日也算进去</view>
+      </view>
+      <view class="warnbox" wx:if="{{reversedNote}}">{{reversedNote}}</view>
+      <view class="err" wx:if="{{error}}">{{error}}</view>
+      <view class="hint" wx:if="{{!rows.length && !error}}">选好两个日期后自动计算</view>
+    </view>
+
+    <view class="card" wx:if="{{rows.length}}">
+      <view class="kv" wx:for="{{rows}}" wx:key="label">
+        <view class="kv-k">{{item.label}}</view>
+        <view class="kv-v">{{item.value}}</view>
+      </view>
+      <view class="hint">工作日按周一至周五计算，没有排除法定节假日和调休</view>
+      <view class="hint">几个月几天的算法：从开始日起每次加一整月，遇到没有这一天的月份取月末（1 月 31 日加 1 个月是 2 月底），剩下的算天数。和综合工具箱网页版一致</view>
+      <view class="acts">
+        <button class="btn" bindtap="onCopy">复制结果</button>
+      </view>
+    </view>
+    <button class="btn ghost" bindtap="onClear">清空</button>
+  </view>
+  <aio-toast id="aio-toast" />
+  <aio-menu id="aio-menu" />
+  <aio-loading id="aio-loading" mode="overlay" theme="{{theme}}" />
+</view>

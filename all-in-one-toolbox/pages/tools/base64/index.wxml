@@ -1,0 +1,29 @@
+<view class="page {{themeClass}}">
+  <view class="page-inner">
+    <view class="card">
+      <view class="lab">输入文本</view>
+      <textarea class="field area" value="{{input}}" maxlength="-1" show-confirm-bar="{{false}}" placeholder="例如 你好，世界 或 5L2g5aW9" placeholder-class="ph" bindinput="onInput" />
+      <view class="hint">支持中文和表情（UTF-8）。解码时可粘贴带换行的 Base64，标准写法和 URL 安全写法（- _）都认，末尾的 = 可以省略，data:...;base64, 前缀会自动去掉</view>
+      <view class="acts">
+        <button class="btn" bindtap="onEncode">编码</button>
+        <button class="btn ghost" bindtap="onEncodeUrl">编码（URL 安全）</button>
+        <button class="btn" bindtap="onDecode">解码</button>
+        <button class="btn ghost" bindtap="onClear">清空</button>
+      </view>
+      <view class="err" wx:if="{{error}}">{{error}}</view>
+    </view>
+
+    <view class="card" wx:if="{{output}}">
+      <view class="lab">结果</view>
+      <text class="out mono" user-select>{{output}}</text>
+      <view class="note" wx:if="{{note}}">{{note}}</view>
+      <view class="acts">
+        <button class="btn" bindtap="onCopy">复制结果</button>
+        <button class="btn ghost" bindtap="onUseOutput">放回输入框</button>
+      </view>
+    </view>
+  </view>
+  <aio-toast id="aio-toast" />
+  <aio-menu id="aio-menu" />
+  <aio-loading id="aio-loading" mode="overlay" theme="{{theme}}" />
+</view>

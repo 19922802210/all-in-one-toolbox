@@ -1,0 +1,53 @@
+<view class="page {{themeClass}}">
+  <view class="page-inner">
+    <view wx:if="{{state === 'loading'}}">
+      <aio-skeleton rows="4" theme="{{theme}}" />
+    </view>
+
+    <view class="body-state" wx:elif="{{state === 'error'}}">
+      <aio-error theme="{{theme}}" title="打不开这个模板" code="{{errorInfo.code}}" desc="{{errorInfo.message}}" retryText="返回" bindretry="onBack" />
+    </view>
+
+    <block wx:else>
+      <view class="card">
+        <view class="row between">
+          <text class="title">{{tplName}}</text>
+          <view class="link press" bindtap="onResetForm">清空表单</view>
+        </view>
+        <view class="hint head-desc">{{tplDesc}}。填写的内容会自动保存为草稿。</view>
+
+        <view class="fld" wx:for="{{fields}}" wx:key="key">
+          <view class="lab">{{item.label}}<text class="req" wx:if="{{item.required}}"> *</text></view>
+          <input wx:if="{{item.type === 'text'}}" class="field" value="{{item.value}}" placeholder="{{item.placeholder}}" placeholder-class="ph" maxlength="200" data-key="{{item.key}}" bindinput="onFieldInput" />
+          <textarea wx:elif="{{item.type === 'textarea'}}" class="field area" value="{{item.value}}" placeholder="{{item.placeholder}}" placeholder-class="ph" maxlength="2000" show-confirm-bar="{{false}}" disable-default-padding data-key="{{item.key}}" bindinput="onFieldInput" />
+          <view class="chips" wx:else>
+            <view class="chip press {{c.selected ? 'active' : ''}}" wx:for="{{item.choices}}" wx:for-item="c" wx:key="name" data-key="{{item.key}}" data-name="{{c.name}}" bindtap="onPickChoice">{{c.name}}</view>
+          </view>
+        </view>
+
+        <view class="hint">{{tempNote}}</view>
+        <view class="row btns">
+          <button class="btn press stop" wx:if="{{generating}}" bindtap="onStop">停止生成</button>
+          <button class="btn press" wx:else disabled="{{locks.generate}}" loading="{{locks.generate}}" bindtap="onGenerate">{{hasResult || genError ? '重新生成' : '生成文案'}}</button>
+        </view>
+      </view>
+
+      <!-- 结果区：生成中显示骨架或流式文字，完成后可直接编辑 -->
+      <view class="card" wx:if="{{generating || hasResult || genError}}">
+        <view class="title">生成结果</view>
+        <aio-skeleton wx:if="{{generating && !hasResult}}" rows="4" theme="{{theme}}" />
+        <textarea wx:if="{{hasResult}}" class="field result" value="{{result}}" maxlength="-1" auto-height disabled="{{generating}}" show-confirm-bar="{{false}}" disable-default-padding bindinput="onResultInput" />
+        <view class="hint pad" wx:if="{{hasResult && !generating}}">可以直接在上面修改文字，再复制或收藏。</view>
+        <view class="note" wx:if="{{notice}}">{{notice}}</view>
+        <view class="err" wx:if="{{genError}}">{{genError}}，可点上面的「重新生成」重试</view>
+        <view class="row acts" wx:if="{{hasResult && !generating}}">
+          <view class="act press" bindtap="onCopy"><aio-icon name="copy" size="34" color="text-2" theme="{{theme}}" /><text>复制</text></view>
+          <view class="act press" bindtap="onFav"><aio-icon name="{{faved ? 'star-fill' : 'star'}}" size="34" color="{{faved ? 'primary' : 'text-2'}}" theme="{{theme}}" /><text>{{faved ? '已收藏' : '收藏'}}</text></view>
+        </view>
+      </view>
+    </block>
+  </view>
+  <aio-toast id="aio-toast" />
+  <aio-menu id="aio-menu" />
+  <aio-loading id="aio-loading" mode="overlay" theme="{{theme}}" />
+</view>

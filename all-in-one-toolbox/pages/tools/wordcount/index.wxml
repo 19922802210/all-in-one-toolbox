@@ -1,0 +1,27 @@
+<view class="page {{themeClass}}">
+  <view class="page-inner">
+    <view class="card">
+      <view class="lab">输入文字</view>
+      <textarea class="field area tall" value="{{input}}" maxlength="-1" show-confirm-bar="{{false}}" placeholder="在这里输入或粘贴文字，下面实时统计" placeholder-class="ph" bindinput="onInput" />
+      <view class="hint" wx:if="{{empty}}">还没有内容，下面的数字都是 0</view>
+    </view>
+
+    <view class="card">
+      <view class="grid3">
+        <view class="stat" wx:for="{{rows}}" wx:key="label">
+          <view class="stat-num">{{item.value}}</view>
+          <view class="hint">{{item.label}}</view>
+        </view>
+      </view>
+      <view class="hint">字符数按看到的字计，组合表情（如 👨‍👩‍👧）、国旗、带声调的字母都算 1 个；末尾的一个换行不另算一行；英文词包含数字和 don't 这类写法</view>
+    </view>
+
+    <view class="acts">
+      <button class="btn" bindtap="onCopy">复制统计结果</button>
+      <button class="btn ghost" bindtap="onClear">清空</button>
+    </view>
+  </view>
+  <aio-toast id="aio-toast" />
+  <aio-menu id="aio-menu" />
+  <aio-loading id="aio-loading" mode="overlay" theme="{{theme}}" />
+</view>

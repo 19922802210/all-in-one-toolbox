@@ -1,2 +1,3 @@
 # 打包产物不提交（scripts/pack.js 把 zip 生成在这一层）
 *.zip
+node_modules/
