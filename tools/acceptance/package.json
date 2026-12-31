@@ -1,7 +1,13 @@
 {
   "name": "acceptance-tools",
   "private": true,
-  "description": "一键验收的可选依赖：jsdom（冒烟测试）、playwright-core（浏览器验收）。/ Optional dependencies for the one-click acceptance.",
+  "description": "一键验收的依赖，版本锁定（package-lock.json）。acceptance.sh 会自动安装并优先使用这里的版本，不依赖外部 NODE_PATH。/ Pinned dependencies for the one-click acceptance; acceptance.sh installs and prefers these over any external NODE_PATH.",
   "license": "MIT",
-  "dependencies": { "jsdom": "^26.0.0", "playwright-core": "^1.49.0" }
+  "dependencies": {
+    "jsdom": "26.1.0",
+    "playwright-core": "1.66.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }

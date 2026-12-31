@@ -1,23 +1,40 @@
 #!/usr/bin/env bash
-# 一键验收（Linux / macOS）。Linux 云电脑（如 Muse）直接：bash acceptance.sh
-# One-click acceptance (Linux / macOS). On a Linux cloud machine just run: bash acceptance.sh
+# 一键验收（Linux / macOS）。Linux 云电脑（如 Muse）拉最新代码后直接：bash acceptance.sh
+# One-click acceptance (Linux / macOS). On a Linux cloud machine, after pulling: bash acceptance.sh
+#
+# - 验收依赖（jsdom、playwright-core）版本锁在 tools/acceptance/package-lock.json。
+#   第一次运行会自动 `npm ci` 装到 tools/acceptance/node_modules，之后一直优先用这份，不受外部 NODE_PATH 里其他版本影响。
+#   Test dependencies are pinned in tools/acceptance/package-lock.json, installed automatically on first run,
+#   and always take precedence over whatever an external NODE_PATH provides.
+# - 浏览器验收需要 Chromium：设置 CHROMIUM_PATH，或运行 `bash acceptance.sh --install` 下载。找不到或启动不了时标为“跳过”并写明原因，不算通过。
+#   Browser acceptance needs Chromium: set CHROMIUM_PATH or run with --install. If missing or unlaunchable, it is marked skipped with the reason.
 # 只跑某几个项目 / only some projects: bash acceptance.sh office ledger
 set -u
 cd "$(dirname "$0")"
 command -v node >/dev/null || { echo "需要 Node 20+ / Node 20+ is required"; exit 2; }
-# --install：先装验收依赖（jsdom、playwright-core）和 Chromium，再跑验收 / install test deps and Chromium first
-if [ "${1:-}" = "--install" ]; then
-  shift
-  (cd tools/acceptance && npm install --no-audit --no-fund) || { echo "依赖安装失败 / install failed"; exit 2; }
-  (cd tools/acceptance && npx playwright-core install chromium) || echo "Chromium 下载失败，可用 CHROMIUM_PATH 指定本机 Chromium / Chromium download failed; set CHROMIUM_PATH"
-  export NODE_PATH="$PWD/tools/acceptance/node_modules${NODE_PATH:+:$NODE_PATH}"
+NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
+[ "$NODE_MAJOR" -ge 20 ] || { echo "需要 Node 20+，当前 $(node -v) / Node 20+ required, found $(node -v)"; exit 2; }
+
+DEPS="$PWD/tools/acceptance"
+INSTALL_BROWSER=0
+if [ "${1:-}" = "--install" ]; then INSTALL_BROWSER=1; shift; fi
+
+# 1) 锁定版本的依赖：缺了就按 lockfile 安装 / pinned deps: install from the lockfile if missing
+if [ ! -f "$DEPS/node_modules/jsdom/package.json" ] || [ ! -f "$DEPS/node_modules/playwright-core/package.json" ]; then
+  if command -v npm >/dev/null; then
+    echo "安装验收依赖（按 lockfile）/ installing pinned test dependencies (npm ci) ..."
+    (cd "$DEPS" && npm ci --no-audit --no-fund --loglevel=error) || echo "提示 / note: npm ci 失败（可能没联网），将尝试使用外部 NODE_PATH 里的依赖 / npm ci failed (offline?), falling back to external NODE_PATH"
+  else
+    echo "提示 / note: 没有 npm，无法安装锁定版本的依赖 / npm not found; cannot install pinned dependencies"
+  fi
 fi
-if [ -z "${NODE_PATH:-}" ]; then
-  # 自动找 jsdom / playwright-core（全局 npm 或常见位置）
-  G="$(npm root -g 2>/dev/null || true)"
-  export NODE_PATH="$G:/opt/kiro-agent/node_modules:$PWD/tools/acceptance/node_modules"
+# 2) 本仓库锁定的版本永远排在最前 / the repo's pinned copy always comes first
+export NODE_PATH="$DEPS/node_modules${NODE_PATH:+:$NODE_PATH}"
+
+# 3) 可选：下载 Chromium（只要无头 shell，体积小）/ optional: download a headless Chromium shell
+if [ "$INSTALL_BROWSER" = 1 ]; then
+  (cd "$DEPS" && (npx --no-install playwright-core install --only-shell chromium || npx --no-install playwright-core install chromium)) \
+    || echo "Chromium 下载失败，可用 CHROMIUM_PATH 指定本机 Chromium / Chromium download failed; set CHROMIUM_PATH"
 fi
-if ! node -e "require('jsdom')" 2>/dev/null || ! node -e "require('playwright-core')" 2>/dev/null; then
-  echo "提示 / note: 缺 jsdom 或 playwright-core，对应步骤会标为“跳过”。安装 / install: (cd tools/acceptance && npm i jsdom playwright-core)"
-fi
+
 exec node tools/acceptance/run.js "$@"
