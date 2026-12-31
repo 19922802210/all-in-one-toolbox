@@ -255,25 +255,19 @@ function runChecks(root) {
     add(5, '源码无密钥字样', sources.length, errors);
   }
 
-  // 规则 6：环境 ID 只在 app.js 出现一次
+  // 规则 6：代码里不写死环境 ID；config.example.js 为占位；config.js 被 .gitignore 忽略
   {
     const errors = [];
     const appJs = path.join(root, 'app.js');
-    const m = exists(appJs) ? /ENV_ID\s*=\s*['"]([^'"]+)['"]/.exec(read(appJs)) : null;
+    if (exists(appJs) && /ENV_ID\s*=\s*['"][^'"]+['"]/.test(read(appJs))) errors.push('app.js 写死了环境 ID，请改为本机 config.js');
+    const ex = path.join(root, 'config.example.js');
+    if (!exists(ex)) errors.push('缺少 config.example.js');
+    else if (!/envId:\s*'your-env-id-here'/.test(read(ex))) errors.push('config.example.js 的 envId 应为占位 your-env-id-here');
+    const gi = path.join(root, '.gitignore');
+    if (!exists(gi) || !/^\/?config\.js$/m.test(read(gi))) errors.push('.gitignore 没有忽略 config.js');
     let count = 0;
-    if (!m) {
-      errors.push('app.js 中没有找到 ENV_ID 常量');
-    } else {
-      const id = m[1];
-      for (const f of sources) {
-        const text = read(f);
-        const n = text.split(id).length - 1;
-        if (n > 0) count += n;
-        if (n > 0 && rel(root, f) !== 'app.js') errors.push(`${rel(root, f)} 出现环境 ID`);
-        if (rel(root, f) === 'app.js' && n !== 1) errors.push(`app.js 中环境 ID 出现 ${n} 次，应为 1 次`);
-      }
-    }
-    add(6, '环境 ID 只在 app.js 出现一次', count, errors);
+    for (const f of sources) { if (/envId:\s*'(?!your-env-id-here)[A-Za-z0-9_-]{3,}'/.test(read(f)) && !/test\//.test(rel(root, f))) { count++; errors.push(`${rel(root, f)} 疑似写死了环境 ID`); } }
+    add(6, '代码不写死环境 ID，config.js 被忽略', sources.length, errors);
   }
 
   // 规则 7：模型名白名单

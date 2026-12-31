@@ -28,7 +28,9 @@ function makeGood() {
     tabBar: { list: [{ pagePath: 'pages/home/index', text: '首页' }] },
     usingComponents: { 'aio-empty': '/components/aio-empty/index' }
   }));
-  write(root, 'app.js', "const ENV_ID = 'env-test-123';\nApp({ globalData: { envId: ENV_ID } });\n");
+  write(root, 'app.js', "const env = require('./utils/env').read();\nApp({ globalData: { envId: env.envId } });\n");
+  write(root, 'config.example.js', "module.exports = { envId: 'your-env-id-here' };\n");
+  write(root, '.gitignore', '/config.js\n');
   write(root, 'pages/home/index.js', "Page({ tabIndex: 0, onTap() {}, onAction: function () {} });\n");
   write(root, 'pages/home/index.json', '{}');
   write(root, 'pages/home/index.wxml', '<view class="{{themeClass}}"><view bindtap="onTap">点我</view><aio-empty bind:action="onAction" /></view>\n');
@@ -63,7 +65,9 @@ const BAD = [
   ['网络图片（规则4）', 4, (root) => write(root, 'pages/home/index.wxml', '<view class="{{themeClass}}"><image src="https://a.com/x.png" /></view>')],
   ['含密钥字样（规则5）', 5, (root) => write(root, 'utils/k.js', "const AppSecret = 'abc';\n")],
   ['sk- 密钥（规则5）', 5, (root) => write(root, 'utils/k.js', "const k = 'sk-abcdefghijklmnopqrstuv';\n")],
-  ['环境 ID 出现在别处（规则6）', 6, (root) => write(root, 'utils/e.js', "module.exports = 'env-test-123';\n")],
+  ['app.js 写死环境 ID（规则6）', 6, (root) => write(root, 'app.js', "const ENV_ID = 'env-test-123';\nApp({});\n")],
+  ['源码写死 envId（规则6）', 6, (root) => write(root, 'utils/e.js', "module.exports = { envId: 'real-env-123' };\n")],
+  ['config.js 没被忽略（规则6）', 6, (root) => write(root, '.gitignore', 'node_modules/\n')],
   ['下线模型名（规则7）', 7, (root) => write(root, 'utils/m.js', "module.exports = 'hy3-preview';\n")],
   ['未知 deepseek 模型（规则7）', 7, (root) => write(root, 'utils/m.js', "module.exports = 'deepseek-v4.1-flash-1214';\n")],
   ['缺 themeClass（规则8）', 8, (root) => write(root, 'pages/home/index.wxml', '<view bindtap="onTap">x</view>')],

@@ -1,6 +1,7 @@
 // AI 调用唯一入口。页面不得直接访问云开发 AI
 const core = require('./ai-core');
 const usageService = require('./usage');
+const envUtil = require('../utils/env');
 const { resolveModel } = require('../config/models');
 
 const IMAGE_OPTIONS = { modelName: core.IMAGE_MODEL, modelPath: 'cloudbase/wand/hunyuan-image/v35-generation', extractPath: 'choices.0.delta.image' };
@@ -20,10 +21,19 @@ function createAi(deps = {}) {
   let mock = null;
 
   const getWx = () => deps.wx || (typeof wx !== 'undefined' ? wx : null);
+  // 真机/开发者工具里（没有注入 deps.wx 时）检查是否配置了环境 ID；测试注入 deps.wx 时由 deps.envConfigured 决定
+  const envOk = () => {
+    if (deps.envConfigured !== undefined) return deps.envConfigured !== false;
+    // 以 app.js 启动时读到的结果为准（globalData.envId 未配置时为空字符串）
+    const app = typeof getApp === 'function' ? getApp() : null;
+    if (app && app.globalData && 'envId' in app.globalData) return !!app.globalData.envId;
+    return deps.wx ? true : envUtil.read().configured;
+  };
   const getAI = () => {
     const w = getWx();
     const AI = w && w.cloud && w.cloud.extend && w.cloud.extend.AI;
     if (!AI) throw core.coded('E_SDK_MISSING', 'no ai');
+    if (!envOk()) throw core.coded('E_NO_ENV', 'env not configured');
     return AI;
   };
 
@@ -43,10 +53,10 @@ function createAi(deps = {}) {
   function support() {
     if (mock) return { text: true, image: true, sdkVersion: 'mock' };
     const version = sdkVersion();
-    let text = true;
-    try { getAI(); } catch (e) { text = false; }
+    let text = true; let why = 'E_SDK_MISSING';
+    try { getAI(); } catch (e) { text = false; if (e && e.code === 'E_NO_ENV') why = 'E_NO_ENV'; }
     const image = text && (!version || core.compareVersion(version, '3.17.4') >= 0);
-    return { text, image, sdkVersion: version, reason: image ? '' : core.ERRORS.E_SDK_MISSING[0] };
+    return { text, image, sdkVersion: version, reason: image ? '' : core.ERRORS[why][0] };
   }
 
   function withTimeout(promise, ms) {

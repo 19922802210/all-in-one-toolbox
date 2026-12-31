@@ -5,7 +5,7 @@
 A personal tool repository: one WeChat mini program, its open-source template, five local web tools and one studio website.
 Each sub-project lives in its own folder and none depends on another. The web tools need no build step: double-click `index.html` and they work, and their data stays in your own browser.
 
-> Keep the repository **private**. The personal edition of the mini program contains a cloud environment ID; see [docs/脱敏复查-2026-12.md](docs/脱敏复查-2026-12.md) (privacy review, in Chinese).
+> The repository no longer contains the real cloud environment ID (it now lives in a local `config.js`), but older values remain in git history; see [docs/脱敏复查-2026-12.md](docs/脱敏复查-2026-12.md) (privacy review, in Chinese).
 
 Folder names are in Chinese and are kept as they are; the English names below are the names used in each project's English README.
 
