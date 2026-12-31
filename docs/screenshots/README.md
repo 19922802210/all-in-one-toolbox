@@ -4,7 +4,6 @@
 
 | 项目 | 画面 | 桌面浅色 | 桌面深色 | 手机浅色 | 手机深色 |
 |---|---|---|---|---|---|
-| 物业办公工具台 | 排班表（演示数据） | `office-desktop-light.jpg` | `office-desktop-dark.jpg` | `office-mobile-light.jpg` | `office-mobile-dark.jpg` |
 | AI 订阅与额度看板 | 载入演示数据后 | `aiboard-desktop-light.jpg` | `aiboard-desktop-dark.jpg` | `aiboard-mobile-light.jpg` | `aiboard-mobile-dark.jpg` |
 | 接单作品集与报价工具 | 报价计算器（Alex，Logo×2，4 次修改） | `freelance-desktop-light.jpg` | `freelance-desktop-dark.jpg` | `freelance-mobile-light.jpg` | `freelance-mobile-dark.jpg` |
 | 综合工具箱（网页版） | JSON 格式化示例 | `toolset-desktop-light.jpg` | `toolset-desktop-dark.jpg` | `toolset-mobile-light.jpg` | `toolset-mobile-dark.jpg` |
@@ -12,11 +11,10 @@
 | 综合工具箱（小程序） | — | — | — | — | — |
 | 小程序开源模板 | — | — | — | — | — |
 
-小程序两项需要在微信开发者工具里手动截图，本环境没有开发者工具。Xiaoding Studio 网站已迁至私有仓库，截图随站点迁出。
+小程序两项需要在微信开发者工具里手动截图，本环境没有开发者工具。Xiaoding Studio 网站和物业办公工具台已迁至私有仓库，截图随之迁出。
 
 ## 说明
 - 截图环境没有中文字体，生成时注入了本地的 Noto Sans SC（@fontsource/noto-sans-sc，OFL-1.1，只在截图时使用，不进仓库）。真实浏览器会用系统字体，观感会略有不同。
-- 无头浏览器的语言是英文，所以办公工具台月份选择框显示为 “December 2026”。中文系统下会显示中文。
 - 截图脚本在仓库外（`docshots.js`），界面改动后需要重新生成。
 
 ## 英文界面截图 / English UI screenshots

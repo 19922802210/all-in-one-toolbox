@@ -8,7 +8,7 @@
 #   and always take precedence over whatever an external NODE_PATH provides.
 # - 浏览器验收需要 Chromium：先用 CHROMIUM_PATH 或本机已有的；都没有就自动下载无头 Chromium。下载也失败（例如离线）时才标为“跳过”并写明原因。
 #   Browser acceptance needs Chromium: CHROMIUM_PATH or an existing install; otherwise a headless shell is downloaded automatically. Only if that fails (e.g. offline) is it marked skipped, with the reason.
-# 只跑某几个项目 / only some projects: bash acceptance.sh office ledger
+# 只跑某几个项目 / only some projects: bash acceptance.sh aiboard ledger
 set -u
 cd "$(dirname "$0")"
 command -v node >/dev/null || { echo "需要 Node 20+ / Node 20+ is required"; exit 2; }
