@@ -22,13 +22,14 @@
     "pages/tools/password/index",
     "pages/tools/datediff/index",
     "pages/tools/unit/index",
-    "pages/tools/qrcode/index"
+    "pages/tools/qrcode/index",
+    "pages/tools/currency/index"
   ],
   "window": {
     "navigationBarTitleText": "综合工具箱",
-    "navigationBarBackgroundColor": "#FFF7EE",
+    "navigationBarBackgroundColor": "#F5F6F8",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#FFF7EE",
+    "backgroundColor": "#F5F6F8",
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
@@ -36,11 +37,26 @@
     "color": "#A6978A",
     "selectedColor": "#FF7A1A",
     "list": [
-      { "pagePath": "pages/home/index", "text": "首页" },
-      { "pagePath": "pages/chat/index", "text": "对话" },
-      { "pagePath": "pages/image/index", "text": "生图" },
-      { "pagePath": "pages/tools/index", "text": "工具箱" },
-      { "pagePath": "pages/mine/index", "text": "我的" }
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/chat/index",
+        "text": "对话"
+      },
+      {
+        "pagePath": "pages/image/index",
+        "text": "生图"
+      },
+      {
+        "pagePath": "pages/tools/index",
+        "text": "工具箱"
+      },
+      {
+        "pagePath": "pages/mine/index",
+        "text": "我的"
+      }
     ]
   },
   "usingComponents": {
@@ -54,7 +70,10 @@
     "aio-skeleton": "/components/aio-skeleton/index"
   },
   "darkmode": true,
-  "networkTimeout": { "request": 600000, "downloadFile": 120000 },
+  "networkTimeout": {
+    "request": 600000,
+    "downloadFile": 120000
+  },
   "style": "v2",
   "lazyCodeLoading": "requiredComponents",
   "sitemapLocation": "sitemap.json"

@@ -41,6 +41,7 @@ test('pack：单一顶层文件夹、不带 appid、不带个人文件 / pack ou
   const before = ['config.js', 'project.private.config.json'].map((n) => fs.existsSync(path.join(root, n)));
   const src = copyProject();
   fs.writeFileSync(path.join(src, 'project.private.config.json'), JSON.stringify({ appid: ['wx', '0123456789', 'abcdef'].join('') }));
+  fs.writeFileSync(path.join(src, 'config.js'), "module.exports = { envId: 'private-example-123' };");
   const { out, files } = pack(dir, src);
   assert.deepStrictEqual(['config.js', 'project.private.config.json'].map((n) => fs.existsSync(path.join(root, n))), before, '真实项目目录没有被改动 / the real project folder is untouched');
   assert.ok(fs.existsSync(out));
@@ -51,6 +52,10 @@ test('pack：单一顶层文件夹、不带 appid、不带个人文件 / pack ou
   const pc = JSON.parse(fs.readFileSync(path.join(x, NAME, 'project.config.json'), 'utf8'));
   assert.ok(!('appid' in pc));
   assert.ok(fs.existsSync(path.join(x, NAME, 'app.json')));
+  const packagedConfig = fs.readFileSync(path.join(x, NAME, 'config.js'), 'utf8');
+  assert.match(packagedConfig, /your-env-id-here/);
+  assert.doesNotMatch(packagedConfig, /private-example-123/);
+  assert.match(fs.readFileSync(path.join(x, NAME, 'utils/env.js'), 'utf8'), /require\('\.\.\/config\.js'\)/);
   assert.deepStrictEqual(verify(path.join(x, NAME)).errors, []);
 });
 
@@ -87,3 +92,4 @@ test('verify-import：本项目通过；能抓到写死 appid、缺页面文件�
   assert.match(errs, /缺少 \.wxml/);
   assert.match(errs, /project\.private\.config\.json 的 appid 格式不对/);
 });
+

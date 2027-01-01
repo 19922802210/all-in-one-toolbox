@@ -5,6 +5,9 @@ const ai = require('../../services/ai');
 const { getModel, resolveModel } = require('../../config/models');
 const { PROMPT_PRESETS, CHIPS } = require('../../config/chat-presets');
 const L = require('./logic');
+const A = require('./attachments');
+const imageStore = require('./image-store');
+const documents = require('../../services/documents');
 
 const DRAFT_NAME = 'chat';
 const DRAFT_DELAY = 400;
@@ -39,10 +42,17 @@ createPage({
     rounds: 6,
     tempInt: 7,
     tempText: '0.7',
-    chips: CHIPS
+    chips: CHIPS,
+    emojiOpen: false,
+    emojis: ['😀', '😄', '😊', '🙂', '😍', '🥰', '😎', '🤔', '😂', '😭', '😅', '😴', '👍', '👏', '🙏', '💪', '❤️', '🎉', '✨', '🌹', '☀️', '🔥', '✅', '💡'],
+    attachmentName: '',
+    attachmentText: A.labels('zh')
   },
 
   onLoad() {
+    this.attachment = null;
+    imageStore.cleanup(wx, storage).catch(() => {});
+    this.setData({ attachmentText: A.labels(A.language(wx)) });
     this.list = []; // 当前会话消息（存储格式），界面用的是 decorate 后的副本
     this.scrollSeq = 0;
     this.init();
@@ -294,15 +304,18 @@ createPage({
       const ok = await this.$confirm({ title: '删除会话', content: '会话里的所有消息会一起删除，无法恢复。', confirmText: '删除', danger: true });
       if (!ok) return;
       if (id === this.data.currentId) await this.stopAndWait();
+      const imagePaths = [...new Set(storage.getMessages(id).map((m) => m.imagePath).filter(Boolean))];
       const res = storage.deleteSession(id);
       if (!res.ok) {
         this.$toast(res.message || '删除失败', 'error');
         return;
       }
+      const cleanup = await imageStore.cleanup(wx, storage, imagePaths);
+      if (cleanup.failed.length || !cleanup.saved) this.$toast('会话已删除，但部分图片缓存未能清理', 'warn', 3500);
       const next = L.pickAfterDelete(storage.listSessions(), id, this.data.currentId);
       if (id === this.data.currentId) this.loadSession(next);
       else this.refreshSessions();
-      this.$toast('已删除', 'success');
+      if (!cleanup.failed.length && cleanup.saved) this.$toast('已删除', 'success');
     });
   },
 
@@ -341,11 +354,77 @@ createPage({
     storage.setDraft(DRAFT_NAME, this.data.input);
   },
 
+  onToggleEmoji() {
+    this.setData({ emojiOpen: !this.data.emojiOpen, focus: false });
+    if (wx.hideKeyboard) wx.hideKeyboard();
+  },
+
+  onPickEmoji(e) {
+    const emoji = e.currentTarget.dataset.emoji;
+    if (!this.data.emojis.includes(emoji)) return;
+    const text = this.data.input + emoji;
+    if (text.length > 4000) { this.$toast('输入内容不能超过 4000 字', 'warn'); return; }
+    this.setInput(text, false);
+  },
+
   onChip(e) {
     const chip = CHIPS.find((c) => c.id === e.currentTarget.dataset.id);
     if (!chip) return;
     const cur = this.data.input;
     this.setInput(cur.trim() ? `${cur}\n${chip.text}` : chip.text, true);
+  },
+
+  onAttachment() {
+    const t = this.data.attachmentText;
+    wx.showActionSheet({ itemList: [t.photo, t.camera, t.video, t.file], success: (r) => {
+      if (r.tapIndex === 3) return this.chooseChatFile();
+      const video = r.tapIndex === 2;
+      if (!wx.chooseMedia) return this.$toast(t.unavailable, 'warn');
+      wx.chooseMedia({ count: 1, mediaType: [video ? 'video' : 'image'], sourceType: [r.tapIndex === 1 ? 'camera' : 'album'], success: (res) => {
+        const f = res.tempFiles && res.tempFiles[0];
+        if (!f) return;
+        if (video) { wx.showModal({ title: t.video, content: t.videoUnsupported, showCancel: false }); return; }
+        if (f.size > A.MAX_IMAGE) return this.$toast(t.imageLarge, 'warn');
+        const path = f.tempFilePath;
+        wx.getFileSystemManager().readFile({ filePath: path, encoding: 'base64', success: (data) => {
+          const mime = A.imageMime(path);
+          if (!mime) return this.$toast(t.imageFormat, 'warn');
+          this.attachment = { kind: 'image', name: path.split('/').pop(), sourcePath: path, mime, data: 'data:' + mime + ';base64,' + data.data };
+          this.setData({ attachmentName: t.imageReady });
+        }, fail: () => this.$toast(t.readFailed, 'error') });
+      }});
+    }});
+  },
+
+  chooseChatFile() {
+    const t = this.data.attachmentText;
+    if (!wx.chooseMessageFile) return this.$toast(t.unavailable, 'warn');
+    wx.chooseMessageFile({ count: 1, type: 'file', success: (res) => {
+      const f = res.tempFiles && res.tempFiles[0];
+      if (!f) return;
+      if (documents.extOf(f.name)) {
+        wx.showModal({ title: '解析文档', content: '文件将上传至你的云开发环境提取文字，并在解析后尝试删除云端副本。提取内容会随对话发送给模型。', success: async (choice) => {
+          if (!choice.confirm) return;
+          try { this.$loading(true, '正在解析'); const text = await documents.parse(wx, f); this.attachment = {kind:'text', name:f.name, data:text}; this.setData({attachmentName:t.fileReady + f.name}); }
+          catch (_) { this.$toast('文档解析失败，请检查云函数部署、文件格式或重试', 'error', 3500); }
+          finally { this.$loading(false); }
+        }}); return;
+      }
+      if (!A.isText(f.name)) { wx.showModal({ title: t.file, content: t.fileUnsupported, showCancel: false }); return; }
+      if (f.size > A.MAX_TEXT) return this.$toast(t.textLarge, 'warn');
+      wx.getFileSystemManager().readFile({ filePath: f.path, encoding: 'utf8', success: (data) => {
+        if (String(data.data).indexOf('\ufffd') >= 0 || String(data.data).indexOf('\0') >= 0) return this.$toast(t.encoding, 'warn');
+        this.attachment = { kind: 'text', name: f.name, data: String(data.data) };
+        this.setData({ attachmentName: t.fileReady + f.name });
+      }, fail: () => this.$toast(t.readFailed, 'error') });
+    }});
+  },
+
+  onRemoveAttachment() { this.attachment = null; this.setData({ attachmentName: '' }); },
+  onEmoji() {
+    wx.showActionSheet({ itemList: A.EMOJI, success: (r) => {
+      if (A.EMOJI[r.tapIndex]) this.setInput(this.data.input + A.EMOJI[r.tapIndex], true);
+    }});
   },
 
   // ---------- 发送与生成 ----------
@@ -354,13 +433,22 @@ createPage({
     const text = this.data.input;
     if (!L.canSend(text, this.data.generating)) return undefined; // 空内容或正在生成：忽略
     return this.$lock('send', async () => {
+      const attachment = this.attachment;
+      if (attachment && attachment.kind === 'image' && !A.supportsImage(this.data.model)) { this.$toast(this.data.attachmentText.imageModel, 'warn'); return; }
       const sid = this.ensureSession(text);
       if (!sid) return;
-      const userMsg = L.createMessage('user', text.trim());
+      const composed = A.compose(text.trim(), attachment);
+      let imagePath = '';
+      if (attachment && attachment.kind === 'image') {
+        try { imagePath = await imageStore.save(wx, attachment.sourcePath, attachment.mime); }
+        catch (_) { this.$toast('图片保存失败，请重试', 'error'); return; }
+      }
+      const userMsg = L.createMessage('user', composed.stored, imagePath ? { imagePath } : undefined);
+      this.onRemoveAttachment();
       this.setInput('', false);
       clearTimeout(this.draftTimer);
       storage.setDraft(DRAFT_NAME, '');
-      await this.generate(sid, this.list, userMsg);
+      await this.generate(sid, this.list, userMsg, composed.content);
     });
   },
 
@@ -389,25 +477,32 @@ createPage({
     const id = e.currentTarget.dataset.id;
     const r = L.trimForRegenerate(this.list, id);
     if (!r || id !== this.streamingId()) return undefined; // 只有最后一条助手回复能重新生成
+    if (A.hasImageMarker(r.userMsg.content)) { this.$toast(this.data.attachmentText.imageRetry, 'warn'); return undefined; }
     return this.$lock('send', async () => {
       await this.generate(this.data.currentId, r.history, r.userMsg);
     });
   },
 
-  generate(sid, history, userMsg) {
-    const p = this.runGenerate(sid, history, userMsg);
+  generate(sid, history, userMsg, userContent) {
+    const p = this.runGenerate(sid, history, userMsg, userContent);
     this.genPromise = p;
     return p;
   },
 
-  async runGenerate(sid, history, userMsg) {
+  async runGenerate(sid, history, userMsg, userContent) {
     const placeholder = L.createMessage('assistant', '', { model: this.data.model });
     const base = history.concat(userMsg, placeholder);
     const idx = base.length - 1;
     this.list = base;
     this.setData({ generating: true, canSend: false });
     this.renderMessages(placeholder.id);
-    this.persist(sid, history.concat(userMsg));
+    if (!this.persist(sid, history.concat(userMsg))) {
+      if (userMsg.imagePath) await imageStore.cleanup(wx, storage, [userMsg.imagePath]);
+      this.list = history;
+      this.setData({ generating: false, canSend: L.canSend(this.data.input, false) });
+      this.renderMessages();
+      return;
+    }
 
     // 已下线的模型换回默认模型并提示
     const picked = resolveModel(this.data.model);
@@ -421,6 +516,7 @@ createPage({
       systemPrompt: L.systemPromptText(this.data.promptId, settings.customPrompts),
       history,
       userText: userMsg.content,
+      userContent,
       rounds: L.clampRounds(settings.rounds),
       temperature: L.clampTemperature(settings.temperature),
       idleMs: this.streamIdleMs, // 默认 30 秒；测试里可调小
@@ -467,14 +563,15 @@ createPage({
     const res = storage.saveMessages(sid, kept.map(L.toStored));
     if (!res.ok) {
       // 会话已在别处被删除（清空历史、导入备份）：不再写回，也不打扰用户
-      if (res.code === 'E_NOT_FOUND') return;
+      if (res.code === 'E_NOT_FOUND') return false;
       if (!this._dead) this.$toast(res.code === 'E_STORAGE' ? '存储空间不足，这条消息没能保存，请到「设置」清理历史或画廊' : res.message || '保存失败', 'error', 3500);
-      return;
+      return false;
     }
     if (trimmed || res.trimmed) {
       this.list = kept;
       if (!this._dead) this.$toast('消息超过 200 条，已丢弃最旧的', 'info');
     }
+    return true;
   },
 
   onStop() {
@@ -485,6 +582,30 @@ createPage({
 
   findMessage(id) {
     return this.list.find((m) => m.id === id);
+  },
+
+  onPreviewImage(e) {
+    const m = this.findMessage(e.currentTarget.dataset.id);
+    if (!m || !imageStore.owned(wx, m.imagePath)) return;
+    wx.previewImage({ current: m.imagePath, urls: [m.imagePath], fail: () => this.$toast('图片已失效或无法打开', 'warn') });
+  },
+
+  onExport(e) {
+    const m = this.findMessage(e.currentTarget.dataset.id);
+    if (!m || m.role !== 'assistant' || !m.content) return;
+    wx.showActionSheet({itemList:['导出 Word', '导出 Excel', '导出 PDF'], success: async (r) => {
+      const ext = ['docx','xlsx','pdf'][r.tapIndex]; if (!ext) return;
+      try {
+        this.$loading(true, '正在生成');
+        const filePath = await documents.exportReply(wx, m.content, ext);
+        this.$loading(false);
+        wx.showActionSheet({itemList:['发送文件', '打开并保存'], success: (choice) => {
+          if (choice.tapIndex === 0 && wx.shareFileMessage) wx.shareFileMessage({filePath, fileName:'reply.' + ext, fail:() => this.$toast('发送取消或失败', 'warn')});
+          else if (choice.tapIndex === 1 && wx.openDocument) wx.openDocument({filePath, fileType:ext, showMenu:true, fail:() => this.$toast('打开失败', 'warn')});
+          else this.$toast('当前微信版本不支持此操作', 'warn');
+        }});
+      } catch (_) { this.$loading(false); this.$toast('导出失败，请检查云函数和字体配置', 'error', 3500); }
+    }});
   },
 
   onCopy(e) {
@@ -540,8 +661,13 @@ createPage({
     return this.$lock('delete', async () => {
       const ok = await this.$confirm({ title: '删除消息', content: '这条消息会从本会话中删除。', confirmText: '删除', danger: true });
       if (!ok) return;
-      this.list = L.removeMessage(this.list, m.id);
-      this.persist(this.data.currentId, this.list);
+      const next = L.removeMessage(this.list, m.id);
+      if (!this.persist(this.data.currentId, next)) return;
+      this.list = next;
+      if (m.imagePath) {
+        const cleanup = await imageStore.cleanup(wx, storage, [m.imagePath]);
+        if (cleanup.failed.length || !cleanup.saved) this.$toast('图片缓存未能清理', 'warn');
+      }
       this.renderMessages();
     });
   },
@@ -674,3 +800,5 @@ createPage({
 
   noop() {}
 });
+
+

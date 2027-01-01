@@ -6,3 +6,6 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# Local deployment font, copied separately with its license
+/cloudfunctions/document-bridge/fonts/

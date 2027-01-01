@@ -5,9 +5,8 @@ const PLACEHOLDER = 'your-env-id-here';
 const ENV_RE = /^[A-Za-z0-9_-]{3,64}$/;
 
 function load(req) {
-  const r = req || require;
-  try { return { cfg: r('../config.js') || {}, source: 'config.js' }; } catch (e) { /* 没有 config.js：用示例 */ }
-  try { return { cfg: r('../config.example.js') || {}, source: 'config.example.js' }; } catch (e) { return { cfg: {}, source: 'none' }; }
+  try { return { cfg: (req ? req('../config.js') : require('../config.js')) || {}, source: 'config.js' }; } catch (e) { /* missing local config */ }
+  try { return { cfg: (req ? req('../config.example.js') : require('../config.example.js')) || {}, source: 'config.example.js' }; } catch (e) { return { cfg: {}, source: 'none' }; }
 }
 function isConfigured(id) { return typeof id === 'string' && id !== PLACEHOLDER && ENV_RE.test(id); }
 function read(req) {
@@ -16,3 +15,4 @@ function read(req) {
   return { envId: isConfigured(raw) ? raw : '', configured: isConfigured(raw), source };
 }
 module.exports = { read, isConfigured, PLACEHOLDER };
+

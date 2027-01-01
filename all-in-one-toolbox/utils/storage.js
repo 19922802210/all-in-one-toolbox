@@ -89,8 +89,16 @@ function createStorage(adapter = wxAdapter, opts = {}) {
     }
   };
 
+  const getArray = (key) => { const value = get(key, []); return Array.isArray(value) ? value.filter((item) => item && typeof item === 'object') : []; };
+
   // ---- 设置 ----
-  const getSettings = () => Object.assign({}, DEFAULT_SETTINGS, get('settings', {}));
+  const getSettings = () => {
+    const raw = get('settings', {});
+    const settings = Object.assign({}, DEFAULT_SETTINGS, raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {});
+    if (!Array.isArray(settings.customPrompts)) settings.customPrompts = [];
+    else settings.customPrompts = settings.customPrompts.filter((x) => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.text === 'string');
+    return settings;
+  };
   function patchSettings(partial) {
     const next = Object.assign(getSettings(), partial);
     next.customPrompts = (next.customPrompts || []).slice(0, 5).map((x) => Object.assign({}, x, { text: String(x.text).slice(0, 2000) }));
@@ -99,7 +107,7 @@ function createStorage(adapter = wxAdapter, opts = {}) {
   }
 
   // ---- 会话 ----
-  const listSessions = () => get('sessions', []).slice().sort((a, b) => b.updatedAt - a.updatedAt);
+  const listSessions = () => getArray('sessions').slice().sort((a, b) => b.updatedAt - a.updatedAt);
   function createSession({ model = 'hy4-flash', promptId = 'general', title = '新对话' } = {}) {
     const list = get('sessions', []);
     if (list.length >= LIMITS.sessions) return err('E_LIMIT', '会话已满 50 个，请先删除旧会话');
@@ -135,7 +143,7 @@ function createStorage(adapter = wxAdapter, opts = {}) {
 
   // ---- 收藏 ----
   const favKey = (type, content) => type + '\u0000' + String(content).trim();
-  const listFavs = (type) => get('favs', []).filter((f) => !type || f.type === type).sort((a, b) => b.ts - a.ts);
+  const listFavs = (type) => getArray('favs').filter((f) => !type || f.type === type).sort((a, b) => b.ts - a.ts);
   const isFav = (type, content) => get('favs', []).some((f) => favKey(f.type, f.content) === favKey(type, content));
   function addFav({ type, title, content, meta }) {
     if (!String(content || '').trim()) return err('E_EMPTY', '没有可收藏的内容');
@@ -149,7 +157,7 @@ function createStorage(adapter = wxAdapter, opts = {}) {
   const removeFav = (id) => set('favs', get('favs', []).filter((f) => f.id !== id));
 
   // ---- 画廊 ----
-  const listGallery = () => get('gallery', []).slice().sort((a, b) => b.ts - a.ts);
+  const listGallery = () => getArray('gallery').slice().sort((a, b) => b.ts - a.ts);
   function addGallery(item) {
     const full = Object.assign({ id: newId('g'), ts: Date.now() }, item);
     const list = [full].concat(listGallery());
@@ -170,7 +178,7 @@ function createStorage(adapter = wxAdapter, opts = {}) {
     const list = [{ key, type, title, path, ts: Date.now() }].concat(get('recent', []).filter((x) => x.key !== key));
     return reportAux('最近使用', set('recent', list.slice(0, LIMITS.recent)));
   }
-  const listRecent = (n = 6) => get('recent', []).slice(0, n);
+  const listRecent = (n = 6) => getArray('recent').slice(0, n);
   const removeRecent = (key) => set('recent', get('recent', []).filter((x) => x.key !== key));
 
   // ---- 草稿 ----
@@ -209,3 +217,4 @@ function createStorage(adapter = wxAdapter, opts = {}) {
 }
 
 module.exports = { storage: createStorage(), createStorage, byteSize, LIMITS, DEFAULT_SETTINGS };
+

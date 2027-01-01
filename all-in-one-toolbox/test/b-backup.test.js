@@ -168,3 +168,11 @@ test('旧版备份的 app 字段仍被接受，陌生 app 字段被拒绝', () =
   assert.ok(!(B.validateBackup(mk('all-in-one-toolbox')).errors || []).some((e) => /不是本工具箱/.test(e)));
   assert.ok((B.validateBackup(mk('other-app')).errors || []).some((e) => /不是本工具箱/.test(e)));
 });
+
+
+test('备份不会包含对话图片本机路径', () => {
+  const { storage } = memory();
+  const s = storage.createSession({}).data;
+  storage.saveMessages(s.id, [{ role: 'user', content: '图', imagePath: 'wxfile://usr/chatimg_a.jpg', ts: 1 }]);
+  assert.strictEqual(backup.buildBackup(storage).data.messages[s.id][0].imagePath, undefined);
+});

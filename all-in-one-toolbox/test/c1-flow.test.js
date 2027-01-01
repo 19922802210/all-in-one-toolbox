@@ -558,3 +558,83 @@ test('页面：存储写满时保存消息给出明确提示，设置写失败�
   global.wx.setStorageSync = real;
   cleanup();
 });
+
+
+test('表情网格可展开并将选择追加到草稿，拒绝超长输入', () => {
+  const { inst, log } = boot();
+  assert.ok(inst.data.emojis.length > 6);
+  inst.onToggleEmoji();
+  assert.strictEqual(inst.data.emojiOpen, true);
+  inst.onPickEmoji({ currentTarget: { dataset: { emoji: inst.data.emojis[0] } } });
+  assert.strictEqual(inst.data.input, inst.data.emojis[0]);
+  inst.setInput('a'.repeat(4000), false);
+  inst.onPickEmoji({ currentTarget: { dataset: { emoji: inst.data.emojis[0] } } });
+  assert.strictEqual(inst.data.input.length, 4000);
+  assert.ok(log.toasts.some((t) => /4000/.test(t)));
+  inst.onUnload();
+  cleanup();
+});
+
+test('文件入口选择聊天文件，不调用转发；取消保留原附件', () => {
+  const { inst } = boot();
+  let chosen = 0, forwarded = 0;
+  inst.attachment = { kind: 'text', name: 'old.txt', data: 'old' };
+  wx.showActionSheet = (o) => o.success({ tapIndex: 3 });
+  wx.chooseMessageFile = (o) => { chosen++; assert.strictEqual(o.type, 'file'); };
+  wx.shareFileMessage = () => { forwarded++; };
+  inst.onAttachment();
+  assert.strictEqual(chosen, 1);
+  assert.strictEqual(forwarded, 0);
+  assert.strictEqual(inst.attachment.name, 'old.txt');
+  inst.onUnload(); cleanup();
+});
+
+test('图片只复制到应用目录，预览原图并在删除会话后清除复制文件', async () => {
+  ai.setMock({ stream: mockStream(['完成']) });
+  const { inst } = boot();
+  const copied = [], removed = [], previews = [];
+  wx.env = { USER_DATA_PATH: 'wxfile://usr' };
+  wx.getFileSystemManager = () => ({
+    copyFile: (o) => { copied.push([o.srcPath, o.destPath]); o.success(); },
+    unlink: (o) => { removed.push(o.filePath); o.success(); }
+  });
+  wx.previewImage = (o) => previews.push(o);
+  wx.saveImageToPhotosAlbum = () => { throw Error('must not save to album'); };
+  inst.attachment = { kind: 'image', sourcePath: 'wxfile://tmp/photo.jpg', mime: 'image/jpeg', data: 'data:image/jpeg;base64,YQ==' };
+  await send(inst, '描述图片');
+  const m = inst.list[0];
+  assert.match(m.imagePath, /^wxfile:\/\/usr\/chatimg_[a-z0-9]+\.jpg$/);
+  assert.strictEqual(copied[0][0], 'wxfile://tmp/photo.jpg');
+  const { storage } = require('../utils/storage');
+  assert.strictEqual(storage.getMessages(inst.data.currentId)[0].imagePath, m.imagePath);
+  inst.onPreviewImage({ currentTarget: { dataset: { id: m.id } } });
+  assert.deepStrictEqual(previews[0].urls, [m.imagePath]);
+  await inst.removeSession(inst.data.currentId);
+  assert.deepStrictEqual(removed, [m.imagePath]);
+  assert.strictEqual(storage.listSessions().length, 0);
+  inst.onUnload(); cleanup();
+});
+
+test('删除图片时不允许移除用户目录之外或非本功能文件', async () => {
+  const img = require('../pages/chat/image-store');
+  let called = false;
+  const w = { env: { USER_DATA_PATH: 'wxfile://usr' }, getFileSystemManager: () => ({ unlink() { called = true; } }) };
+  assert.strictEqual(await img.remove(w, 'wxfile://tmp/photo.jpg'), false);
+  assert.strictEqual(await img.remove(w, 'wxfile://usr/other.jpg'), false);
+  assert.strictEqual(await img.remove(w, 'wxfile://usr/chatimg_a.jpg/../other.jpg'), false);
+  assert.strictEqual(called, false);
+});
+
+test('删除失败的图片缓存会记录并在下次清理重试', async () => {
+  const img = require('../pages/chat/image-store');
+  const { storage } = require('./helpers').memory();
+  let fail = true, calls = 0;
+  const w = { env: { USER_DATA_PATH: 'wxfile://usr' }, getFileSystemManager: () => ({ unlink(o) { calls++; if (fail) o.fail(); else o.success(); } }) };
+  const p = 'wxfile://usr/chatimg_123.jpg';
+  assert.deepStrictEqual((await img.cleanup(w, storage, [p])).failed, [p]);
+  assert.deepStrictEqual(storage.get('chat-image-cleanup', []), [p]);
+  fail = false;
+  assert.deepStrictEqual((await img.cleanup(w, storage)).failed, []);
+  assert.deepStrictEqual(storage.get('chat-image-cleanup', []), []);
+  assert.strictEqual(calls, 2);
+});

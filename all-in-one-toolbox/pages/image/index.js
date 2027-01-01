@@ -96,6 +96,10 @@ createPage({
     this.setPrompt('');
   },
 
+  onSizeHelp() {
+    wx.showModal({ title: '图片尺寸', content: '比例决定图片的宽高：1:1 适合头像，3:4 和 9:16 适合竖图，4:3 和 16:9 适合横图。实际输出以模型结果为准。', showCancel: false });
+  },
+
   onPickStyle(e) {
     const styleKey = L.toggleStyle(this.data.styleKey, e.currentTarget.dataset.key);
     this.setData({ styleKey, styles: L.styleRows(styleKey) });
@@ -310,3 +314,4 @@ createPage({
     });
   }
 });
+

@@ -150,13 +150,13 @@ test('每个子页：没有结果时点复制只提示，不写剪贴板', async
 
 test('工具箱首页：搜索过滤、清除、点击跳转（无结果显示空状态）', () => {
   const s = setup('');
-  assert.strictEqual(s.inst.data.list.length, 11);
-  s.input('onSearch', '编码');
-  assert.ok(s.inst.data.list.length >= 2);
+  assert.strictEqual(s.inst.data.list.length, 3);
+  s.input('onSearch', '货币');
+  assert.strictEqual(s.inst.data.list.length, 1);
   s.input('onSearch', 'zzzz');
   assert.strictEqual(s.inst.data.list.length, 0);
   s.tap('onClear');
-  assert.strictEqual(s.inst.data.list.length, 11);
+  assert.strictEqual(s.inst.data.list.length, 3);
   assert.strictEqual(s.inst.data.keyword, '');
   s.tap('onOpenTool', { path: '/pages/tools/json/index' });
   assert.deepStrictEqual(s.log.nav, ['/pages/tools/json/index']);
@@ -444,3 +444,4 @@ test('二维码页：超过 1000 字符给出提示，太长装不下给出人�
   await bad.inst.onMake();
   assert.match(bad.inst.data.error, /画布没有准备好/);
 });
+

@@ -15,4 +15,7 @@ const TOOLS = [
   tool('qrcode', '二维码', 'qr', '文本生成二维码', '二维码 qr')
 ];
 
-module.exports = { TOOLS };
+const CURRENCY = tool('currency', '货币换算', 'ruler', '多币种参考汇率', '货币 汇率 外汇');
+const VISIBLE_TOOLS = [TOOLS.find((t) => t.id === 'unit'), TOOLS.find((t) => t.id === 'wordcount'), CURRENCY];
+module.exports = { TOOLS, VISIBLE_TOOLS };
+

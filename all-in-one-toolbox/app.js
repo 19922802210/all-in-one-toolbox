@@ -50,7 +50,7 @@ App({
   refreshTheme() {
     const next = theme.resolve(storage.getSettings().theme, theme.systemTheme());
     this.globalData.theme = next;
-    this.themeListeners.forEach((fn) => fn(next));
+    this.themeListeners.slice().forEach((fn) => { try { fn(next); } catch (e) { /* 一个已卸载页面不能阻断其他页面 */ } });
     return next;
   },
 
@@ -62,3 +62,4 @@ App({
     return res;
   }
 });
+

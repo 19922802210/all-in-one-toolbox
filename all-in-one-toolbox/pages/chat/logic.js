@@ -41,7 +41,7 @@ function trimMessages(list, max = MAX_MESSAGES) {
 // 只保留需要持久化的字段（界面用的 fav、streaming 等不入库）
 function toStored(msg) {
   const out = { id: msg.id, role: msg.role, content: msg.content, ts: msg.ts };
-  ['model', 'degraded', 'stopped', 'interrupted', 'error'].forEach((k) => {
+  ['model', 'degraded', 'stopped', 'interrupted', 'error', 'imagePath'].forEach((k) => {
     if (msg[k]) out[k] = msg[k];
   });
   return out;
@@ -197,8 +197,9 @@ function resultToPatch(res) {
 }
 
 // 发起一次生成。result 永远 resolve（失败时带 error），页面据此更新气泡
-function generateReply({ ai, model, systemPrompt, history, userText, rounds, temperature, onText, onDegrade, onModelReplaced, idleMs }) {
+function generateReply({ ai, model, systemPrompt, history, userText, userContent, rounds, temperature, onText, onDegrade, onModelReplaced, idleMs }) {
   const messages = buildMessages({ systemPrompt, history, userText, rounds });
+  if (userContent && messages.length) messages[messages.length - 1].content = userContent;
   let task;
   try {
     const opts = { model, messages, temperature, onText, onDegrade, onModelReplaced };
@@ -221,3 +222,5 @@ module.exports = {
   favType, favPayload, menuItems, errorText, decorateMessages,
   resultToPatch, generateReply
 };
+
+

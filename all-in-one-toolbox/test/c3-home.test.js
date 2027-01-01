@@ -27,7 +27,7 @@ test('额度概览整形：空数据、万位换算、估算提示', () => {
 
 test('入口：主入口与 11 个工具路径齐全', () => {
   assert.strictEqual(H.MAIN_ENTRIES.length, 5);
-  assert.strictEqual(H.toolEntries().length, TOOLS.length);
+  assert.strictEqual(H.toolEntries().length, 3);
   assert.strictEqual(TOOLS.length, 11);
 });
 
@@ -91,3 +91,4 @@ test('用量口径：超时次数单独说明，首页和用量页都提示可�
   assert.strictEqual(U.timeoutText({}), '');
   assert.strictEqual(U.estimateText({ calls: 3, estimatedCalls: 0 }), 'Token 数来自接口返回值');
 });
+

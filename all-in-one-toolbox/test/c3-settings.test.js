@@ -128,6 +128,7 @@ test('主题：系统切换深浅色时立即更新导航栏与窗口背景（�
     require('../app');
     appDef.onLaunch();
     const seen = [];
+    appDef.themeListeners.push(() => { throw new Error('unloaded page'); });
     appDef.themeListeners.push((t) => seen.push(t));
     sys = 'dark';
     themeCb({ theme: 'dark' });
@@ -151,3 +152,4 @@ test('主题：滑块在深色下有对应的轨道颜色', () => {
     sliders.forEach((s) => assert.match(s, /backgroundColor="\{\{theme === 'dark'/, f));
   });
 });
+
