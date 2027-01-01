@@ -558,3 +558,19 @@ test('页面：存储写满时保存消息给出明确提示，设置写失败�
   global.wx.setStorageSync = real;
   cleanup();
 });
+
+
+test('表情网格可展开并将选择追加到草稿，拒绝超长输入', () => {
+  const { inst, log } = boot();
+  assert.ok(inst.data.emojis.length > 6);
+  inst.onToggleEmoji();
+  assert.strictEqual(inst.data.emojiOpen, true);
+  inst.onPickEmoji({ currentTarget: { dataset: { emoji: inst.data.emojis[0] } } });
+  assert.strictEqual(inst.data.input, inst.data.emojis[0]);
+  inst.setInput('a'.repeat(4000), false);
+  inst.onPickEmoji({ currentTarget: { dataset: { emoji: inst.data.emojis[0] } } });
+  assert.strictEqual(inst.data.input.length, 4000);
+  assert.ok(log.toasts.some((t) => /4000/.test(t)));
+  inst.onUnload();
+  cleanup();
+});
