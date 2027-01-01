@@ -5,6 +5,6 @@
       <aio-icon wx:if="{{item.icon}}" name="{{item.icon}}" color="{{item.danger ? 'danger' : 'text'}}" theme="{{theme}}" size="36" />
       <text class="label">{{item.text}}</text>
     </view>
-    <view class="item cancel" hover-class="hover" bindtap="onClose">取消</view>
+    <view class="item cancel" hover-class="hover" bindtap="onClose">{{t.cancel}}</view>
   </view>
 </view>

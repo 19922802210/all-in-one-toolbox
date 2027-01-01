@@ -53,7 +53,9 @@ const ICONS = {
   info: c(12, 12, 9) + p('M12 11v5M12 8h.01'),
   filter: p('M4 5h16l-6 7v6l-4 2v-8z'),
   search: c(11, 11, 7) + p('M16 16l5 5'),
-  folder: p('M3 6h6l2 2h10v11H3z')
+  folder: p('M3 6h6l2 2h10v11H3z'),
+  scan: p('M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3') + p('M8 9h8M8 12h8M8 15h5'),
+  translate: p('M4 5h9M8.5 5V3M6 5c0 3 2 6 5 7M11 5c-.5 3-2.5 6-6 7') + p('M13 20l3.5-8 3.5 8M14.2 17.5h4.6')
 };
 
 const cache = {};

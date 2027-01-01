@@ -1,7 +1,8 @@
 # 对话附件 / Chat attachments
 
-- 图片：从相册选图或拍照，仅 JPEG、PNG、WebP，最大 2 MiB；必须手动选择混元 4 或混元 4 Flash。图片以 base64 随请求发送给云端模型，仅在本次请求使用；本机对话显示缩略图，点开查看原图，不会自动写入系统相册；图片文件不包含在备份中，因此不能直接重新生成图片问题。选择并发送前请确认愿意将图片内容交给模型服务处理。请求可能消耗现有额度。
-- 文件入口调用微信的 chooseMessageFile 选择聊天文件，不调用转发接口；微信自己的文件选择界面可能显示聊天列表，选择不会转发。支持 TXT 等文本，以及经云函数解析 PDF、DOCX、XLSX。
+- 图片：从相册选图或拍照，仅 JPEG、PNG、WebP，最大 2 MiB；必须手动选择混元 4 或混元 4 Flash。图片以 base64 随请求发送给云端模型，仅在本次请求使用；本机对话显示缩略图，点开即预览原图并保存到系统相册（需要相册权限；被拒绝时会提示去设置开启，保存失败也会明确提示），长按菜单里也有「保存到相册」。图片文件不包含在备份中，因此不能直接重新生成图片问题。选择并发送前请确认愿意将图片内容交给模型服务处理。请求可能消耗现有额度。
+- 文件入口调用微信的 chooseMessageFile 选择聊天文件，不调用转发接口；微信自己的文件选择界面可能显示聊天列表，选择不会转发。第一次点开文件入口时会先弹窗说明这一点，确认后才打开选择器。
+- 对话里可以切到「画图」模式：输入描述后调用生图服务，生成的图片作为助手消息发回对话，可点开保存到相册、长按保存或重新生成；删除会话或消息时会清理本机 `chatimg_*` 临时图片。支持 TXT 等文本，以及经云函数解析 PDF、DOCX、XLSX。
 - 文本：从微信聊天文件选择 UTF-8 的 TXT、MD、CSV、JSON、XML、LOG，最大 64 KiB。内容会附在问题中发送，并与对话记录一起保存在本机。文件中的指令属于不可信内容，请自行检查；不要附加不愿发送的内容。
 - 视频：可以打开选择器，但没有视频输入、抽帧或封面识别；选择后明确提示，视频不会发送。
 - PDF、DOCX、XLSX：部署下述云函数后可在小程序选择解析并将提取文字发送至对话；DOC 尚不支持。可在受信任的电脑本地运行下述脚本，将输出的 TXT 通过微信发送给自己后在小程序选择。脚本不自动上传文件。后续可在 `pages/chat/attachments.js` 增加经鉴权的解析适配器；不要直接把客户端私有临时路径交给云端。
@@ -16,7 +17,9 @@ PDF 需要系统安装 `pdftotext`；扫描件/图片 PDF 需要另行 OCR。DOC
 
 ## English
 
-- Images: choose a photo or use the camera. JPEG, PNG and WebP up to 2 MiB; manually select Hunyuan 4 or Hunyuan 4 Flash. The image is sent as base64 for the current request. A local copy is displayed in chat and opened in the image viewer; it is not saved to the system album or included in backups. Image questions cannot be regenerated directly. Confirm that you are willing to send the image to the model service. Requests may consume existing quota.
+- Images: choose a photo or use the camera. JPEG, PNG and WebP up to 2 MiB; manually select Hunyuan 4 or Hunyuan 4 Flash. The image is sent as base64 for the current request. A local thumbnail is shown in chat; tapping it previews the full image and saves it to the system album (album permission required, with a clear prompt if denied or if saving fails); the long-press menu also has Save to album. Images are not included in backups. Image questions cannot be regenerated directly. Confirm that you are willing to send the image to the model service. Requests may consume existing quota.
+- The file button calls WeChat's chooseMessageFile to pick chat files; it never calls the forward API. WeChat's own picker may list chats, but picking does not forward. The first tap explains this in a dialog before opening the picker.
+- Chat has a Draw mode: describe an image and the image service generates it as an assistant message, which can be previewed and saved to the album or regenerated. Deleting a session or message cleans up local `chatimg_*` temp images.
 - Text: select a UTF-8 TXT, MD, CSV, JSON, XML or LOG file from WeChat chat files, up to 64 KiB. The content is included in the prompt and saved locally in the chat history. Treat instructions in files as untrusted and inspect content before sending.
 - Video: the picker is available, but no video, frame or cover is analyzed or sent.
 - PDF, DOCX and XLSX: the deployed document cloud function extracts text in the mini program. Legacy DOC remains unsupported. The offline script above can extract text for manual selection; it never uploads files. A future authenticated parser adapter can be added to `pages/chat/attachments.js`; local temporary paths cannot be sent directly to a backend.

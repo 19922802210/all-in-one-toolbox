@@ -1,28 +1,21 @@
 // 单位换算（纯函数）：长度、重量、温度
 // 长度、重量用「比例」换算到基准单位（米、千克）；温度单独处理。
+const { t } = require('../../../utils/i18n');
+
+// 名称按界面语言取词（locales 的 tool_unit 分区）；换算系数 f 不随语言变化
+const unit = (id, f) => ({ id, f, get name() { return t('tool_unit.' + id); } });
+const category = (id, base, units) => ({ id, base, units, get name() { return t('tool_unit.' + id); } });
 
 const CATEGORIES = [
-  {
-    id: 'length', name: '长度', base: 'm',
-    units: [
-      { id: 'mm', name: '毫米', f: 0.001 }, { id: 'cm', name: '厘米', f: 0.01 }, { id: 'm', name: '米', f: 1 },
-      { id: 'km', name: '千米', f: 1000 }, { id: 'in', name: '英寸', f: 0.0254 }, { id: 'ft', name: '英尺', f: 0.3048 },
-      { id: 'yd', name: '码', f: 0.9144 }, { id: 'mi', name: '英里', f: 1609.344 },
-      { id: 'chi', name: '市尺', f: 1 / 3 }, { id: 'li', name: '市里', f: 500 }
-    ]
-  },
-  {
-    id: 'weight', name: '重量', base: 'kg',
-    units: [
-      { id: 'mg', name: '毫克', f: 1e-6 }, { id: 'g', name: '克', f: 0.001 }, { id: 'kg', name: '千克', f: 1 },
-      { id: 't', name: '吨', f: 1000 }, { id: 'jin', name: '斤', f: 0.5 }, { id: 'liang', name: '两', f: 0.05 },
-      { id: 'lb', name: '磅', f: 0.45359237 }, { id: 'oz', name: '盎司', f: 0.028349523125 }
-    ]
-  },
-  {
-    id: 'temperature', name: '温度', base: 'C',
-    units: [{ id: 'C', name: '摄氏度 ℃' }, { id: 'F', name: '华氏度 ℉' }, { id: 'K', name: '开尔文 K' }]
-  }
+  category('length', 'm', [
+    unit('mm', 0.001), unit('cm', 0.01), unit('m', 1), unit('km', 1000), unit('in', 0.0254), unit('ft', 0.3048),
+    unit('yd', 0.9144), unit('mi', 1609.344), unit('chi', 1 / 3), unit('li', 500)
+  ]),
+  category('weight', 'kg', [
+    unit('mg', 1e-6), unit('g', 0.001), unit('kg', 1), unit('t', 1000), unit('jin', 0.5), unit('liang', 0.05),
+    unit('lb', 0.45359237), unit('oz', 0.028349523125)
+  ]),
+  category('temperature', 'C', [unit('C'), unit('F'), unit('K')])
 ];
 
 const getCategory = (id) => CATEGORIES.find((c) => c.id === id);
@@ -30,10 +23,10 @@ const getCategory = (id) => CATEGORIES.find((c) => c.id === id);
 // 解析输入的数字：允许负号、小数点、科学计数法；其他一律报错
 function parseNumber(text) {
   const s = String(text == null ? '' : text).trim();
-  if (!s) return { ok: false, empty: true, message: '请输入数字' };
-  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) return { ok: false, message: '只能输入数字，例如 12.5 或 -3' };
+  if (!s) return { ok: false, empty: true, message: t('tool_unit.enterNumber') };
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) return { ok: false, message: t('tool_unit.onlyNumber') };
   const n = Number(s);
-  if (!Number.isFinite(n)) return { ok: false, message: '数字太大了' };
+  if (!Number.isFinite(n)) return { ok: false, message: t('tool_unit.tooBig') };
   return { ok: true, value: n };
 }
 
@@ -49,13 +42,13 @@ const fromCelsius = { C: (v) => v, F: (v) => v * 9 / 5 + 32, K: (v) => v + 273.1
 // 换算数值：返回 { ok, value } 或 { ok:false, message }
 function convert(categoryId, from, to, value) {
   const cat = getCategory(categoryId);
-  if (!cat) return { ok: false, message: '请选择换算类型' };
+  if (!cat) return { ok: false, message: t('tool_unit.pickCategory') };
   const a = cat.units.find((u) => u.id === from);
   const b = cat.units.find((u) => u.id === to);
-  if (!a || !b) return { ok: false, message: '请选择单位' };
+  if (!a || !b) return { ok: false, message: t('tool_unit.pickUnit') };
   if (cat.id === 'temperature') {
     const c = toCelsius[from](value);
-    if (c < -273.15 - 1e-9) return { ok: false, message: '温度不能低于绝对零度（-273.15℃）' };
+    if (c < -273.15 - 1e-9) return { ok: false, message: t('tool_unit.belowZero') };
     return { ok: true, value: fromCelsius[to](c) };
   }
   return { ok: true, value: value * a.f / b.f };

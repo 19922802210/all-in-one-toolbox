@@ -3,6 +3,7 @@ const { createPage } = require('../../utils/page');
 const { storage } = require('../../utils/storage');
 const ai = require('../../services/ai');
 const { ERRORS } = require('../../services/ai-core');
+const { t } = require('../../utils/i18n');
 const L = require('./logic');
 
 const DEFAULT_RATIO = '1:1';
@@ -14,6 +15,7 @@ const call = (fn, opts) => new Promise((resolve, reject) => {
 
 createPage({
   tabIndex: 2,
+  i18n: ['image'],
   data: {
     state: 'loading', // loading | ready | error（error 用于基础库太旧或读取失败）
     errorInfo: { code: '', message: '' },
@@ -30,6 +32,13 @@ createPage({
     skeletonRatio: DEFAULT_RATIO,
     unsaved: null, // 已生成但没能存进画廊的图（见 L.unsavedCard）
     gallery: []
+  },
+
+  // 切换语言：重算风格名、尺寸、画廊提示文案，错误状态重新取词
+  onLangChange() {
+    this.setData({ styles: L.styleRows(this.data.styleKey), sizes: L.sizeRows(this.data.ratio) });
+    if (this.data.state === 'ready') this.refreshGallery();
+    else if (this.data.state === 'error') this.init();
   },
 
   onLoad() {
@@ -60,7 +69,7 @@ createPage({
       this.setData({ state: 'ready', gallery: L.decorateGallery(storage.listGallery()) });
       this.takePendingPrompt();
     } catch (e) {
-      this.setData({ state: 'error', errorInfo: { code: 'E_LOAD', message: '读取本地图片记录失败，请重试' } });
+      this.setData({ state: 'error', errorInfo: { code: 'E_LOAD', message: t('image.loadFailed') } });
     }
   },
 
@@ -97,7 +106,7 @@ createPage({
   },
 
   onSizeHelp() {
-    wx.showModal({ title: '图片尺寸', content: '比例决定图片的宽高：1:1 适合头像，3:4 和 9:16 适合竖图，4:3 和 16:9 适合横图。实际输出以模型结果为准。', showCancel: false });
+    wx.showModal({ title: t('image.sizeHelpTitle'), content: t('image.sizeHelpBody'), showCancel: false });
   },
 
   onPickStyle(e) {
@@ -118,7 +127,7 @@ createPage({
       if (!v.ok) { this.$toast(v.message, 'warn'); return; }
       // 上一次超时的请求可能还在服务端生成：再发一次会再扣一次额度，先让用户确认
       if (this._lateAt && Date.now() - this._lateAt < L.LATE_CONFIRM_MS) {
-        const go = await this.$confirm({ title: '上一张可能还在生成', content: '上一次请求超时后，服务端可能仍在生成并已扣额度，结果晚到会自动放进画廊。现在再生成会再扣一次额度，确定继续吗？', confirmText: '仍要生成' });
+        const go = await this.$confirm({ title: t('image.lateTitle'), content: t('image.lateBody'), confirmText: t('image.lateGo') });
         if (!go) return;
       }
       const { ratio, styleKey } = this.data;
@@ -142,7 +151,8 @@ createPage({
       } catch (e) {
         if (e && e.code === 'E_IMAGE_TIMEOUT') this._lateAt = Date.now();
         if (this._dead) return;
-        this.setData({ genError: { text: e && e.message ? `${e.message}${e.code ? `（${e.code}）` : ''}` : '生成失败，请重试', retryable: !e || e.retryable !== false } });
+        const msg = e && e.message ? (e.code ? t('common.withCode', { msg: e.message, code: e.code }) : e.message) : t('image.genFailed');
+        this.setData({ genError: { text: msg, retryable: !e || e.retryable !== false } });
       } finally {
         if (!this._dead) this.setData({ generating: false, slow: false });
       }
@@ -153,12 +163,12 @@ createPage({
   showResult(r, prompt, size) {
     if (!r.stored) {
       this.setData({ unsaved: L.unsavedCard(r, prompt, size) });
-      this.$toast('图片已生成，但没能存进画廊，请先保存到相册', 'warn', 4000);
+      this.$toast(t('image.unsavedToast'), 'warn', 4000);
       return;
     }
     this.setData({ unsaved: null });
     this.refreshGallery();
-    if (r.saved.persisted) this.$toast('图片已生成', 'success');
+    if (r.saved.persisted) this.$toast(t('image.done'), 'success');
     else this.$toast(this.unsavedText(r.saved), 'warn', 4000);
   },
 
@@ -169,17 +179,17 @@ createPage({
     if (!this.data.generating) this.setData({ genError: null });
     if (!late.stored) {
       this.setData({ unsaved: L.unsavedCard(late, prompt, size) });
-      this.$toast('上次超时的图片生成好了，但没能存进画廊，请先保存到相册', 'warn', 4000);
+      this.$toast(t('image.lateDoneUnsaved'), 'warn', 4000);
       return;
     }
     this.refreshGallery();
-    this.$toast('上次超时的图片生成好了，已放进画廊', 'success', 3000);
+    this.$toast(t('image.lateDoneStored'), 'success', 3000);
   },
 
   onPreviewUnsaved() {
     const u = this.data.unsaved;
     if (!u) return;
-    wx.previewImage({ urls: [u.src], current: u.src, fail: () => this.$toast('预览失败', 'error') });
+    wx.previewImage({ urls: [u.src], current: u.src, fail: () => this.$toast(t('image.previewFailed'), 'error') });
   },
 
   onSaveUnsaved() {
@@ -193,9 +203,9 @@ createPage({
 
   // 图片没存进本机时的说明
   unsavedText(saved) {
-    if (saved.reason === 'domain') return `图片已生成但没存到本机：请在小程序后台 downloadFile 合法域名添加 ${saved.host || '图片域名'}。地址 12 小时内有效`;
-    if (saved.reason === 'quota') return '本机存储空间不足，图片只保留了临时地址（12 小时内有效），请删除一些旧图';
-    return '图片已生成，但没能存到本机，地址 12 小时内有效';
+    if (saved.reason === 'domain') return t('image.unsavedDomain', { host: saved.host || t('image.unsavedHostFallback') });
+    if (saved.reason === 'quota') return t('image.unsavedQuota');
+    return t('image.unsavedOther');
   },
 
   // ---------- 画廊 ----------
@@ -207,8 +217,8 @@ createPage({
   onTapItem(e) {
     const g = this.findItem(e.currentTarget.dataset.id);
     if (!g) return;
-    if (!g.usable) { this.$toast(`${g.notice}，可以复用提示词或删除`, 'info'); return; }
-    wx.previewImage({ urls: [g.src], current: g.src, fail: () => this.$toast('预览失败', 'error') });
+    if (!g.usable) { this.$toast(t('image.unusable', { notice: g.notice }), 'info'); return; }
+    wx.previewImage({ urls: [g.src], current: g.src, fail: () => this.$toast(t('image.previewFailed'), 'error') });
   },
 
   // 点「更多」和长按都打开同一个菜单
@@ -224,9 +234,9 @@ createPage({
     const g = this.findItem(id);
     if (!g) return;
     const fav = this.findFav(g.prompt);
-    const key = await this.$menu({ title: '图片操作', items: L.menuItems(g, !!fav) });
+    const key = await this.$menu({ title: t('image.menuTitle'), items: L.menuItems(g, !!fav) });
     if (key === 'reuse') this.reuse(g);
-    else if (key === 'copy') this.$copy(g.prompt, '提示词已复制');
+    else if (key === 'copy') this.$copy(g.prompt, t('image.promptCopied'));
     else if (key === 'fav') await this.addFavorite(g);
     else if (key === 'unfav') await this.removeFavorite(fav);
     else if (key === 'save') await this.saveToAlbum(g);
@@ -241,14 +251,14 @@ createPage({
     // 已含风格词的完整提示词放回输入框，风格选择清空，避免重复拼接
     this.setPrompt(g.prompt);
     this.setData({ styleKey: '', styles: L.styleRows('') });
-    this.$toast('已放入输入框', 'success');
+    this.$toast(t('image.putInInput'), 'success');
   },
 
   addFavorite(g) {
     return this.$lock('fav', async () => {
       const res = storage.addFav(L.favPayload(g));
-      if (res.ok) this.$toast('已收藏提示词', 'success');
-      else this.$toast(res.message || '收藏失败', res.code === 'E_DUP' ? 'info' : 'error');
+      if (res.ok) this.$toast(t('image.favDone'), 'success');
+      else this.$toast(res.message || t('image.favFailed'), res.code === 'E_DUP' ? 'info' : 'error');
     });
   },
 
@@ -256,21 +266,21 @@ createPage({
     return this.$lock('fav', async () => {
       if (!fav) return;
       const res = storage.removeFav(fav.id);
-      this.$toast(res.ok ? '已取消收藏' : res.message || '操作失败', res.ok ? 'success' : 'error');
+      this.$toast(res.ok ? t('image.favRemoved') : res.message || t('common.opFailed'), res.ok ? 'success' : 'error');
     });
   },
 
   // 删除记录，并删除本机图片文件
   removeItem(g) {
     return this.$lock('delete', async () => {
-      const yes = await this.$confirm({ title: '删除图片', content: '图片和提示词记录会一起删除，无法恢复。', confirmText: '删除', danger: true });
+      const yes = await this.$confirm({ title: t('image.deleteTitle'), content: t('image.deleteBody'), confirmText: t('common.delete'), danger: true });
       if (!yes) return;
       const res = storage.removeGallery(g.id);
-      if (!res.ok) { this.$toast(res.message || '删除失败', 'error'); return; }
+      if (!res.ok) { this.$toast(res.message || t('common.deleteFailed'), 'error'); return; }
       const file = L.savedFilePath(res.data);
       if (file) this.removeFile(file);
       this.refreshGallery();
-      this.$toast('已删除', 'success');
+      this.$toast(t('common.deleted'), 'success');
     });
   },
 
@@ -285,7 +295,7 @@ createPage({
   saveToAlbum(g) {
     return this.$lock('save', async () => {
       const plan = L.albumPlan(g);
-      if (plan === 'unavailable') { this.$toast('这张图没有可保存的文件', 'warn'); return; }
+      if (plan === 'unavailable') { this.$toast(t('image.noFile'), 'warn'); return; }
       let path = g.src;
       if (plan === 'download') {
         // 远程图：先下载成临时文件才能存相册
@@ -300,18 +310,17 @@ createPage({
       }
       try {
         await call(wx.saveImageToPhotosAlbum, { filePath: path });
-        this.$toast('已保存到相册', 'success');
+        this.$toast(t('image.savedAlbum'), 'success');
       } catch (e) {
         const msg = e && e.errMsg;
         if (L.isUserCancel(msg)) return;
         if (L.isAuthDenied(msg)) {
-          const go = await this.$confirm({ title: '需要相册权限', content: '请在设置里允许「保存到相册」，然后再试一次。', confirmText: '去设置' });
+          const go = await this.$confirm({ title: t('image.permTitle'), content: t('image.permBody'), confirmText: t('image.goSettings') });
           if (go) wx.openSetting({});
           return;
         }
-        this.$toast('保存失败，请重试', 'error');
+        this.$toast(t('image.saveFailed'), 'error');
       }
     });
   }
 });
-

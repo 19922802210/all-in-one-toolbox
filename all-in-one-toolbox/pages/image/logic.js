@@ -1,5 +1,6 @@
 // AI 生图：纯函数与生成流程（不访问 wx，Node 里可直接测试）
 const { STYLES, SIZES } = require('../../config/image-options');
+const { t } = require('../../utils/i18n');
 
 const MAX_PROMPT_CHARS = 500; // 提示词上限（字）
 const REMOTE_TTL = 12 * 3600 * 1000; // 远程图片地址有效期 12 小时（design §8.5）
@@ -11,8 +12,8 @@ const chars = (s) => Array.from(String(s || ''));
 // 校验用户输入：去首尾空白，空内容和超长都给出人话提示
 function validatePrompt(text) {
   const s = String(text || '').trim();
-  if (!s) return { ok: false, message: '先写一句想要的画面吧' };
-  if (chars(s).length > MAX_PROMPT_CHARS) return { ok: false, message: `提示词最多 ${MAX_PROMPT_CHARS} 字` };
+  if (!s) return { ok: false, message: t('image.emptyPrompt') };
+  if (chars(s).length > MAX_PROMPT_CHARS) return { ok: false, message: t('image.promptTooLong', { n: MAX_PROMPT_CHARS }) };
   return { ok: true, text: s };
 }
 
@@ -30,7 +31,7 @@ function styleWords(key) {
 function composePrompt(text, styleKey) {
   const base = String(text || '').trim();
   const words = styleWords(styleKey);
-  return words ? `${base}，${words}` : base;
+  return words ? `${base}${t('image.joiner')}${words}` : base;
 }
 
 // 带入的文本超过上限时截断，避免输入框里出现超长内容
@@ -88,7 +89,7 @@ function itemStatus(item, now = Date.now()) {
   return 'ok';
 }
 
-const STATUS_TEXT = { missing: '图片文件不在本机', expired: '图片地址已过期' };
+const STATUS_KEYS = { missing: 'image.missing', expired: 'image.expired' };
 
 // 给界面用的画廊：补状态、占位文案、宽高比
 function decorateGallery(list, now = Date.now()) {
@@ -101,7 +102,7 @@ function decorateGallery(list, now = Date.now()) {
       src: status === 'ok' ? g.path : '',
       status,
       usable: status === 'ok',
-      notice: STATUS_TEXT[status] || '',
+      notice: STATUS_KEYS[status] ? t(STATUS_KEYS[status]) : '',
       remote: status === 'ok' && !g.persisted,
       aspect: aspectOf(g.size)
     };
@@ -110,14 +111,14 @@ function decorateGallery(list, now = Date.now()) {
 
 // 长按菜单：图片不可用时只留复用提示词和删除（spec-review #9）
 function menuItems(item, faved) {
-  const reuse = { key: 'reuse', text: '复用提示词', icon: 'refresh' };
-  const del = { key: 'delete', text: '删除', icon: 'trash', danger: true };
+  const reuse = { key: 'reuse', text: t('image.menuReuse'), icon: 'refresh' };
+  const del = { key: 'delete', text: t('image.menuDelete'), icon: 'trash', danger: true };
   if (!item.usable) return [reuse, del];
   return [
     reuse,
-    { key: 'copy', text: '复制提示词', icon: 'copy' },
-    { key: faved ? 'unfav' : 'fav', text: faved ? '取消收藏提示词' : '收藏提示词', icon: faved ? 'star-fill' : 'star' },
-    { key: 'save', text: '保存到相册', icon: 'download' },
+    { key: 'copy', text: t('image.menuCopy'), icon: 'copy' },
+    { key: faved ? 'unfav' : 'fav', text: faved ? t('image.menuUnfav') : t('image.menuFav'), icon: faved ? 'star-fill' : 'star' },
+    { key: 'save', text: t('image.menuSave'), icon: 'download' },
     del
   ];
 }
@@ -153,9 +154,9 @@ function hostOf(url) {
 function downloadFailText(errMsg, url) {
   const host = hostOf(url);
   if (/domain/i.test(String(errMsg || ''))) {
-    return `下载域名未配置：请在小程序后台「downloadFile 合法域名」添加 ${host || '图片所在域名'}，开发调试可勾选“不校验合法域名”`;
+    return t('image.domainFail', { host: host || t('image.hostFallback') });
   }
-  return '图片下载失败，可能地址已过期或网络不通，请重试';
+  return t('image.downloadFail');
 }
 
 function savedFilePath(item) {
@@ -173,7 +174,7 @@ async function generate({ ai, storage, removeFile, prompt, size, onSlow, onLate,
     const item = buildGalleryItem({ prompt, size, image, saved, now: now() });
     const res = storage.addGallery(item);
     if (!res.ok) {
-      return { item: null, saved, image, stored: false, storeError: { code: res.code || 'E_STORAGE', message: res.message || '保存图片记录失败' } };
+      return { item: null, saved, image, stored: false, storeError: { code: res.code || 'E_STORAGE', message: res.message || t('image.recordFailed') } };
     }
     // 超出 100 张被挤掉的旧图，把文件一并删除
     const dropped = (res.dropped || []).map(savedFilePath).filter(Boolean);
@@ -203,7 +204,10 @@ function unsavedCard(r, prompt, size) {
     aspect: aspectOf(size),
     remote: !persisted,
     usable: true,
-    notice: `图片已生成，但没能存进画廊：${(r.storeError && r.storeError.message) || '保存失败'}。请先保存到相册${persisted ? '' : '（地址 12 小时内有效）'}`
+    notice: t('image.unsavedCard', {
+      msg: (r.storeError && r.storeError.message) || t('image.saveFailedFallback'),
+      tail: persisted ? '' : t('image.remoteTail')
+    })
   };
 }
 

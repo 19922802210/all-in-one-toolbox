@@ -1,0 +1,14 @@
+/* 拍照识字 / 拍照翻译共用布局 */
+.hero { display: flex; flex-direction: column; align-items: flex-start; }
+.hero-ico { display: flex; align-items: center; justify-content: center; width: 104rpx; height: 104rpx; border-radius: 28rpx; background: var(--primary-soft); margin-bottom: 16rpx; }
+.hero-title { font-size: 36rpx; font-weight: 700; margin-bottom: 8rpx; }
+.pick-row { display: flex; width: 100%; margin-top: 24rpx; }
+.pick-row .btn { flex: 1; }
+.pick-row .btn + .btn { margin-left: 16rpx; }
+.preview-label { margin-bottom: 12rpx; }
+.photo { display: block; width: 100%; border-radius: 20rpx; background: var(--bg-2); }
+.busy-hint { margin-top: 16rpx; }
+.result { min-height: 240rpx; margin: 16rpx 0; line-height: 1.7; font-size: 30rpx; }
+.acts { margin-top: 8rpx; }
+.link { font-size: 26rpx; font-weight: 400; color: var(--primary-2); padding: 8rpx 8rpx; }
+.foot { text-align: center; padding: 8rpx 24rpx; }

@@ -1,0 +1,43 @@
+<view class="page {{themeClass}}">
+  <view class="page-inner">
+    <view class="card hero">
+      <view class="hero-ico"><aio-icon name="scan" size="56" color="primary" theme="{{theme}}" /></view>
+      <view class="hero-title">{{t.title}}</view>
+      <view class="hint">{{t.desc}}</view>
+      <view class="pick-row">
+        <button class="btn press" disabled="{{state === 'busy'}}" bindtap="onPickCamera">{{t.camera}}</button>
+        <button class="btn ghost press" disabled="{{state === 'busy'}}" bindtap="onPickAlbum">{{t.album}}</button>
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{imagePath}}">
+      <view class="hint preview-label">{{t.preview}}</view>
+      <image class="photo press" src="{{imagePath}}" mode="widthFix" bindtap="onPreviewImage" />
+    </view>
+
+    <view class="card" wx:if="{{state === 'busy'}}">
+      <aio-skeleton rows="3" theme="{{theme}}" />
+      <view class="hint busy-hint">{{t.busy}} · {{t.busyHint}}</view>
+    </view>
+
+    <view class="card" wx:elif="{{state === 'done'}}">
+      <view class="row between">
+        <text class="title">{{t.resultTitle}}</text>
+        <view class="link press" bindtap="onCopy">{{t.copy}}</view>
+      </view>
+      <textarea class="field result" value="{{result}}" maxlength="-1" auto-height show-confirm-bar="{{false}}" bindinput="onResultInput" />
+      <view class="acts">
+        <button class="btn ghost press" bindtap="onRetake">{{t.retake}}</button>
+      </view>
+    </view>
+
+    <view class="card" wx:elif="{{state === 'error'}}">
+      <aio-error theme="{{theme}}" title="{{t.failed}}" desc="{{errorText}}" bindretry="onRetry" />
+    </view>
+
+    <view class="hint foot">{{t.hint}}</view>
+  </view>
+  <aio-toast id="aio-toast" />
+  <aio-menu id="aio-menu" />
+  <aio-loading id="aio-loading" mode="overlay" theme="{{theme}}" />
+</view>

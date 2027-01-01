@@ -1,0 +1,31 @@
+{
+  "projectname": "all-in-one-toolbox-lite",
+  "compileType": "miniprogram",
+  "libVersion": "3.17.4",
+  "setting": {
+    "es6": true,
+    "enhance": true,
+    "minified": true,
+    "postcss": true,
+    "urlCheck": false,
+    "ignoreDevUnusedFiles": false,
+    "ignoreUploadUnusedFiles": false
+  },
+  "packOptions": {
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "test"
+      },
+      {
+        "type": "folder",
+        "value": "scripts"
+      },
+      {
+        "type": "folder",
+        "value": "cloudfunctions"
+      }
+    ]
+  },
+  "cloudfunctionRoot": "cloudfunctions/"
+}

@@ -7,7 +7,13 @@ function estimateTokens(text) {
   return cjk + Math.ceil((s.length - cjk) / 4);
 }
 
-const estimateMessages = (messages) =>
-  (messages || []).reduce((sum, m) => sum + 4 + estimateTokens(m.content), 0);
+// content 可能是多模态数组（[{type:'text',text}, {type:'image_url',...}]）：只估算文字部分，图片不按 base64 长度算
+function contentText(content) {
+  if (!Array.isArray(content)) return content;
+  return content.map((p) => (p && p.type === 'text' ? p.text : '')).join(' ');
+}
 
-module.exports = { estimateTokens, estimateMessages };
+const estimateMessages = (messages) =>
+  (messages || []).reduce((sum, m) => sum + 4 + estimateTokens(contentText(m && m.content)), 0);
+
+module.exports = { estimateTokens, estimateMessages, contentText };

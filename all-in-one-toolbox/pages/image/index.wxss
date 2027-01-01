@@ -14,8 +14,8 @@
 .grid { display: flex; flex-wrap: wrap; justify-content: space-between; }
 .cell { width: calc(50% - 10rpx); margin-bottom: 24rpx; }
 .thumb { position: relative; width: 100%; padding-top: 100%; border-radius: 24rpx; overflow: hidden; background: var(--bg-2); border: 1px solid var(--border); }
-.pic { position: absolute; inset: 0; width: 100%; height: 100%; }
-.lost { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.pic { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; }
+.lost { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .lost-text { margin-top: 8rpx; font-size: 24rpx; color: var(--text-3); }
 .tag-remote { position: absolute; left: 12rpx; bottom: 12rpx; padding: 2rpx 14rpx; border-radius: 999rpx; font-size: 20rpx; background: var(--mask); color: #fff; }
 .cap { display: flex; align-items: center; margin-top: 10rpx; }
@@ -24,5 +24,4 @@
 .thumb.unsaved-pic { padding-top: 0; height: 480rpx; }
 
 
-.size-help { display: inline-flex; align-items: center; justify-content: center; width: 38rpx; height: 38rpx; margin: 0 0 0 12rpx; padding: 0; border: 1px solid var(--text-3); border-radius: 50%; background: transparent; color: var(--text-2); font-size: 24rpx; line-height: 1; }
-.size-help::after { border: 0; }
+.size-help { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 38rpx; height: 38rpx; min-width: 38rpx; max-width: 38rpx; min-height: 38rpx; max-height: 38rpx; margin: 0 0 0 12rpx; padding: 0; border: 1px solid var(--text-3); border-radius: 50%; background: transparent; color: var(--text-2); font-size: 22rpx; line-height: 1; box-sizing: border-box; }

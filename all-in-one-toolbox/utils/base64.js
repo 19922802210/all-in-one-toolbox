@@ -1,12 +1,16 @@
 // UTF-8 安全的 Base64（纯函数，不依赖 atob/TextEncoder）
-// 2026-12 第二轮：解码同时接受标准与 URL 安全（- _）写法、可省略末尾 =；错误按原因细分；
-// 可直接拿到字节，方便页面把二进制内容按十六进制显示。encode/decode 的原有行为不变。
+// 解码同时接受标准与 URL 安全（- _）写法、可省略末尾 =、自动去掉 data:...;base64, 前缀；
+// 错误按原因细分（e.reason 是当前界面语言的说明）；可直接拿到字节，方便页面把二进制内容按十六进制显示。
 const TABLE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
-function fail(reason) {
-  const e = new Error(reason || '不是有效的 Base64 文本');
+const tr = (key, params) => require('./i18n').t(key, params);
+
+// reasonKey 为 locales 的 fmt 分区下的 key
+function fail(reasonKey, params) {
+  const e = new Error(tr('fmt.base64Invalid'));
   e.code = 'E_BASE64';
-  e.reason = reason || '';
+  e.reasonKey = reasonKey || '';
+  e.reason = reasonKey ? tr('fmt.' + reasonKey, params) : '';
   throw e;
 }
 
@@ -45,30 +49,30 @@ function encode(str, opts = {}) {
   return encodeBytes(utf8Bytes(str), !!opts.urlSafe);
 }
 
-// 说明为什么不是合法的 Base64
-function whyInvalid(t) {
-  const m = /[^A-Za-z0-9+/\-_=]/.exec(t);
-  if (m) return `含有 Base64 不允许的字符「${m[0]}」（第 ${Array.from(t.slice(0, m.index)).length + 1} 个字符）`;
-  if (/[+/]/.test(t) && /[-_]/.test(t)) return '标准写法（+ /）和 URL 安全写法（- _）混在了一起';
-  if (/=[^=]/.test(t) || /={3,}$/.test(t)) return '= 只能出现在末尾，而且最多两个';
-  if (/=/.test(t)) return '带 = 填充时总长度应是 4 的倍数，可能复制时少了或多了字符';
-  return '长度不对（去掉 = 后长度除以 4 余 1），可能复制时少了字符';
+// 说明为什么不是合法的 Base64，返回 [reasonKey, params]
+function whyInvalid(s) {
+  const m = /[^A-Za-z0-9+/\-_=]/.exec(s);
+  if (m) return ['base64BadChar', { c: Array.from(s.slice(m.index, m.index + 2))[0], n: Array.from(s.slice(0, m.index)).length + 1 }];
+  if (/[+/]/.test(s) && /[-_]/.test(s)) return ['base64Mixed'];
+  if (/=[^=]/.test(s) || /={3,}$/.test(s)) return ['base64PadPos'];
+  if (/=/.test(s)) return ['base64PadLen'];
+  return ['base64Len'];
 }
 
 // Base64 文本 -> 字节数组。接受空白换行、URL 安全写法、省略填充；开头的 data:...;base64, 前缀会被去掉
 function decodeBytes(b64) {
-  let t = String(b64).trim().replace(/^data:[^,]*;base64,/i, '').replace(/\s+/g, '');
-  const bad = () => fail(whyInvalid(t));
-  if (!/^[A-Za-z0-9+/\-_]*={0,2}$/.test(t)) bad();
-  if (/[+/]/.test(t) && /[-_]/.test(t)) bad();
-  if (/=$/.test(t) && t.length % 4 !== 0) bad();
-  t = t.replace(/=+$/, '').replace(/-/g, '+').replace(/_/g, '/');
-  if (t.length % 4 === 1) bad();
+  let s = String(b64).trim().replace(/^data:[^,]*;base64,/i, '').replace(/\s+/g, '');
+  const bad = () => fail(...whyInvalid(s));
+  if (!/^[A-Za-z0-9+/\-_]*={0,2}$/.test(s)) bad();
+  if (/[+/]/.test(s) && /[-_]/.test(s)) bad();
+  if (/=$/.test(s) && s.length % 4 !== 0) bad();
+  s = s.replace(/=+$/, '').replace(/-/g, '+').replace(/_/g, '/');
+  if (s.length % 4 === 1) bad();
   const bytes = [];
   let buf = 0;
   let bits = 0;
-  for (let i = 0; i < t.length; i += 1) {
-    buf = ((buf << 6) | TABLE.indexOf(t[i])) & 0xffffff;
+  for (let i = 0; i < s.length; i += 1) {
+    buf = ((buf << 6) | TABLE.indexOf(s[i])) & 0xffffff;
     bits += 6;
     if (bits >= 8) {
       bits -= 8;
@@ -85,18 +89,19 @@ function utf8Decode(bytes) {
   try {
     return decodeURIComponent(pct);
   } catch (e) {
-    const err = new Error('不是合法的 UTF-8');
+    const err = new Error('E_UTF8');
     err.code = 'E_UTF8';
     throw err;
   }
 }
 
+// Base64 -> 文字；不是合法 Base64 或解出的不是 UTF-8 时都抛 E_BASE64（图标等调用方只认这一个错误码）
 function decode(b64) {
   const bytes = decodeBytes(b64);
   try {
     return utf8Decode(bytes);
   } catch (e) {
-    return fail('解码出的内容不是 UTF-8 文字');
+    return fail('base64NotUtf8');
   }
 }
 

@@ -1,0 +1,11 @@
+# 本机配置：含你的云开发环境 ID，不提交 / local config with your env ID, never committed
+/config.js
+project.private.config.json
+node_modules/
+*.zip
+*.log
+.DS_Store
+Thumbs.db
+
+# Local deployment font, copied separately with its license
+/cloudfunctions/document-bridge/fonts/

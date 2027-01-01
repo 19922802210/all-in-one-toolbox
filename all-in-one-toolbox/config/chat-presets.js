@@ -1,24 +1,13 @@
-// AI 对话：系统提示词预设与快捷提问
+// AI 对话：系统提示词预设与快捷提问；显示文案随界面语言变化
+const i18n = require('../utils/i18n');
+
 // 预设 id 会写进设置和会话里，改名可以，改 id 会让旧会话回落到「通用助手」
-const PROMPT_PRESETS = [
-  { id: 'general', name: '通用助手', text: '你是一个靠谱的中文助手。回答先给结论，再给必要的步骤或理由，语言简洁，不编造不确定的事实；不确定时直接说明。' },
-  { id: 'office', name: '办公文案', text: '你是一位资深的办公文案写手，擅长周报、通知、邮件、会议纪要。用语正式但不啰嗦，结构清晰，需要时用条目列出；信息不足时先列出需要补充的内容再动笔。' },
-  { id: 'security', name: '安全检查', text: '你是一位信息安全与合规检查员。检查用户提供的文本或代码里是否有密码、密钥、手机号、身份证号等敏感信息，是否有诈骗话术或明显的合规风险，逐条指出位置、原因和修改建议。不要协助任何攻击行为。' },
-  { id: 'translator', name: '翻译官', text: '你是专业翻译。用户给中文就译成英文，给其他语言就译成中文；保持原文的语气和格式，只输出译文，必要时在末尾用一行括号注明有歧义的词。' },
-  { id: 'coder', name: '代码助手', text: '你是一位资深工程师。先说明思路，再给出可运行的代码并放进代码块，注明语言；指出常见坑和边界情况；不确定的 API 要说明需要查官方文档。' }
-];
+const PROMPT_PRESETS = ['general', 'office', 'security', 'translator', 'coder']
+  .map((id) => i18n.localized({ id }, `presets.${id}`, ['name', 'text']));
 
 // 快捷提问：点击后把 text 填进输入框，由用户补充后自己发送
-const CHIPS = [
-  { id: 'weekly', label: '写周报', text: '帮我写一份周报，本周完成的事情有：' },
-  { id: 'notice', label: '改通知', text: '请把下面这段通知改得更正式、简洁：\n' },
-  { id: 'translate', label: '翻译', text: '请翻译下面的内容：\n' },
-  { id: 'title', label: '起标题', text: '请为下面的内容起 5 个吸引人的标题：\n' },
-  { id: 'polish', label: '润色', text: '请润色下面这段文字，保持原意，让表达更通顺：\n' },
-  { id: 'summary', label: '总结要点', text: '请用 3 到 5 条要点总结下面的内容：\n' },
-  { id: 'mail', label: '写邮件', text: '帮我写一封商务邮件，收件人是张三，目的是：' },
-  { id: 'minutes', label: '会议纪要', text: '请把下面的会议记录整理成会议纪要（议题、结论、待办）：\n' }
-];
+const CHIPS = ['weekly', 'notice', 'translate', 'title', 'polish', 'summary', 'mail', 'minutes']
+  .map((id) => i18n.localized({ id }, `chips.${id}`, ['label', 'text']));
 
 const DEFAULT_PROMPT_ID = 'general';
 

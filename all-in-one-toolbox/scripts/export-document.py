@@ -2,6 +2,7 @@
 """Export a UTF-8 assistant reply locally. Never uploads or overwrites files."""
 import argparse
 import io
+import os
 from pathlib import Path
 import sys
 
@@ -36,10 +37,31 @@ def render(text, suffix):
         from reportlab.pdfbase import pdfmetrics
         from reportlab.pdfbase.cidfonts import UnicodeCIDFont
         from reportlab.lib.pagesizes import A4
-        pdfmetrics.registerFont(UnicodeCIDFont('STSong-Light'))
+        # 优先嵌入本机真实中文字体（带 ToUnicode，复制/检索不乱码）；找不到再退回 CID 字体映射。
+        # Prefer an installed CJK font (embedded with ToUnicode so copy/search works); fall back to a CID font.
+        font = 'STSong-Light'
+        candidates = [os.environ.get('EXPORT_PDF_FONT', '')]
+        if os.name == 'nt':
+            candidates += [r'C:\Windows\Fonts\msyh.ttc', r'C:\Windows\Fonts\simsun.ttc', r'C:\Windows\Fonts\simhei.ttf']
+        elif sys.platform == 'darwin':
+            candidates += ['/System/Library/Fonts/PingFang.ttc', '/System/Library/Fonts/STHeiti Light.ttc']
+        else:
+            candidates += ['/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc', '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc']
+        for path in candidates:
+            if not path or not os.path.exists(path):
+                continue
+            try:
+                from reportlab.pdfbase.ttfonts import TTFont
+                pdfmetrics.registerFont(TTFont('ReplyCJK', path, subfontIndex=0))
+                font = 'ReplyCJK'
+                break
+            except Exception:
+                continue
+        if font == 'STSong-Light':
+            pdfmetrics.registerFont(UnicodeCIDFont('STSong-Light'))
         page = canvas.Canvas(out, pagesize=A4)
         width, height = A4
-        font, size, leading, margin = 'STSong-Light', 11, 18, 48
+        size, leading, margin = 11, 18, 48
         page.setFont(font, size)
         y = height - margin
         for line in text.split('\n'):

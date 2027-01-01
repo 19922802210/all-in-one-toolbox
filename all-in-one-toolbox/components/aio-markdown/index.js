@@ -1,8 +1,10 @@
 // Markdown 渲染
 const markdown = require('../../utils/markdown');
 const clipboard = require('../../utils/clipboard');
+const { i18nBehavior } = require('../../utils/i18n-behavior');
 
 Component({
+  behaviors: [i18nBehavior([])],
   properties: {
     content: { type: String, value: '' },
     streaming: { type: Boolean, value: false },

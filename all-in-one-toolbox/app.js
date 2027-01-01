@@ -1,5 +1,6 @@
 // 应用入口：初始化云开发、管理主题
 const theme = require('./utils/theme');
+const i18n = require('./utils/i18n');
 const { storage } = require('./utils/storage');
 const backup = require('./utils/backup');
 
@@ -13,17 +14,38 @@ App({
     envConfigured: env.configured,
     version: '1.0.0',
     theme: 'light',
+    lang: 'zh',
     pendingPrompt: null // {target:'chat'|'image', text}：首页/收藏写入，目标页 onShow 读取后清空
   },
   themeListeners: [],
+  langListeners: [], // 页面和组件注册，切换语言时统一通知
 
   onLaunch() {
     // 未配置环境 ID 时不初始化云开发：本地工具照常用，AI 功能会提示先配置 / without an env ID, local tools still work and AI asks you to configure it
     if (wx.cloud && env.configured) wx.cloud.init({ env: env.envId, traceUser: true });
     this.recoverImport();
+    // 先确定界面语言（设置里的偏好，默认跟随系统），后面的提示文案都依赖它
+    this.refreshLang();
     this.refreshTheme();
     // 系统切换深浅色：除了通知页面，还要立即改导航栏和窗口背景，不等下次 onShow
     if (wx.onThemeChange) wx.onThemeChange(() => theme.apply(this.refreshTheme()));
+    // 跟随系统语言时，系统语言变化也立即刷新界面
+    if (wx.onLanguageChange) wx.onLanguageChange(() => { if (i18n.getPref() === 'auto') this.refreshLang(); });
+  },
+
+  // 按设置重新计算界面语言并通知所有页面
+  refreshLang() {
+    const lang = i18n.setLang(storage.getSettings().lang);
+    this.globalData.lang = lang;
+    this.langListeners.slice().forEach((fn) => { try { fn(lang); } catch (e) { /* 一个已卸载页面不能阻断其他页面 */ } });
+    return lang;
+  },
+
+  // pref: 'auto' | 'zh' | 'en'
+  setLanguage(pref) {
+    const res = storage.patchSettings({ lang: pref });
+    this.refreshLang();
+    return res;
   },
 
   // 上次导入备份在提交途中被中断（例如小程序被系统杀掉）：凭暂存数据把导入做完，见 utils/backup.js

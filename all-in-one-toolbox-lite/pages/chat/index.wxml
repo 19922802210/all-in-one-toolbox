@@ -1,0 +1,180 @@
+<view class="page {{themeClass}}">
+  <view class="page-inner chat-inner">
+    <!-- 顶栏：标题、模型、新对话、设置 -->
+    <view class="top">
+      <view class="top-title">{{t.appName}}</view>
+      <view class="model-chip press" bindtap="onOpenModel" aria-label="{{t.modelSheetTitle}}">
+        <text class="model-name">{{modelName}}</text>
+        <aio-icon name="chevron-down" size="26" color="text-2" theme="{{theme}}" />
+      </view>
+      <view class="top-btn press" bindtap="onNewChat" aria-label="{{t.newChat}}"><aio-icon name="plus" size="40" theme="{{theme}}" /></view>
+      <view class="top-btn press" bindtap="onOpenSettings" aria-label="{{t.settingsTitle}}"><aio-icon name="settings" size="40" theme="{{theme}}" /></view>
+    </view>
+
+    <!-- 加载中 -->
+    <view class="body-state" wx:if="{{state === 'loading'}}">
+      <aio-skeleton rows="4" theme="{{theme}}" />
+    </view>
+
+    <!-- 读取失败 -->
+    <view class="body-state" wx:elif="{{state === 'error'}}">
+      <aio-error theme="{{theme}}" title="{{errorTitle}}" code="{{errorInfo.code}}" codePrefix="{{t.errorCode}}" desc="{{t.loadFailed}}" retryText="{{t.retry}}" bindretry="onReload" />
+    </view>
+
+    <!-- 空会话 -->
+    <view class="body-state empty" wx:elif="{{state === 'empty'}}">
+      <aio-empty theme="{{theme}}" icon="sparkle" title="{{t.emptyTitle}}" desc="{{t.emptyDesc}}" />
+      <view class="chips suggestions">
+        <view class="chip press" wx:for="{{suggestions}}" wx:key="id" data-id="{{item.id}}" bindtap="onSuggestion">{{item.label}}</view>
+      </view>
+    </view>
+
+    <!-- 消息列表 -->
+    <scroll-view class="msgs" scroll-y scroll-top="{{scrollTop}}" wx:else>
+      <view class="msg {{item.role}}" wx:for="{{messages}}" wx:key="id">
+        <view class="bubble {{item.role}} {{item.isImage ? 'image-bubble' : ''}}" data-id="{{item.id}}" bindlongpress="onLongPress">
+          <block wx:if="{{item.role === 'user'}}">
+            <image wx:if="{{item.imagePath}}" class="message-image" src="{{item.imagePath}}" mode="aspectFill" data-id="{{item.id}}" catchtap="onTapImage" />
+            <text class="user-text" wx:if="{{item.text}}" user-select>{{item.text}}</text>
+          </block>
+          <block wx:elif="{{item.isImage}}">
+            <view class="gen-wrap" wx:if="{{item.imageSrc}}">
+              <image class="gen-image" src="{{item.imageSrc}}" mode="widthFix" data-id="{{item.id}}" catchtap="onTapImage" />
+              <view class="gen-busy" wx:if="{{item.imageBusy}}"><view class="spin" /><text>{{t.imageRegenerating}}</text></view>
+            </view>
+            <view class="gen-missing" wx:elif="{{item.imageBusy}}"><view class="spin" /><text>{{t.imageRegenerating}}</text></view>
+            <view class="gen-missing" wx:else>{{t.imageMissing}}</view>
+            <text class="caption" user-select>{{item.content}}</text>
+            <view class="note" wx:if="{{item.imageRemote}}">{{t.imageRemoteNote}}</view>
+          </block>
+          <block wx:else>
+            <aio-markdown wx:if="{{item.content}}" content="{{item.content}}" streaming="{{item.streaming}}" theme="{{theme}}" lang="{{lang}}" bindcopycode="onCopyCode" bindtaplink="onTapLink" />
+            <view class="thinking" wx:elif="{{item.streaming}}">{{t.thinking}}</view>
+          </block>
+        </view>
+
+        <view class="note" wx:if="{{item.degraded}}">{{t.degradedNote}}</view>
+        <view class="note" wx:if="{{item.interrupted}}">{{t.interruptedNote}}</view>
+        <view class="note" wx:if="{{item.stopped}}">{{item.content ? t.stopNote : t.stopNoteEmpty}}</view>
+        <view class="err" wx:if="{{item.error}}">
+          <text class="err-text">{{item.errText}}</text>
+          <view class="retry press" wx:if="{{item.role === 'assistant' && !item.isImage && index === messages.length - 1 && !generating}}" data-id="{{item.id}}" bindtap="onRegen">{{t.retry}}</view>
+        </view>
+
+        <view class="acts" wx:if="{{!item.streaming && !item.imageBusy}}">
+          <block wx:if="{{item.role === 'user'}}">
+            <view class="act press" wx:if="{{item.text}}" data-id="{{item.id}}" bindtap="onCopy"><aio-icon name="copy" size="28" color="text-2" theme="{{theme}}" /><text>{{t.copy}}</text></view>
+            <view class="act press" data-id="{{item.id}}" bindtap="onDeleteMessage"><aio-icon name="trash" size="28" color="text-2" theme="{{theme}}" /><text>{{t.delete}}</text></view>
+          </block>
+          <block wx:elif="{{item.isImage}}">
+            <view class="act press" wx:if="{{index === messages.length - 1 && !generating}}" data-id="{{item.id}}" bindtap="onRegenImage"><aio-icon name="refresh" size="28" color="text-2" theme="{{theme}}" /><text>{{t.regenerate}}</text></view>
+            <view class="act press" data-id="{{item.id}}" bindtap="onReusePrompt"><aio-icon name="wand" size="28" color="text-2" theme="{{theme}}" /><text>{{t.reusePrompt}}</text></view>
+            <view class="act press" data-id="{{item.id}}" bindtap="onSaveImage"><aio-icon name="download" size="28" color="text-2" theme="{{theme}}" /><text>{{t.saveAlbum}}</text></view>
+            <view class="act press" data-id="{{item.id}}" bindtap="onDeleteMessage"><aio-icon name="trash" size="28" color="text-2" theme="{{theme}}" /><text>{{t.delete}}</text></view>
+          </block>
+          <block wx:else>
+            <view class="act press" wx:if="{{item.content}}" data-id="{{item.id}}" bindtap="onCopy"><aio-icon name="copy" size="28" color="text-2" theme="{{theme}}" /><text>{{t.copy}}</text></view>
+            <view class="act press" wx:if="{{index === messages.length - 1 && !generating}}" data-id="{{item.id}}" bindtap="onRegen"><aio-icon name="refresh" size="28" color="text-2" theme="{{theme}}" /><text>{{t.regenerate}}</text></view>
+            <view class="act press" data-id="{{item.id}}" bindtap="onDeleteMessage"><aio-icon name="trash" size="28" color="text-2" theme="{{theme}}" /><text>{{t.delete}}</text></view>
+          </block>
+        </view>
+      </view>
+    </scroll-view>
+
+    <!-- 附件预览 -->
+    <view class="attach-bar" wx:if="{{attachmentName}}">
+      <text class="attach-text">{{attachmentName}}</text>
+      <text class="attach-remove" bindtap="onRemoveAttachment">{{t.remove}}</text>
+    </view>
+
+    <!-- 表情网格 -->
+    <view class="emoji-grid" wx:if="{{emojiOpen}}">
+      <view class="emoji-cell" wx:for="{{emojis}}" wx:key="*this" data-emoji="{{item}}" bindtap="onPickEmoji">{{item}}</view>
+    </view>
+
+    <!-- 工具行：表情、画图 -->
+    <view class="tool-row">
+      <view class="tool-chip press {{emojiOpen ? 'active' : ''}}" bindtap="onToggleEmoji">
+        <aio-icon name="sparkle" size="30" color="text-2" theme="{{theme}}" /><text>{{t.emoji}}</text>
+      </view>
+      <view class="tool-chip draw press" bindtap="onOpenImage">
+        <aio-icon name="image-plus" size="30" color="primary" theme="{{theme}}" /><text class="draw-text">{{t.draw}}</text>
+      </view>
+    </view>
+
+    <!-- 输入栏 -->
+    <view class="input-bar">
+      <view class="attach-button press" bindtap="onAttachment" aria-label="{{t.add}}"><aio-icon name="plus" size="40" color="text-2" theme="{{theme}}" /></view>
+      <textarea class="input" style="height:{{inputH}}rpx" value="{{input}}" placeholder="{{t.inputPlaceholder}}" placeholder-class="ph" maxlength="4000" auto-height="{{false}}" show-confirm-bar="{{false}}" cursor-spacing="24" focus="{{focus}}" disable-default-padding bindinput="onInput" bindlinechange="onLineChange" bindblur="onInputBlur" />
+      <view class="send stop press" wx:if="{{generating}}" bindtap="onStop" aria-label="{{t.stop}}"><aio-icon name="stop" size="40" color="on-primary" theme="{{theme}}" /></view>
+      <view class="send press {{canSend && !locks.send ? '' : 'off'}}" wx:else bindtap="onSend" aria-label="{{t.send}}"><aio-icon name="send" size="40" color="on-primary" theme="{{theme}}" /></view>
+    </view>
+  </view>
+
+  <!-- 模型选择器 -->
+  <view class="sheet-mask" wx:if="{{sheet === 'model'}}" bindtap="onCloseSheet" catchtouchmove="noop">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-title">{{t.modelSheetTitle}}</view>
+      <scroll-view class="sheet-scroll" scroll-y>
+        <view class="model-row {{item.selected ? 'picked' : ''}} {{item.disabled ? 'off' : ''}}" wx:for="{{models}}" wx:key="id" data-id="{{item.id}}" data-disabled="{{item.disabled}}" bindtap="onPickModel">
+          <view class="model-main">
+            <view class="model-line">
+              <text class="model-title">{{item.name}}</text>
+              <text class="tag" wx:if="{{item.tag}}">{{item.tag}}</text>
+              <text class="tag warn" wx:if="{{item.note}}">{{item.note}}</text>
+            </view>
+            <view class="hint">{{item.desc}}</view>
+          </view>
+          <aio-icon wx:if="{{item.selected}}" name="check" size="36" color="primary" theme="{{theme}}" />
+        </view>
+      </scroll-view>
+      <view class="hint pad">{{t.modelHint}}</view>
+    </view>
+  </view>
+
+  <!-- 设置：主题、语言 -->
+  <view class="sheet-mask" wx:if="{{sheet === 'settings'}}" bindtap="onCloseSheet" catchtouchmove="noop">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-title">{{t.settingsTitle}}</view>
+      <view class="group">{{t.themeLabel}}</view>
+      <view class="chips">
+        <view class="chip press {{item.selected ? 'active' : ''}}" wx:for="{{themeOptions}}" wx:key="value" data-value="{{item.value}}" bindtap="onPickTheme">{{item.label}}</view>
+      </view>
+      <view class="hint">{{t.themeHint}}</view>
+      <view class="group">{{t.langLabel}}</view>
+      <view class="chips">
+        <view class="chip press {{item.selected ? 'active' : ''}}" wx:for="{{langOptions}}" wx:key="value" data-value="{{item.value}}" bindtap="onPickLang">{{item.label}}</view>
+      </view>
+      <view class="hint">{{t.langHint}}</view>
+      <view class="hint picker-note">{{t.pickerNote}}</view>
+      <button class="btn ghost close-btn" bindtap="onCloseSheet">{{t.close}}</button>
+    </view>
+  </view>
+
+  <!-- 画图对话框 -->
+  <view class="sheet-mask" wx:if="{{sheet === 'image'}}" bindtap="onCloseSheet" catchtouchmove="noop">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-title">{{t.imageTitle}}</view>
+      <scroll-view class="sheet-scroll" scroll-y>
+        <textarea class="field img-input" value="{{imgPrompt}}" placeholder="{{t.promptPlaceholder}}" placeholder-class="ph" maxlength="{{imgMaxChars}}" show-confirm-bar="{{false}}" disable-default-padding bindinput="onImgInput" />
+        <view class="hint count">{{imgPrompt.length}} / {{imgMaxChars}}</view>
+        <view class="group">{{t.styleLabel}}</view>
+        <view class="chips">
+          <view class="chip press {{item.selected ? 'active' : ''}}" wx:for="{{imgStyles}}" wx:key="key" data-key="{{item.key}}" bindtap="onImgPickStyle">{{item.name}}</view>
+        </view>
+        <view class="group">{{t.sizeLabel}}</view>
+        <view class="chips">
+          <view class="chip press {{item.selected ? 'active' : ''}}" wx:for="{{imgSizes}}" wx:key="ratio" data-ratio="{{item.ratio}}" bindtap="onImgPickSize">{{item.ratio}}</view>
+        </view>
+        <view class="hint">{{t.hint}}</view>
+        <view class="hint warn" wx:if="{{imgGenerating && imgSlow}}">{{t.slow}}</view>
+        <view class="gen-err" wx:if="{{imgErrorText}}">{{imgErrorText}}</view>
+        <button class="btn press gen-btn" disabled="{{!imgCanGenerate || imgGenerating || locks.image || generating}}" loading="{{imgGenerating}}" bindtap="onImgGenerate">{{imgGenerating ? t.generatingNow : imgErrorText ? t.retryGenerate : t.generate}}</button>
+      </scroll-view>
+    </view>
+  </view>
+
+  <aio-toast id="aio-toast" />
+  <aio-menu id="aio-menu" />
+  <aio-loading id="aio-loading" mode="overlay" theme="{{theme}}" />
+</view>

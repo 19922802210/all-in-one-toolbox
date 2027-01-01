@@ -1,5 +1,6 @@
 // 数据备份/恢复。图片文件不进备份
 const { LIMITS, byteSize, createStorage } = require('./storage');
+const { t, PREFS } = require('./i18n');
 
 const APP = 'all-in-one-toolbox';
 // 旧版备份文件里的 app 字段（改名前）：仍然接受，导入不受影响
@@ -56,12 +57,14 @@ function cleanList(list, max, fn, dropped) {
 function cleanSettings(s, dropped) {
   const out = {};
   if (THEMES.includes(s.theme)) out.theme = s.theme;
+  // 旧版备份没有 lang 字段，导入后按默认 auto；有则必须是合法取值
+  if (PREFS.includes(s.lang)) out.lang = s.lang;
   if (isStr(s.model) && s.model) out.model = s.model.slice(0, 64); // 未知模型发请求前会被换回默认
   if (isNum(s.rounds)) out.rounds = s.rounds;
   if (isNum(s.temperature)) out.temperature = s.temperature;
   if (isStr(s.promptId)) out.promptId = s.promptId.slice(0, 64);
   out.customPrompts = Array.isArray(s.customPrompts)
-    ? cleanList(s.customPrompts, 5, (p) => (isStr(p.id) && p.id && isStr(p.text) && p.text.trim() ? { id: p.id.slice(0, 64), name: str(p.name, 10, '自定义'), text: p.text.slice(0, 2000) } : null), dropped)
+    ? cleanList(s.customPrompts, 5, (p) => (isStr(p.id) && p.id && isStr(p.text) && p.text.trim() ? { id: p.id.slice(0, 64), name: str(p.name, 10, t('backupCheck.customPromptDefault')), text: p.text.slice(0, 2000) } : null), dropped)
     : [];
   return out;
 }
@@ -69,7 +72,8 @@ function cleanSettings(s, dropped) {
 function cleanSession(x, seen) {
   if (!isStr(x.id) || !SESSION_ID.test(x.id) || seen.has(x.id)) return null;
   seen.add(x.id);
-  return { id: x.id, title: str(x.title, 30, '新对话') || '新对话', model: str(x.model, 64, 'hy4-flash') || 'hy4-flash', promptId: str(x.promptId, 64, 'general') || 'general', updatedAt: num(x.updatedAt), count: 0, preview: str(x.preview, 40) };
+  const title = t('storage.newSession');
+  return { id: x.id, title: str(x.title, 30, title) || title, model: str(x.model, 64, 'hy4-flash') || 'hy4-flash', promptId: str(x.promptId, 64, 'general') || 'general', updatedAt: num(x.updatedAt), count: 0, preview: str(x.preview, 40) };
 }
 
 function cleanMessage(m) {
@@ -119,19 +123,23 @@ function cleanDraft(v) {
 // 返回 { ok, errors, summary, data }，data 是清洗后可直接写入的数据
 function validateBackup(obj) {
   const errors = [];
-  if (!isObj(obj) || (obj.app !== APP && LEGACY_APPS.indexOf(obj.app) < 0) || !isObj(obj.data)) return { ok: false, errors: ['不是本工具箱的备份文件'], summary: null };
-  if (obj.schema !== SCHEMA) return { ok: false, errors: ['备份版本不支持'], summary: null };
-  if (byteSize(obj) > MAX_BYTES) return { ok: false, errors: ['备份超过 5MB'], summary: null };
+  if (!isObj(obj) || (obj.app !== APP && LEGACY_APPS.indexOf(obj.app) < 0) || !isObj(obj.data)) return { ok: false, errors: [t('backupCheck.notBackup')], summary: null };
+  if (obj.schema !== SCHEMA) return { ok: false, errors: [t('backupCheck.schema')], summary: null };
+  if (byteSize(obj) > MAX_BYTES) return { ok: false, errors: [t('backupCheck.tooBig')], summary: null };
   const d = obj.data;
-  if (!isObj(d.settings)) errors.push('设置缺失');
-  else if (d.settings.customPrompts !== undefined && !Array.isArray(d.settings.customPrompts)) errors.push('自定义提示词格式错误');
-  if (!Array.isArray(d.sessions)) errors.push('会话格式错误');
-  if (!isObj(d.messages) || !Object.values(d.messages).every(Array.isArray)) errors.push('消息格式错误');
-  if (!Array.isArray(d.favs)) errors.push('收藏格式错误');
-  if (!Array.isArray(d.gallery)) errors.push('画廊格式错误');
-  if (!Array.isArray(d.recent)) errors.push('最近使用格式错误');
-  if (d.usage !== null && d.usage !== undefined && !(isObj(d.usage) && isObj(d.usage.total) && isObj(d.usage.byModel))) errors.push('用量格式错误');
-  if (!isObj(d.drafts)) errors.push('草稿格式错误');
+  if (!isObj(d.settings)) errors.push(t('backupCheck.settingsMissing'));
+  else {
+    if (d.settings.customPrompts !== undefined && !Array.isArray(d.settings.customPrompts)) errors.push(t('backupCheck.customPrompts'));
+    // 旧版备份没有 lang 字段，导入后按默认 auto；有则必须是合法取值
+    if (d.settings.lang !== undefined && !PREFS.includes(d.settings.lang)) errors.push(t('backupCheck.lang'));
+  }
+  if (!Array.isArray(d.sessions)) errors.push(t('backupCheck.sessions'));
+  if (!isObj(d.messages) || !Object.values(d.messages).every(Array.isArray)) errors.push(t('backupCheck.messages'));
+  if (!Array.isArray(d.favs)) errors.push(t('backupCheck.favs'));
+  if (!Array.isArray(d.gallery)) errors.push(t('backupCheck.gallery'));
+  if (!Array.isArray(d.recent)) errors.push(t('backupCheck.recent'));
+  if (d.usage !== null && d.usage !== undefined && !(isObj(d.usage) && isObj(d.usage.total) && isObj(d.usage.byModel))) errors.push(t('backupCheck.usage'));
+  if (!isObj(d.drafts)) errors.push(t('backupCheck.drafts'));
   if (errors.length) return { ok: false, errors, summary: null };
 
   const dropped = { n: 0 };
@@ -237,7 +245,7 @@ function recoverImport(storage) {
 // untouched=true 表示失败发生在暂存阶段，原数据一个键都没动过
 function applyBackup(storage, backup) {
   const check = validateBackup(backup);
-  if (!check.ok) return { ok: false, error: check.errors.join('；') };
+  if (!check.ok) return { ok: false, error: check.errors.join(t('common.sep')) };
   // 上次被中断的导入先收尾（能做完就做完），剩下的暂存清掉，免得混进本次
   recoverImport(storage);
   dropStage(storage);
@@ -261,7 +269,7 @@ function applyBackup(storage, backup) {
     if (!res.ok) {
       dropStage(storage);
       const error = res.code === 'E_STORAGE'
-        ? '存储空间不足：导入时要临时多占一份备份大小的空间。原数据没有改动，可先到「设置」清理画廊或历史后再试'
+        ? t('backupCheck.stageNoSpaceUntouched')
         : res.message;
       return { ok: false, error, rolledBack: true, untouched: true };
     }
@@ -270,7 +278,7 @@ function applyBackup(storage, backup) {
   const bad = keys.find((k) => !same(storage.get(STAGE + k, null), next[k]));
   if (bad) {
     dropStage(storage);
-    return { ok: false, error: `暂存的数据读回来不一致（${bad}），已放弃导入。原数据没有改动`, rolledBack: true, untouched: true };
+    return { ok: false, error: t('backupCheck.stageMismatch', { key: bad }), rolledBack: true, untouched: true };
   }
   // 3. 提交
   const j = storage.set(JOURNAL, { v: 1, ts: Date.now(), keys });
@@ -287,7 +295,7 @@ function applyBackup(storage, backup) {
   const lost = Object.keys(snapshot).filter((k) => !storage.set(k, snapshot[k]).ok);
   // 清不掉的新数据键也算回滚不完整
   const extra = storage.allKeys().filter((k) => !(k in snapshot));
-  const error = '存储空间不足，写入新数据时失败';
+  const error = t('backupCheck.commitNoSpace');
   if (!lost.length && !extra.length) return { ok: false, error, rolledBack: true };
   return { ok: false, error, rolledBack: false, lost: lost.concat(extra), rescue: rescueText(snapshot) };
 }
@@ -295,14 +303,14 @@ function applyBackup(storage, backup) {
 // 写成文件并分享到聊天（如文件传输助手）。不支持时返回 ok:false，页面改用复制
 function exportToFile(backup) {
   return new Promise((resolve) => {
-    if (!wx.shareFileMessage) return resolve({ ok: false, error: '当前版本不支持分享文件，请用复制' });
+    if (!wx.shareFileMessage) return resolve({ ok: false, error: t('backupCheck.shareUnsupported') });
     try {
       const name = `toolbox-backup-${backup.exportedAt}.json`;
       const filePath = `${wx.env.USER_DATA_PATH}/${name}`;
       wx.getFileSystemManager().writeFileSync(filePath, JSON.stringify(backup), 'utf8');
       wx.shareFileMessage({ filePath, fileName: name, success: () => resolve({ ok: true }), fail: (e) => resolve({ ok: false, error: e.errMsg }) });
     } catch (e) {
-      resolve({ ok: false, error: e.message || '写文件失败' });
+      resolve({ ok: false, error: e.message || t('backupCheck.writeFailed') });
     }
   });
 }
@@ -314,11 +322,11 @@ function readFromChosenFile() {
       count: 1, type: 'file', extension: ['json'],
       success: (res) => {
         const file = res.tempFiles[0];
-        if (file.size > MAX_BYTES) return resolve({ ok: false, error: '备份超过 5MB' });
+        if (file.size > MAX_BYTES) return resolve({ ok: false, error: t('backupCheck.tooBig') });
         try {
           resolve({ ok: true, text: wx.getFileSystemManager().readFileSync(file.path, 'utf8') });
         } catch (e) {
-          resolve({ ok: false, error: '读取文件失败' });
+          resolve({ ok: false, error: t('backupCheck.readFailed') });
         }
       },
       fail: (e) => resolve({ ok: false, error: e.errMsg, cancelled: /cancel/.test(e.errMsg || '') })

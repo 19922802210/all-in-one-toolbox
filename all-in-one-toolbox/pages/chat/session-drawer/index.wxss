@@ -1,5 +1,5 @@
 @import "../../../styles/theme.wxss";
-.mask { position: fixed; inset: 0; z-index: 950; background: var(--mask); animation: fade 180ms ease; }
+.mask { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 950; background: var(--mask); animation: fade 180ms ease; }
 .drawer { width: 600rpx; max-width: 80vw; height: 100%; background: var(--card); color: var(--text); display: flex; flex-direction: column; padding-top: 24rpx; padding-bottom: env(safe-area-inset-bottom); animation: slide 240ms cubic-bezier(.2,.8,.2,1); }
 .head { display: flex; align-items: center; justify-content: space-between; padding: 8rpx 28rpx 24rpx; }
 .head-title { font-size: 30rpx; font-weight: 600; }

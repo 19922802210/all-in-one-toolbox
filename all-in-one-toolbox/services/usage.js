@@ -32,7 +32,7 @@ function createUsage(store) {
     });
     const res = store.set('usage', data);
     // 用量是辅助数据：写不进去只轻提示，不打断对话和生图
-    return typeof store.reportAux === 'function' ? store.reportAux('用量统计', res) : res;
+    return typeof store.reportAux === 'function' ? store.reportAux('usage', res) : res;
   }
   function summary() {
     const data = normalize(store.get('usage', null));

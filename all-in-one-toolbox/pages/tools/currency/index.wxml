@@ -1,24 +1,24 @@
 <view class="page {{themeClass}}">
   <view class="page-inner">
     <view class="card converter">
-      <view class="lab">输入金额</view>
+      <view class="lab">{{t.amountLabel}}</view>
       <view class="row convert-row">
-        <input class="field num" type="digit" value="{{amount}}" placeholder="输入金额" placeholder-class="ph" bindinput="onInput" />
+        <input class="field num" type="digit" value="{{amount}}" placeholder="{{t.amountPlaceholder}}" placeholder-class="ph" bindinput="onInput" />
         <picker class="pick" mode="selector" range="{{currencies}}" range-key="name" value="{{baseIdx}}" bindchange="onPickBase">
           <view class="field pick-box">{{currencies[baseIdx].name}} ▾</view>
         </picker>
       </view>
-      <view class="lab result-title">同时换算</view>
+      <view class="lab result-title">{{t.targetLabel}}</view>
       <view class="row convert-row" wx:for="{{rows}}" wx:key="rowId">
-        <view class="field result-value">{{item.value === null ? '暂无数据' : item.value}}</view>
+        <view class="field result-value">{{item.value === null ? t.noData : item.value}}</view>
         <picker class="pick" mode="selector" range="{{currencies}}" range-key="name" value="{{item.index}}" data-row="{{index}}" bindchange="onPickTarget">
           <view class="field pick-box">{{item.name}} ▾</view>
         </picker>
       </view>
-      <view class="hint rate-meta" wx:if="{{date}}">{{source}} · 汇率日期 {{date}}</view>
-      <view class="hint">仅供参考，实际交易汇率和费用以服务商为准。</view>
+      <view class="hint rate-meta" wx:if="{{meta}}">{{meta}}</view>
+      <view class="hint">{{t.disclaimer}}</view>
       <view class="err" wx:if="{{error}}">{{error}}</view>
-      <view class="acts"><button class="btn" bindtap="onCopy">复制结果</button><button class="btn ghost" loading="{{loading}}" disabled="{{loading}}" bindtap="onRefresh">更新汇率</button></view>
+      <view class="acts"><button class="btn" bindtap="onCopy">{{t.copyResult}}</button><button class="btn ghost" loading="{{loading}}" disabled="{{loading}}" bindtap="onRefresh">{{t.refresh}}</button></view>
     </view>
   </view>
   <aio-toast id="aio-toast" />

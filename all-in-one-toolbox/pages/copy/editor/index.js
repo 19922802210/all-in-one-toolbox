@@ -2,11 +2,14 @@
 const { createPage } = require('../../../utils/page');
 const { storage } = require('../../../utils/storage');
 const ai = require('../../../services/ai');
+const { DEFAULT_MODEL, getModel } = require('../../../config/models');
+const { t } = require('../../../utils/i18n');
 const L = require('../logic');
 
 const DRAFT_DELAY = 500;
 
 createPage({
+  i18n: ['editor'],
   data: {
     state: 'loading', // loading | ready | error
     errorInfo: { code: '', message: '' },
@@ -43,15 +46,28 @@ createPage({
   init() {
     const tpl = L.getTemplate(this.templateId);
     if (!tpl) {
-      this.setData({ state: 'error', errorInfo: { code: 'E_NOT_FOUND', message: '没有找到这个模板，请返回列表重新选择' } });
+      this.setData({ state: 'error', errorInfo: { code: 'E_NOT_FOUND', message: t('editor.notFound') } });
       return;
     }
     this.tpl = tpl;
-    wx.setNavigationBarTitle({ title: tpl.name });
+    this.$setNavTitle();
     // 先放下拉默认值，再用草稿覆盖
     this.values = Object.assign(L.defaultValues(tpl), L.restoreDraft(tpl, storage.getDraft(L.draftName(tpl.id))));
     storage.pushRecent(L.recentEntry(tpl));
     this.setData({ state: 'ready', tplName: tpl.name, tplDesc: tpl.desc, tempNote: L.temperatureNote(tpl), fields: L.fieldRows(tpl, this.values) });
+  },
+
+  // 导航栏标题用模板名（随语言变化）
+  navTitle() {
+    return this.tpl ? this.tpl.name : '';
+  },
+
+  // 切换语言：模板名称、字段标签、选项都换成当前语言；下拉值按序号换成对应选项
+  onLangChange() {
+    if (!this.tpl) return;
+    this.values = L.normalizeSelects(this.tpl, this.values);
+    // 标题由 utils/page 的 $syncLang 按 navTitle() 刷新（只改前台页面）
+    this.setData({ tplName: this.tpl.name, tplDesc: this.tpl.desc, tempNote: L.temperatureNote(this.tpl), fields: L.fieldRows(this.tpl, this.values) });
   },
 
   // 找不到模板时「返回」：有上一页就返回，否则回文案列表
@@ -80,7 +96,7 @@ createPage({
   // 清空表单：下拉回到默认，同时删除草稿
   onResetForm() {
     return this.$lock('reset', async () => {
-      const yes = await this.$confirm({ title: '清空表单', content: '已填写的内容会被清空。生成结果不受影响。', confirmText: '清空', danger: true });
+      const yes = await this.$confirm({ title: t('editor.resetTitle'), content: t('editor.resetBody'), confirmText: t('editor.resetBtn'), danger: true });
       if (!yes) return;
       this.values = L.defaultValues(this.tpl);
       this.saveDraft();
@@ -124,26 +140,26 @@ createPage({
           values: this.values,
           idleMs: this.streamIdleMs, // 默认 30 秒；测试里可调小
           onText: (delta, full) => { text = full; if (!this._dead) this.setData({ result: full, hasResult: true }); },
-          onModelReplaced: () => this.$toast('所选模型已下线，已换成混元 4 Flash', 'warn', 3000)
+          onModelReplaced: () => this.$toast(t('editor.modelReplaced', { model: getModel(DEFAULT_MODEL).name }), 'warn', 3000)
         });
         const res = await this.task.done;
         text = res.text || text;
         if (this._dead) return;
         const notes = [];
-        if (res.stopped) notes.push('已停止，下面是已生成的部分');
-        if (res.degraded) notes.push('当前环境不支持流式，已整段返回');
-        if (res.interrupted) notes.push('已中断：长时间没有收到新内容');
+        if (res.stopped) notes.push(t('editor.stoppedNote'));
+        if (res.degraded) notes.push(t('editor.degradedNote'));
+        if (res.interrupted) notes.push(t('editor.interruptedNote'));
         this.setData({
           result: text,
           hasResult: !!text,
           faved: storage.isFav('copy', text),
-          notice: notes.join('；'),
-          genError: res.error ? `生成中断：${res.error.message}（${res.error.code}），已保留已生成的内容` : ''
+          notice: notes.join(t('common.sep')),
+          genError: res.error ? t('editor.interrupted', { msg: res.error.message, code: res.error.code }) : ''
         });
       } catch (e) {
         if (this._dead) return;
         // 失败时保留已经生成出来的内容，方便用户继续用
-        this.setData({ genError: e && e.message ? `${e.message}${e.code ? `（${e.code}）` : ''}` : '生成失败，请重试', hasResult: !!text, result: text });
+        this.setData({ genError: e && e.message ? (e.code ? t('common.withCode', { msg: e.message, code: e.code }) : e.message) : t('editor.genFailed'), hasResult: !!text, result: text });
       } finally {
         this.task = null;
         if (!this._dead) this.setData({ generating: false });
@@ -165,8 +181,8 @@ createPage({
 
   onCopy() {
     return this.$lock('copy', async () => {
-      if (!this.data.result.trim()) { this.$toast('还没有可复制的内容', 'warn'); return; }
-      await this.$copy(this.data.result, '已复制');
+      if (!this.data.result.trim()) { this.$toast(t('editor.nothingToCopy'), 'warn'); return; }
+      await this.$copy(this.data.result, t('common.copied'));
     });
   },
 
@@ -177,13 +193,13 @@ createPage({
         const fav = storage.listFavs('copy').find((f) => String(f.content).trim() === text.trim());
         if (fav) storage.removeFav(fav.id);
         this.setData({ faved: false });
-        this.$toast('已取消收藏', 'success');
+        this.$toast(t('editor.favRemoved'), 'success');
         return;
       }
       const res = storage.addFav(L.favPayload(this.tpl, text));
       if (res.ok || res.code === 'E_DUP') this.setData({ faved: true });
-      if (res.ok) this.$toast('已收藏', 'success');
-      else this.$toast(res.message || '收藏失败', res.code === 'E_DUP' ? 'info' : 'error');
+      if (res.ok) this.$toast(t('editor.favDone'), 'success');
+      else this.$toast(res.message || t('editor.favFailed'), res.code === 'E_DUP' ? 'info' : 'error');
     });
   }
 });

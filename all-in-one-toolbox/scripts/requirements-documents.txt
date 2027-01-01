@@ -1,3 +1,6 @@
-python-docx>=1.2,<2
-openpyxl>=3.1,<4
-reportlab>=4,<5
+# 锁定版本：本地验收通过的版本（Python 3.12），根目录 acceptance.sh 按这里的精确版本自动安装。
+# Pinned versions verified locally (Python 3.12); the root acceptance.sh installs exactly these versions.
+python-docx==1.2.0
+openpyxl==3.1.5
+reportlab==4.5.1
+pypdf==7.4.2

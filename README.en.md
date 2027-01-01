@@ -13,7 +13,8 @@ Folder names are in Chinese and are kept as they are; the English names below ar
 
 | Project | Folder | Type | Entry point | Status |
 |---|---|---|---|---|
-| All-in-One All-in-One Toolbox mini program (personal edition) | [`all-in-one-toolbox/`](all-in-one-toolbox/) | WeChat mini program | Import the folder into WeChat DevTools | Usable; two review rounds merged (#13, #26); Chinese-only interface (personal edition), use the open-source template for English |
+| All-in-One Toolbox mini program (deluxe edition) | [`all-in-one-toolbox/`](all-in-one-toolbox/) | WeChat mini program | Import the folder into WeChat DevTools | Usable; two review rounds merged (#13, #26); continuing draft #54 with in-chat draw mode, photo OCR, photo translate, attachments and export, bilingual UI and three theme modes; export the private deluxe edition with `scripts/export-private.js` |
+| All-in-One Toolbox mini program (lite edition) | [`all-in-one-toolbox-lite/`](all-in-one-toolbox-lite/) | WeChat mini program | Import the folder into WeChat DevTools | Usable; chat + image generation only, photos/images and Excel/Word/PDF via the cloud function, bilingual UI and three theme modes |
 | CloudBase AI Starter (open-source template) | [`cloudbase-miniapp-ai-starter/`](cloudbase-miniapp-ai-starter/) | WeChat mini program template | Import into WeChat DevTools; demo mode when not configured | Usable; three review rounds merged (#14, #29, #31); Chinese & English interface; not public, no release yet |
 | Property Office Toolbox | — | — | — | Moved to a private repository; not in this repository |
 | Xiaoding Studio website | — | — | — | Moved to a private repository; not in this repository |
@@ -29,11 +30,13 @@ Item-by-item acceptance results, test counts and the things you need to do yours
 
 ## How to use each project
 
-### All-in-One All-in-One Toolbox mini program (personal edition)
-- What it does: AI chat, AI images, a copy workshop (12 templates), 11 local tools, plus themes, usage, saved items and backup / restore.
-- Run: WeChat DevTools → import `all-in-one-toolbox/` → enter your own AppID → preview or upload a trial version. Step by step in the [README](all-in-one-toolbox/README.md) / [README.en](all-in-one-toolbox/README.en.md).
-- Tests: in that folder run `node --test` and `node scripts/check.js`.
-- Limits: an individual-owned mini program can only be used as a trial version; behaviour on real devices is not verified; the interface is Chinese only (the open-source template has English).
+### All-in-One Toolbox mini programs (deluxe and lite)
+- Deluxe (`all-in-one-toolbox/`): AI chat (image/text/PDF/DOCX/XLSX attachments, draw mode, export, saved items, session management), AI images, a copy workshop (12 templates), a toolbox showing unit converter, word count and currency converter (8 legacy tools keep their pages but are hidden from the entries), photo OCR, photo translate, bilingual Chinese/English UI, light/dark/system themes, usage, saved items and backup / restore; the optional `cloudfunctions/document-bridge` function parses and exports documents.
+- Lite (`all-in-one-toolbox-lite/`): chat + image generation only; photos/images and Excel/Word/PDF via the cloud function, with image generation invoked from the composer and posted back into the chat; bilingual and three themes too.
+- Private deluxe: run `node scripts/export-private.js <outDir outside the repo>` in `all-in-one-toolbox/` and push the exported folder to your own private repo; the script never reads or writes real env IDs or AppIDs.
+- Run: WeChat DevTools → import the folder → enter your own AppID → preview or upload a trial version. Details in the deluxe [README.en](all-in-one-toolbox/README.en.md) and the lite README.
+- Tests: in the edition's folder run `node --test`, `node scripts/check.js`, `node scripts/verify-import.js --zip`; document tests are described in the deluxe README.
+- Limits: an individual-owned mini program can only be used as a trial version; behaviour on real devices is not verified; neither edition's cloud function has been deployed for real and two-account isolation is untested.
 
 ### CloudBase AI Starter (cloudbase-miniapp-ai-starter)
 - What it does: a CloudBase AI mini program template derived from the personal edition with personal data removed. Chinese and English, MIT license.
@@ -70,14 +73,15 @@ bash acceptance.sh             # afterwards; only some projects: bash acceptance
 
 On Windows / macOS you can also run `node tools/acceptance/run.js`. What it checks:
 
-- **Both mini programs**: unit tests, static rules and the import pre-check. The pre-check verifies that `project.config.json` has no hard-coded AppID (tourist ID included), that page and component files are all present, that JSON and JS are valid and that WXML tags are closed. `--zip` packs first, then checks the packed result.
+- **Three mini programs** (deluxe `all-in-one-toolbox`, lite `all-in-one-toolbox-lite`, and the starter `cloudbase-miniapp-ai-starter`): unit tests, static rules and the import pre-check. The pre-check verifies that `project.config.json` has no hard-coded AppID (tourist ID included), that page and component files are all present, that JSON and JS are valid and that WXML tags are closed. `--zip` packs first, then checks the packed result.
+- **Mini-program document test dependencies are installed automatically**: Python's python-docx / openpyxl / reportlab / pypdf at the exact versions in `all-in-one-toolbox/scripts/requirements-documents.txt` go into `tools/acceptance/.venv` (skipped when a usable interpreter already exists or `DOCS_PYTHON` is set); the `document-bridge` cloud function's Node dependencies are installed with `npm ci` from its own `package-lock.json` into `tools/acceptance/cloud/node_modules` and exposed to both mini-program test suites through `NODE_PATH`, so the lite edition keeps no `node_modules` in its folder.
 - **The 4 web projects**: unit tests, smoke tests and a real-browser (headless Chromium) acceptance:
   - pages open without script errors;
   - every button does something when clicked;
   - no Chinese is left in the English UI;
   - no horizontal overflow at 320 / 375 / 1440 px;
   - the three-way theme cycles system → light → dark → system on desktop and mobile, and the choice survives a reload.
-- **Pinned versions**: jsdom 26.1.0 and playwright-core 1.66.1, locked in `tools/acceptance/package-lock.json`. The first run does `npm ci` automatically, and that copy always wins over other versions on an external NODE_PATH. Also tested with jsdom 31.3.0 on Node 24.22.1.
+- **Pinned versions**: jsdom 26.1.0 and playwright-core 1.66.1, locked in `tools/acceptance/package-lock.json`; Python document packages pinned in `requirements-documents.txt`; cloud function dependencies pinned in `cloudfunctions/document-bridge/package-lock.json`. The first run installs them automatically, and those copies always win over other versions on an external NODE_PATH. Also tested with jsdom 31.3.0 on Node 24.22.1.
 - **Browser**: uses `CHROMIUM_PATH`, then common folders and system installs (headless shell first), launching each candidate once to confirm it works. If none works, a **headless Chromium is downloaded automatically** into `tools/acceptance/.browsers` (~130 MB, once, git-ignored). Missing system libraries are installed automatically when running as root; otherwise the command is printed. Only if the download also fails (e.g. offline) is browser acceptance marked skipped, with the reason. `bash acceptance.sh --reinstall-browser` forces a fresh download.
 - Steps with missing dependencies are marked skipped, never passed. The report is printed and written to `acceptance-report.md` in the system temp folder.
 - What it can't cover: real import and compile in WeChat DevTools, real devices, and Safari / Firefox. DevTools has no official Linux build; see [docs/Linux云电脑测试方式.md](docs/Linux云电脑测试方式.md).

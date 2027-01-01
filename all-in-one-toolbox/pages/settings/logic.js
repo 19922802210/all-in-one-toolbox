@@ -1,13 +1,18 @@
-// 设置页纯函数：主题选项、模型行、数值范围、清空范围
+// 设置页纯函数：主题选项、语言选项、模型行、数值范围、清空范围
 const { MODELS, modelStatus } = require('../../config/models');
+const { t, localized, PREFS } = require('../../utils/i18n');
 
 const THEME_OPTIONS = [
-  { key: 'system', name: '跟随系统' },
-  { key: 'light', name: '浅色' },
-  { key: 'dark', name: '深色' }
+  { key: 'system', get name() { return t('common.themeSystem'); } },
+  { key: 'light', get name() { return t('common.themeLight'); } },
+  { key: 'dark', get name() { return t('common.themeDark'); } }
 ];
 
-const themeRows = (current) => THEME_OPTIONS.map((t) => ({ key: t.key, name: t.name, selected: t.key === current }));
+// 语言选项：中文和 English 用各自的文字显示，不随界面语言变化，选错了也能认出来
+const LANG_NAMES = { auto: 'common.langAuto', zh: 'common.langZh', en: 'common.langEn' };
+const langRows = (current) => PREFS.map((key) => ({ key, name: t(LANG_NAMES[key]), selected: key === current }));
+
+const themeRows = (current) => THEME_OPTIONS.map((x) => ({ key: x.key, name: x.name, selected: x.key === current }));
 
 // 模型行：已下线的置灰不可选（到期后云端会自动转 1214 计费，所以界面必须拦住）
 function modelRows(selected, now = Date.now()) {
@@ -20,7 +25,7 @@ function modelRows(selected, now = Date.now()) {
       desc: m.desc,
       selected: m.id === selected && status !== 'retired',
       disabled: status === 'retired',
-      note: status === 'retired' ? '已下线，不可选' : status === 'soon' ? '即将下线' : ''
+      note: status === 'retired' ? t('settings.noteRetired') : status === 'soon' ? t('settings.noteSoon') : ''
     };
   });
 }
@@ -38,12 +43,13 @@ function clampTemperature(n) {
 }
 
 // 清空项：scopes 对应 storage.clear 的范围；all-data 与设置不在此列，设置永远不会被清掉
+const clearItem = (key, scopes) => localized({ key, scopes }, 'settings.clearItems.' + key, ['name', 'desc']);
 const CLEAR_ITEMS = [
-  { key: 'chat', name: '对话历史', desc: '所有会话和消息', scopes: ['chat'] },
-  { key: 'gallery', name: '生图画廊', desc: '画廊记录和已保存的图片文件', scopes: ['gallery'] },
-  { key: 'usage', name: '用量统计', desc: '本地估算的调用与 Token 记录', scopes: ['usage'] },
-  { key: 'favs', name: '收藏', desc: '所有收藏的提示词和文案', scopes: ['favs'] },
-  { key: 'cache', name: '缓存', desc: '最近使用和未保存的草稿', scopes: ['recent', 'drafts'] }
+  clearItem('chat', ['chat']),
+  clearItem('gallery', ['gallery']),
+  clearItem('usage', ['usage']),
+  clearItem('favs', ['favs']),
+  clearItem('cache', ['recent', 'drafts'])
 ];
 
 const findClearItem = (key) => CLEAR_ITEMS.find((x) => x.key === key) || null;
@@ -51,7 +57,7 @@ const findClearItem = (key) => CLEAR_ITEMS.find((x) => x.key === key) || null;
 // 执行清空。画廊要先删图片文件，再清记录；removeFile 由页面注入
 function runClear(storage, key, removeFile) {
   const item = findClearItem(key);
-  if (!item) return { ok: false, message: '未知的清理项' };
+  if (!item) return { ok: false, message: t('settings.unknownClear') };
   if (item.scopes.includes('gallery') && removeFile) {
     storage.listGallery().forEach((g) => { if (g.path) removeFile(g.path); });
   }
@@ -62,4 +68,4 @@ function runClear(storage, key, removeFile) {
   return { ok: true };
 }
 
-module.exports = { THEME_OPTIONS, themeRows, modelRows, clampRounds, clampTemperature, CLEAR_ITEMS, findClearItem, runClear };
+module.exports = { THEME_OPTIONS, themeRows, langRows, modelRows, clampRounds, clampTemperature, CLEAR_ITEMS, findClearItem, runClear };

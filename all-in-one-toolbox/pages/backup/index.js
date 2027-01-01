@@ -2,9 +2,11 @@
 const { createPage } = require('../../utils/page');
 const { storage } = require('../../utils/storage');
 const backupLib = require('../../utils/backup');
+const { t } = require('../../utils/i18n');
 const L = require('./logic');
 
 createPage({
+  i18n: ['backup'],
   data: {
     state: 'loading', // loading | ready | error
     errorInfo: { code: '', message: '' },
@@ -15,6 +17,11 @@ createPage({
     rescue: '' // 回滚失败时原数据的备份文本
   },
 
+  // 切换语言：数据概况重新取词
+  onLangChange() {
+    this.refresh();
+  },
+
   onShow() {
     this.refresh();
   },
@@ -23,7 +30,7 @@ createPage({
     try {
       this.setData({ state: 'ready', current: L.summaryLines(L.currentSummary(storage)) });
     } catch (e) {
-      this.setData({ state: 'error', errorInfo: { code: 'E_READ', message: '读取本地数据失败，请重试' } });
+      this.setData({ state: 'error', errorInfo: { code: 'E_READ', message: t('backup.readFailed') } });
     }
   },
 
@@ -43,9 +50,9 @@ createPage({
       try {
         const out = this.exportData();
         const done = await this.$copy(out.text);
-        if (done) this.$toast(`已复制备份（${out.sizeText}），请粘贴到安全的地方保存`, 'success', 3000);
+        if (done) this.$toast(t('backup.copiedBackup', { size: out.sizeText }), 'success', 3000);
       } catch (e) {
-        this.$toast('生成备份失败', 'error');
+        this.$toast(t('backup.makeFailed'), 'error');
       }
     });
   },
@@ -57,12 +64,12 @@ createPage({
       try {
         out = this.exportData();
       } catch (e) {
-        return this.$toast('生成备份失败', 'error');
+        return this.$toast(t('backup.makeFailed'), 'error');
       }
       const res = await backupLib.exportToFile(out.backup);
-      if (res.ok) this.$toast('已分享，请在聊天里保存文件', 'success');
-      else if (/cancel/.test(res.error || '')) this.$toast('已取消', 'info');
-      else this.$toast(`${res.error || '分享失败'}，可改用「复制 JSON」`, 'warn', 3500);
+      if (res.ok) this.$toast(t('backup.shared'), 'success');
+      else if (/cancel/.test(res.error || '')) this.$toast(t('backup.cancelled'), 'info');
+      else this.$toast(`${res.error || t('backup.shareFailed')}${t('backup.useCopyJson')}`, 'warn', 3500);
     });
   },
 
@@ -71,7 +78,7 @@ createPage({
     if (!this.data.rescue) return undefined;
     return this.$lock('rescue', async () => {
       const done = await this.$copy(this.data.rescue);
-      if (done) this.$toast('已复制原数据备份，请粘贴到安全的地方', 'success', 3000);
+      if (done) this.$toast(t('backup.copiedRescue'), 'success', 3000);
     });
   },
 
@@ -91,11 +98,11 @@ createPage({
     return this.$lock('import', async () => {
       const res = await backupLib.readFromChosenFile();
       if (!res.ok) {
-        if (!res.cancelled) this.$toast(res.error || '读取文件失败', 'error');
+        if (!res.cancelled) this.$toast(res.error || t('backup.readFileFailed'), 'error');
         return;
       }
       this.setData({ importText: res.text, canImport: !!res.text.trim(), result: null });
-      this.$toast('已读入文件，请点「校验并导入」', 'success');
+      this.$toast(t('backup.fileLoaded'), 'success');
     });
   },
 
@@ -105,21 +112,23 @@ createPage({
       const parsed = L.parseImport(this.data.importText);
       if (!parsed.ok) {
         this.setData({ result: { ok: false, text: parsed.error } });
-        return this.$toast('校验失败，现有数据没有改动', 'error');
+        return this.$toast(t('backup.verifyFailed'), 'error');
       }
-      const yes = await this.$confirm({ title: '确认导入', content: L.confirmContent(parsed.summary), confirmText: '导入', danger: true });
+      const yes = await this.$confirm({ title: t('backup.confirmTitle'), content: L.confirmContent(parsed.summary), confirmText: t('backup.confirmBtn'), danger: true });
       if (!yes) return;
       const res = L.runImport(storage, parsed.backup);
       if (!res.ok) {
         this.setData({ result: { ok: false, text: L.failText(res) }, rescue: res.rolledBack ? '' : res.rescue });
         this.refresh();
-        return this.$toast(res.rolledBack ? '导入失败，已恢复原数据' : '导入失败，原数据没能全部恢复', 'error', 3500);
+        return this.$toast(res.rolledBack ? t('backup.importFailedRolledBack') : t('backup.importFailedLost'), 'error', 3500);
       }
-      getApp().refreshTheme(); // 设置可能变了，主题立即生效
-      const skipped = parsed.summary.dropped ? `已跳过 ${parsed.summary.dropped} 条格式不对的记录。` : '';
-      this.setData({ importText: '', canImport: false, rescue: '', result: { ok: true, text: `导入成功，数据已恢复。${skipped}生图记录的图片文件不在备份中，需要重新生成。` } });
+      const app = getApp();
+      app.refreshTheme(); // 设置可能变了，主题立即生效
+      if (typeof app.refreshLang === 'function') app.refreshLang(); // 备份里的语言偏好也立即生效（旧备份没有该字段时回到默认 auto）
+      const skipped = parsed.summary.dropped ? t('backup.importSkipped', { n: parsed.summary.dropped }) : '';
+      this.setData({ importText: '', canImport: false, rescue: '', result: { ok: true, text: t('backup.importDone', { skipped }) } });
       this.refresh();
-      this.$toast('导入成功', 'success');
+      this.$toast(t('backup.importOk'), 'success');
     });
   }
 });

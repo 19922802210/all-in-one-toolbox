@@ -1,15 +1,23 @@
 // 收藏页：类型筛选、复制、带入对话/生图、删除、长按菜单
 const { createPage } = require('../../utils/page');
 const { storage } = require('../../utils/storage');
+const { t } = require('../../utils/i18n');
 const L = require('./logic');
 
 createPage({
+  i18n: ['favorites'],
   data: {
     state: 'loading', // loading | ready | empty | error
     errorInfo: { code: '', message: '' },
     type: 'all',
     filters: L.filterRows('all'),
     list: []
+  },
+
+  // 切换语言：筛选名、类型名和操作文字重新取词
+  onLangChange() {
+    this.setData({ filters: L.filterRows(this.data.type) });
+    this.refresh();
   },
 
   onShow() {
@@ -21,7 +29,7 @@ createPage({
       const list = L.toRows(storage.listFavs(), this.data.type);
       this.setData({ list, state: list.length ? 'ready' : 'empty' });
     } catch (e) {
-      this.setData({ state: 'error', errorInfo: { code: 'E_READ', message: '读取收藏失败，请重试' } });
+      this.setData({ state: 'error', errorInfo: { code: 'E_READ', message: t('favorites.readFailed') } });
     }
   },
 
@@ -47,7 +55,7 @@ createPage({
 
   onCopy(e) {
     const row = this.findRow(e.currentTarget.dataset.id);
-    if (row) return this.$lock('copy', () => this.$copy(row.content, '已复制'));
+    if (row) return this.$lock('copy', () => this.$copy(row.content, t('common.copied')));
   },
 
   onCarry(e) {
@@ -68,11 +76,11 @@ createPage({
 
   remove(id) {
     return this.$lock('delete', async () => {
-      const ok = await this.$confirm({ title: '删除收藏', content: '删除后不能恢复，确定吗？', confirmText: '删除', danger: true });
+      const ok = await this.$confirm({ title: t('favorites.deleteTitle'), content: t('favorites.deleteContent'), confirmText: t('common.delete'), danger: true });
       if (!ok) return;
       const res = storage.removeFav(id);
-      if (!res.ok) return this.$toast(res.message || '删除失败', 'error');
-      this.$toast('已删除', 'success');
+      if (!res.ok) return this.$toast(res.message || t('common.deleteFailed'), 'error');
+      this.$toast(t('common.deleted'), 'success');
       this.refresh();
     });
   },
@@ -82,7 +90,7 @@ createPage({
     const row = this.findRow(id);
     if (!row) return;
     const pick = await this.$menu({ title: row.title, items: L.menuItems(row) });
-    if (pick === 'copy') await this.$copy(row.content, '已复制');
+    if (pick === 'copy') await this.$copy(row.content, t('common.copied'));
     else if (pick === 'carry') this.carry(storage.listFavs().find((x) => x.id === id));
     else if (pick === 'delete') await this.remove(id);
   }

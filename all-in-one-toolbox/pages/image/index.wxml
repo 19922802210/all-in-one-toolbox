@@ -6,33 +6,33 @@
 
     <!-- 基础库太旧或读取失败 -->
     <view class="body-state" wx:elif="{{state === 'error'}}">
-      <aio-error theme="{{theme}}" title="暂时不能生图" code="{{errorInfo.code}}" desc="{{errorInfo.message}}" bindretry="onReload" />
+      <aio-error theme="{{theme}}" title="{{t.errorTitle}}" code="{{errorInfo.code}}" desc="{{errorInfo.message}}" bindretry="onReload" />
     </view>
 
     <block wx:else>
       <!-- 输入区 -->
       <view class="card">
         <view class="row between">
-          <text class="title">想画什么</text>
-          <view class="link press" wx:if="{{prompt}}" bindtap="onClearPrompt">清空</view>
+          <text class="title">{{t.promptTitle}}</text>
+          <view class="link press" wx:if="{{prompt}}" bindtap="onClearPrompt">{{t.clear}}</view>
         </view>
-        <textarea class="field img-input" value="{{prompt}}" placeholder="例如：示例公司开业海报，红色喜庆" placeholder-class="ph" maxlength="{{maxChars}}" show-confirm-bar="{{false}}" disable-default-padding bindinput="onInput" />
+        <textarea class="field img-input" value="{{prompt}}" placeholder="{{t.placeholder}}" placeholder-class="ph" maxlength="{{maxChars}}" show-confirm-bar="{{false}}" disable-default-padding bindinput="onInput" />
         <view class="hint count">{{prompt.length}} / {{maxChars}}</view>
 
-        <view class="group">风格（可不选）</view>
+        <view class="group">{{t.styleLabel}}</view>
         <view class="chips">
           <view class="chip press {{item.selected ? 'active' : ''}}" wx:for="{{styles}}" wx:key="key" data-key="{{item.key}}" bindtap="onPickStyle">{{item.name}}</view>
         </view>
 
-        <view class="group row">尺寸 <button class="size-help" aria-label="尺寸说明" bindtap="onSizeHelp">!</button></view>
+        <view class="group row">{{t.sizeLabel}}<view class="size-help press" role="button" aria-label="{{t.sizeHelpTitle}}" bindtap="onSizeHelp">!</view></view>
         <view class="chips">
           <view class="chip press {{item.selected ? 'active' : ''}}" wx:for="{{sizes}}" wx:key="ratio" data-ratio="{{item.ratio}}" bindtap="onPickSize">{{item.ratio}}</view>
         </view>
 
-        <button class="btn press" disabled="{{!canGenerate || generating || locks.generate}}" loading="{{generating}}" bindtap="onGenerate">{{generating ? '生成中…' : genError ? '重试生成' : '生成图片'}}</button>
-        <view class="hint pad-top" wx:if="{{generating}}">通常需要十几秒到一分钟。切到别的页面也会继续，生成好会放进画廊</view>
-        <view class="hint pad-top warn" wx:if="{{slow}}">已经等了一会儿，模型有点忙，还在继续等待…</view>
-        <view class="gen-err" wx:if="{{genError}}">{{genError.text}}{{genError.retryable ? '，点上面的按钮重试' : ''}}</view>
+        <button class="btn press" disabled="{{!canGenerate || generating || locks.generate}}" loading="{{generating}}" bindtap="onGenerate">{{generating ? t.generating : genError ? t.retryGenerate : t.generate}}</button>
+        <view class="hint pad-top" wx:if="{{generating}}">{{t.waitHint}}</view>
+        <view class="hint pad-top warn" wx:if="{{slow}}">{{t.slowHint}}</view>
+        <view class="gen-err" wx:if="{{genError}}">{{genError.text}}{{genError.retryable ? t.retryTail : ''}}</view>
       </view>
 
       <!-- 已生成但没能存进画廊的图：照常展示，提示先存相册 -->
@@ -42,8 +42,8 @@
         </view>
         <view class="gen-err">{{unsaved.notice}}</view>
         <view class="row between pad-top">
-          <view class="link press" bindtap="onSaveUnsaved">保存到相册</view>
-          <view class="link press" bindtap="onCloseUnsaved">关闭</view>
+          <view class="link press" bindtap="onSaveUnsaved">{{t.saveToAlbum}}</view>
+          <view class="link press" bindtap="onCloseUnsaved">{{t.close}}</view>
         </view>
       </view>
 
@@ -54,10 +54,10 @@
 
       <!-- 画廊 -->
       <view class="row between gal-head">
-        <text class="title">我的图片</text>
-        <text class="hint" wx:if="{{gallery.length}}">长按图片或点「···」操作</text>
+        <text class="title">{{t.galleryTitle}}</text>
+        <text class="hint" wx:if="{{gallery.length}}">{{t.galleryHint}}</text>
       </view>
-      <aio-empty wx:if="{{!gallery.length}}" theme="{{theme}}" icon="image" title="还没有图片" desc="写一句描述，点「生成图片」" />
+      <aio-empty wx:if="{{!gallery.length}}" theme="{{theme}}" icon="image" title="{{t.emptyTitle}}" desc="{{t.emptyDesc}}" />
       <view class="grid" wx:else>
         <view class="cell" wx:for="{{gallery}}" wx:key="id">
           <view class="thumb press" data-id="{{item.id}}" bindtap="onTapItem" bindlongpress="onLongPressItem">
@@ -66,7 +66,7 @@
               <aio-icon name="image" size="56" color="text-3" theme="{{theme}}" />
               <text class="lost-text">{{item.notice}}</text>
             </view>
-            <view class="tag-remote" wx:if="{{item.remote}}">12 小时内有效</view>
+            <view class="tag-remote" wx:if="{{item.remote}}">{{t.remoteTag}}</view>
           </view>
           <view class="cap">
             <text class="cap-text">{{item.prompt}}</text>
@@ -80,4 +80,3 @@
   <aio-menu id="aio-menu" />
   <aio-loading id="aio-loading" mode="overlay" theme="{{theme}}" />
 </view>
-

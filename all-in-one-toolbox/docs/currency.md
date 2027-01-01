@@ -7,3 +7,5 @@
 小程序发布前需要在微信小程序管理后台将 `https://api.frankfurter.dev` 添加到 request 合法域名，并在真机验证。开发者工具关闭域名校验不代表正式版可联网。服务不可用、域名审核未配置或网络失败时，首次使用不能换算；已有缓存可能过期，应查看日期。
 
 单位与货币页面共享布局样式，单位换算继续使用原有双向计算与温度校验。视觉上借鉴常见开源组件库的卡片、选择器和间距做法；未复制 TDesign、Vant Weapp 或 CloudBase 示例的代码或素材。字体和颜色遵循项目现有主题变量。
+
+两个页面已接入中英双语（`locales/zh|en/tools.js`，币种、单位名随语言切换）并跟随浅色/深色/跟随系统三档主题；默认中文时页面文字与旧版一致。英文排版未在真机验证。 / Both pages are bilingual (`locales/zh|en/tools.js`; currency and unit names follow the language) and follow the light/dark/system theme; with Chinese selected the text is unchanged from before. English layout has not been verified on a device.

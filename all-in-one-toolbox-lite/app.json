@@ -1,0 +1,30 @@
+{
+  "pages": [
+    "pages/chat/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "简洁助手",
+    "navigationBarBackgroundColor": "#F5F6F8",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F5F6F8",
+    "backgroundTextStyle": "dark"
+  },
+  "usingComponents": {
+    "aio-icon": "/components/aio-icon/index",
+    "aio-toast": "/components/aio-toast/index",
+    "aio-loading": "/components/aio-loading/index",
+    "aio-empty": "/components/aio-empty/index",
+    "aio-error": "/components/aio-error/index",
+    "aio-menu": "/components/aio-menu/index",
+    "aio-markdown": "/components/aio-markdown/index",
+    "aio-skeleton": "/components/aio-skeleton/index"
+  },
+  "darkmode": true,
+  "networkTimeout": {
+    "request": 600000,
+    "downloadFile": 120000
+  },
+  "style": "v2",
+  "lazyCodeLoading": "requiredComponents",
+  "sitemapLocation": "sitemap.json"
+}
