@@ -153,13 +153,15 @@ node scripts/verify-import.js --zip   # 打包并检查 zip 可导入
 node scripts/pack.js          # 可选：在上一级目录生成 all-in-one-toolbox-lite.zip
 ```
 
+在仓库根目录运行 `bash acceptance.sh lite`（或 `bash acceptance.sh` 跑全部项目）也会把简洁版纳入验收：脚本按 `cloudfunctions/document-bridge/package-lock.json` 用 `npm ci` 把云函数依赖装到 `tools/acceptance/cloud/node_modules` 并通过 `NODE_PATH` 提供，所以云函数真实库往返那一项也会执行并通过（`cloudfunctions/document-bridge/` 里不会出现 `node_modules`）。
+
 目录：`pages/chat/`（唯一页面 `index.*` + 纯函数 `logic.js`、附件 `attachments.js`、图片缓存 `image-store.js`）、`components/aio-*`（公共组件）、`utils/`（存储、主题、i18n、Markdown、Base64、图标等）、`services/`（`ai.js` 是唯一调用 `wx.cloud.extend.AI` 的地方；`documents.js` 调 `document-bridge`；`usage.js` 本地估算）、`config/`（模型、生图风格与尺寸）、`locales/`（`zh.js`/`en.js`）、`styles/theme.wxss`、`cloudfunctions/document-bridge/`、`test/`、`scripts/`。
 
 ## 自测结果
 
 | 类别 | 内容 |
 |---|---|
-| **已验证**（Node 里真实执行） | `node --test`：107 项，106 通过、1 项跳过（云函数真实依赖往返：本机未装 `cloudfunctions/document-bridge/node_modules`）。覆盖：消息与重新生成纯函数、流式/停止/降级/空闲中断/失败重试/模型下线替换、草稿与存储上限、辅助数据写满提示、用量记录、Markdown/Base64/Token；页面流程：发送落库、`$lock` 防重复、新对话确认与清空、删除消息、模型选择、错误本地化、存储写满；附件：图片选择/base64/多模态请求/缩略图、模型不支持图片拦截、2 MB 与格式校验、点图预览并保存相册/拒绝授权去设置/取消静默、删除与新对话清理 `chatimg_*`、文档确认上传→解析→客户端删除→文字随消息保存、取消/失败/超 64 KiB、文本文件读取、远程图下载兜底；画图对话框：打开/校验/风格/尺寸/成功落盘/loading 防重复/失败重试/超时/慢提示/远程地址兜底/重新生成替换旧图并清理/复用提示词/删除清理；i18n 中英 key 完全一致、切换语言立即生效、跟随系统语言、主题三态与系统切换、偏好持久化；`scripts/check.js` 11 条规则通过且 23 个坏样例命中对应规则；`scripts/pack.js` 与 `scripts/verify-import.js` 通过并拦截写死 AppID/语法错/未闭合 WXML/缺文件；`document-bridge` 客户端与处理逻辑（依赖打桩） |
+| **已验证**（Node 里真实执行） | `node --test`：107 项。在仓库根目录 `bash acceptance.sh lite` 里 107 通过、0 跳过（脚本把云函数依赖装到 `tools/acceptance/cloud/node_modules` 并通过 `NODE_PATH` 提供）；单独在简洁版目录跑且本机没装云函数依赖时 106 通过、1 项跳过（云函数真实依赖往返）。覆盖：消息与重新生成纯函数、流式/停止/降级/空闲中断/失败重试/模型下线替换、草稿与存储上限、辅助数据写满提示、用量记录、Markdown/Base64/Token；页面流程：发送落库、`$lock` 防重复、新对话确认与清空、删除消息、模型选择、错误本地化、存储写满；附件：图片选择/base64/多模态请求/缩略图、模型不支持图片拦截、2 MB 与格式校验、点图预览并保存相册/拒绝授权去设置/取消静默、删除与新对话清理 `chatimg_*`、文档确认上传→解析→客户端删除→文字随消息保存、取消/失败/超 64 KiB、文本文件读取、远程图下载兜底；画图对话框：打开/校验/风格/尺寸/成功落盘/loading 防重复/失败重试/超时/慢提示/远程地址兜底/重新生成替换旧图并清理/复用提示词/删除清理；i18n 中英 key 完全一致、切换语言立即生效、跟随系统语言、主题三态与系统切换、偏好持久化；`scripts/check.js` 11 条规则通过且 23 个坏样例命中对应规则；`scripts/pack.js` 与 `scripts/verify-import.js` 通过并拦截写死 AppID/语法错/未闭合 WXML/缺文件；`document-bridge` 客户端与处理逻辑（依赖打桩） |
 | **未验证** | 见上面「未验证」：开发者工具导入与编译、WXML/WXSS 渲染与主题外观、真实 AI 调用与流式、真机相册/文件选择与保存、云函数部署与真实解析、云存储权限、downloadFile 域名、基础库 3.17.4 实机 |
 
 ## 常见问题排查

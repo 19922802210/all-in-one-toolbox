@@ -2,6 +2,8 @@
 *.zip
 node_modules/
 tools/acceptance/.browsers/
+tools/acceptance/.venv/
+tools/acceptance/cloud/
 
 # Python 运行缓存
 __pycache__/

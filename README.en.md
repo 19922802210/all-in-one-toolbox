@@ -73,14 +73,15 @@ bash acceptance.sh             # afterwards; only some projects: bash acceptance
 
 On Windows / macOS you can also run `node tools/acceptance/run.js`. What it checks:
 
-- **Both mini programs**: unit tests, static rules and the import pre-check. The pre-check verifies that `project.config.json` has no hard-coded AppID (tourist ID included), that page and component files are all present, that JSON and JS are valid and that WXML tags are closed. `--zip` packs first, then checks the packed result.
+- **Three mini programs** (deluxe `all-in-one-toolbox`, lite `all-in-one-toolbox-lite`, and the starter `cloudbase-miniapp-ai-starter`): unit tests, static rules and the import pre-check. The pre-check verifies that `project.config.json` has no hard-coded AppID (tourist ID included), that page and component files are all present, that JSON and JS are valid and that WXML tags are closed. `--zip` packs first, then checks the packed result.
+- **Mini-program document test dependencies are installed automatically**: Python's python-docx / openpyxl / reportlab / pypdf at the exact versions in `all-in-one-toolbox/scripts/requirements-documents.txt` go into `tools/acceptance/.venv` (skipped when a usable interpreter already exists or `DOCS_PYTHON` is set); the `document-bridge` cloud function's Node dependencies are installed with `npm ci` from its own `package-lock.json` into `tools/acceptance/cloud/node_modules` and exposed to both mini-program test suites through `NODE_PATH`, so the lite edition keeps no `node_modules` in its folder.
 - **The 4 web projects**: unit tests, smoke tests and a real-browser (headless Chromium) acceptance:
   - pages open without script errors;
   - every button does something when clicked;
   - no Chinese is left in the English UI;
   - no horizontal overflow at 320 / 375 / 1440 px;
   - the three-way theme cycles system → light → dark → system on desktop and mobile, and the choice survives a reload.
-- **Pinned versions**: jsdom 26.1.0 and playwright-core 1.66.1, locked in `tools/acceptance/package-lock.json`. The first run does `npm ci` automatically, and that copy always wins over other versions on an external NODE_PATH. Also tested with jsdom 31.3.0 on Node 24.22.1.
+- **Pinned versions**: jsdom 26.1.0 and playwright-core 1.66.1, locked in `tools/acceptance/package-lock.json`; Python document packages pinned in `requirements-documents.txt`; cloud function dependencies pinned in `cloudfunctions/document-bridge/package-lock.json`. The first run installs them automatically, and those copies always win over other versions on an external NODE_PATH. Also tested with jsdom 31.3.0 on Node 24.22.1.
 - **Browser**: uses `CHROMIUM_PATH`, then common folders and system installs (headless shell first), launching each candidate once to confirm it works. If none works, a **headless Chromium is downloaded automatically** into `tools/acceptance/.browsers` (~130 MB, once, git-ignored). Missing system libraries are installed automatically when running as root; otherwise the command is printed. Only if the download also fails (e.g. offline) is browser acceptance marked skipped, with the reason. `bash acceptance.sh --reinstall-browser` forces a fresh download.
 - Steps with missing dependencies are marked skipped, never passed. The report is printed and written to `acceptance-report.md` in the system temp folder.
 - What it can't cover: real import and compile in WeChat DevTools, real devices, and Safari / Firefox. DevTools has no official Linux build; see [docs/Linux云电脑测试方式.md](docs/Linux云电脑测试方式.md).
