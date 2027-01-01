@@ -49,7 +49,8 @@ function buildZip(files, src = projectDir) {
   const parts = []; const central = []; let offset = 0;
   const DOS_TIME = 0, DOS_DATE = (2026 - 1980) << 9 | 12 << 5 | 31; // 固定时间，zip 可重复生成
   for (const rel of files) {
-    let data = fs.readFileSync(path.join(src, rel));
+    // Never include a user's local config; ship the placeholder under the static import name.
+    let data = fs.readFileSync(path.join(src, rel === 'config.js' ? 'config.example.js' : rel));
     if (rel === 'project.config.json') data = projectConfig(data);
     const name = Buffer.from(NAME + '/' + rel, 'utf8');
     // Info-ZIP Unicode Path 扩展字段：老版本 unzip 不认 UTF-8 标志时也能还原中文文件名
@@ -82,6 +83,8 @@ function buildZip(files, src = projectDir) {
 
 function pack(outDir, src = projectDir) {
   const files = listFiles(src);
+  if (!files.includes('config.example.js')) throw new Error('missing config.example.js');
+  files.push('config.js');
   if (!files.includes('project.config.json') || !files.includes('app.json')) throw new Error('缺少 project.config.json 或 app.json / missing project.config.json or app.json');
   const dir = path.resolve(outDir || path.dirname(projectDir));
   fs.mkdirSync(dir, { recursive: true });
@@ -99,3 +102,4 @@ if (require.main === module) {
     console.log(`After unzipping, import the folder ${NAME}/ in WeChat DevTools and enter your own AppID in the AppID field.`);
   } catch (e) { console.error('打包失败 / Pack failed: ' + e.message); process.exit(1); }
 }
+
