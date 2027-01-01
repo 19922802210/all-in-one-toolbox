@@ -22,3 +22,7 @@
 .cap-text { flex: 1; min-width: 0; font-size: 24rpx; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .more { padding: 4rpx 16rpx; font-size: 32rpx; color: var(--text-2); }
 .thumb.unsaved-pic { padding-top: 0; height: 480rpx; }
+
+
+.size-help { display: inline-flex; align-items: center; justify-content: center; width: 38rpx; height: 38rpx; margin: 0 0 0 12rpx; padding: 0; border: 1px solid var(--text-3); border-radius: 50%; background: transparent; color: var(--text-2); font-size: 24rpx; line-height: 1; }
+.size-help::after { border: 0; }
