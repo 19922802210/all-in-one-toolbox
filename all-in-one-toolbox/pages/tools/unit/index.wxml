@@ -6,7 +6,7 @@
       </view>
 
       <view class="lab">从</view>
-      <view class="row">
+      <view class="row convert-row">
         <input class="field num" type="text" value="{{aText}}" placeholder="输入数字" placeholder-class="ph" bindinput="onInputA" />
         <picker class="pick" mode="selector" range="{{units}}" range-key="name" value="{{fromIdx}}" bindchange="onPickFrom">
           <view class="field pick-box">{{units[fromIdx].name}}</view>
@@ -16,7 +16,7 @@
       <view class="swap-row"><view class="chip press swap" bindtap="onSwap">⇅ 交换</view></view>
 
       <view class="lab">到</view>
-      <view class="row">
+      <view class="row convert-row">
         <input class="field num" type="text" value="{{bText}}" placeholder="结果，也可以直接输入" placeholder-class="ph" bindinput="onInputB" />
         <picker class="pick" mode="selector" range="{{units}}" range-key="name" value="{{toIdx}}" bindchange="onPickTo">
           <view class="field pick-box">{{units[toIdx].name}}</view>
@@ -35,3 +35,4 @@
   <aio-menu id="aio-menu" />
   <aio-loading id="aio-loading" mode="overlay" theme="{{theme}}" />
 </view>
+

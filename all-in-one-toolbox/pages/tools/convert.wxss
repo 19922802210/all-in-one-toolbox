@@ -1,0 +1,8 @@
+/* Shared layout for the unit and currency converters. */
+.convert-row { margin-bottom: 16rpx; align-items: stretch; }
+input.num, .result-value { flex: 1; min-width: 0; margin-right: 16rpx; }
+.result-value { display: flex; align-items: center; min-height: 88rpx; overflow-wrap: anywhere; }
+.pick { width: 245rpx; flex-shrink: 0; }
+.pick-box { display: flex; align-items: center; min-height: 88rpx; font-size: 24rpx; }
+.result-title { margin-top: 24rpx; }
+.rate-meta { margin: 16rpx 0 8rpx; }

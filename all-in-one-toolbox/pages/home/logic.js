@@ -1,6 +1,6 @@
 // 首页纯函数：问候、额度概览、入口、最近使用、收藏提示词（不访问 wx，可在 Node 测试）
 const { greeting, formatDate, weekday, formatNumber } = require('../../utils/format');
-const { TOOLS } = require('../../config/tools');
+const { VISIBLE_TOOLS } = require('../../config/tools');
 
 // 主入口：tab 页由 $go 自动用 switchTab
 const MAIN_ENTRIES = [
@@ -12,7 +12,7 @@ const MAIN_ENTRIES = [
 ];
 
 // 11 个工具直达入口
-const toolEntries = () => TOOLS.map((t) => ({ id: t.id, name: t.name, icon: t.icon, path: t.path }));
+const toolEntries = () => VISIBLE_TOOLS.map((t) => ({ id: t.id, name: t.name, icon: t.icon, path: t.path }));
 
 function greetingInfo(now = new Date()) {
   return { greeting: greeting(now), dateText: `${formatDate(now.getTime())} ${weekday(now)}` };
@@ -44,6 +44,7 @@ function recentRows(list, max = 6) {
   const rows = [];
   (Array.isArray(list) ? list : []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0)).forEach((x) => {
     if (!x || !x.key || !x.path || seen.has(x.key)) return;
+    if (x.type === 'tool' && !VISIBLE_TOOLS.some((t) => t.path === x.path)) return;
     seen.add(x.key);
     rows.push({ key: x.key, title: x.title || x.key, path: x.path, icon: RECENT_ICONS[x.type] || 'clock' });
   });
@@ -66,3 +67,4 @@ const pendingFor = (row) => ({ target: row.target, text: row.text });
 const targetPath = (row) => (row.target === 'image' ? '/pages/image/index' : '/pages/chat/index');
 
 module.exports = { MAIN_ENTRIES, toolEntries, greetingInfo, overviewFrom, recentRows, promptRows, pendingFor, targetPath };
+
