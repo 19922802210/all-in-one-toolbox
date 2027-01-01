@@ -10,7 +10,7 @@ module.exports = {
     retake: 'New photo', preview: 'Selected image',
     failed: 'Could not read the image. Please retry',
     hint: 'Results are for reference only; check important content yourself. The image is used only for this request and is not sent to any other server.',
-    imageLarge: 'The image exceeds 2 MB; try a smaller one', imageFormat: 'Only JPG, PNG and WebP images are supported',
+    imageLarge: 'The image is still over 2 MB after compression; try another one', imageFormat: 'Only JPG, PNG and WebP images are supported',
     readFailed: 'Could not read the image. Please retry', pickFailed: 'Could not pick the image. Please retry', unavailable: 'This WeChat version cannot pick images',
     noEnv: 'CloudBase env ID is not configured: copy config.example.js to config.js, fill in your env ID and rebuild (see README)',
     previewFailed: 'The image expired or cannot be opened'
@@ -26,7 +26,7 @@ module.exports = {
     retake: 'New photo', retranslate: 'Translate again', preview: 'Selected image',
     failed: 'Could not translate. Please retry',
     hint: 'Translations are for reference only; check important content yourself. The image is used only for this request and is not sent to any other server.',
-    imageLarge: 'The image exceeds 2 MB; try a smaller one', imageFormat: 'Only JPG, PNG and WebP images are supported',
+    imageLarge: 'The image is still over 2 MB after compression; try another one', imageFormat: 'Only JPG, PNG and WebP images are supported',
     readFailed: 'Could not read the image. Please retry', pickFailed: 'Could not pick the image. Please retry', unavailable: 'This WeChat version cannot pick images',
     noEnv: 'CloudBase env ID is not configured: copy config.example.js to config.js, fill in your env ID and rebuild (see README)',
     previewFailed: 'The image expired or cannot be opened'

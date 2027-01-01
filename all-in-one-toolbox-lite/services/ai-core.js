@@ -4,7 +4,7 @@ const { estimateTokens, estimateMessages } = require('../utils/token');
 const IMAGE_MODEL = 'hy-image-v3.5-preview';
 
 // 只带最近 rounds 轮（一问一答算一轮）
-function buildMessages({ systemPrompt, history = [], userText, rounds = 6 }) {
+function buildMessages({ systemPrompt, history = [], userText, userContent, rounds = 6 }) {
   const clean = history.filter((m) => m && !m.error && String(m.content || '').trim() && (m.role === 'user' || m.role === 'assistant'));
   let start = clean.length;
   let seen = 0;
@@ -13,7 +13,9 @@ function buildMessages({ systemPrompt, history = [], userText, rounds = 6 }) {
   }
   const out = clean.slice(start).map((m) => ({ role: m.role, content: m.content }));
   if (systemPrompt) out.unshift({ role: 'system', content: systemPrompt });
-  if (userText) out.push({ role: 'user', content: userText });
+  // 本轮提问：带图片时 userContent 是多模态数组，直接作为最后一条 user 消息；否则用文字
+  const content = userContent !== undefined && userContent !== null && userContent !== '' ? userContent : userText;
+  if (content !== undefined && content !== null && content !== '') out.push({ role: 'user', content });
   return out;
 }
 

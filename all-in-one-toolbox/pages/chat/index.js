@@ -10,6 +10,7 @@ const imageStore = require('./image-store');
 const album = require('../../utils/album');
 const i18n = require('../../utils/i18n');
 const documents = require('../../services/documents');
+const imageCompress = require('../../utils/image-compress');
 
 const DRAFT_NAME = 'chat';
 const DRAFT_DELAY = 400;
@@ -102,11 +103,11 @@ createPage({
 
   onUnload() {
     this._dead = true;
+    if (this.task) this.task.stop(); // 页面卸载：停止消费流，已生成内容由生成流程保存
   },
 
-  // 页面卸载或小程序进后台：停止消费流，已生成内容由生成流程保存
+  // 小程序进后台：只保存草稿，不打断正在进行的生成（含图片请求），回来后仍接着收结果
   onLeave() {
-    if (this.task) this.task.stop();
     this.flushDraft();
   },
 
@@ -396,16 +397,26 @@ createPage({
         const f = res.tempFiles && res.tempFiles[0];
         if (!f) return;
         if (video) { wx.showModal({ title: t.video, content: t.videoUnsupported, showCancel: false }); return; }
-        if (f.size > A.MAX_IMAGE) return this.$toast(t.imageLarge, 'warn');
-        const path = f.tempFilePath;
-        wx.getFileSystemManager().readFile({ filePath: path, encoding: 'base64', success: (data) => {
-          const mime = A.imageMime(path);
-          if (!mime) return this.$toast(t.imageFormat, 'warn');
-          this.attachment = { kind: 'image', name: path.split('/').pop(), sourcePath: path, mime, data: 'data:' + mime + ';base64,' + data.data };
-          this.setData({ attachmentName: t.imageReady });
-        }, fail: () => this.$toast(t.readFailed, 'error') });
+        this.readImage(f);
       }});
     }});
+  },
+
+  // 图片超过 2 MB 先自动压缩/缩放再读取（拍照原图通常超过 2 MB）；压完仍超限才提示换图
+  async readImage(f) {
+    const t = this.data.attachmentText;
+    const path = f.tempFilePath || f.path;
+    if (!path) return;
+    const res = await imageCompress.compressToLimit(wx, path, f.size, A.MAX_IMAGE);
+    if (res.size > A.MAX_IMAGE) return this.$toast(t.imageLarge, 'warn');
+    const mime = A.imageMime(res.path) || (res.compressed ? 'image/jpeg' : '');
+    if (!mime) return this.$toast(t.imageFormat, 'warn');
+    const fs = wx.getFileSystemManager && wx.getFileSystemManager();
+    if (!fs || !fs.readFile) return this.$toast(t.readFailed, 'error');
+    fs.readFile({ filePath: res.path, encoding: 'base64', success: (data) => {
+      this.attachment = { kind: 'image', name: String(path).split('/').pop(), sourcePath: res.path, mime, data: 'data:' + mime + ';base64,' + data.data };
+      this.setData({ attachmentName: t.imageReady });
+    }, fail: () => this.$toast(t.readFailed, 'error') });
   },
 
   // 先说明微信的聊天文件选择器不会转发文件，再打开选择器
@@ -430,7 +441,7 @@ createPage({
         wx.showModal({ title: t.parseTitle, content: t.parseNote, success: async (choice) => {
           if (!choice.confirm) return;
           try { this.$loading(true, t.parsing); const text = await documents.parse(wx, f); this.attachment = {kind:'text', name:f.name, data:text}; this.setData({attachmentName:t.fileReady + f.name}); }
-          catch (_) { this.$toast(t.parseFailed, 'error', 3500); }
+          catch (e) { this.$toast(e && e.code === 'E_DOC_DEPLOY' ? t.docDeployFailed : t.parseFailed, 'error', 4000); }
           finally { this.$loading(false); }
         }}); return;
       }
@@ -663,8 +674,9 @@ createPage({
         });
         let imagePath = '';
         try { imagePath = await imageStore.saveRemote(wx, img.url); } catch (_) { imagePath = ''; }
-        if (imagePath) patch = { content: userMsg.content, streaming: false, generated: true, imagePath };
-        else patch = { content: '', streaming: false, error: { code: 'E_STORAGE', message: i18n.t('chat.drawSaveFailed'), retryable: true } };
+        // 存本机失败（如 downloadFile 合法域名未配置）：先用返回的临时地址在对话里显示，保存相册时再提示
+        if (imagePath) patch = { content: userMsg.content, streaming: false, generated: true, imagePath, imageUrl: '' };
+        else patch = { content: userMsg.content, streaming: false, generated: true, imagePath: '', imageUrl: img.url };
       } catch (e) {
         const code = (e && e.code) || 'E_UNKNOWN';
         patch = { content: '', streaming: false, error: { code, message: (e && e.message) || i18n.t('chat.drawFailed'), retryable: !e || e.retryable !== false } };
@@ -679,6 +691,7 @@ createPage({
       this.setData({ canSend: L.canSend(this.data.input, false) });
       this.renderMessages();
     }
+    if (patch.imageUrl) this.$toast(i18n.t('chat.drawRemoteWarn'), 'warn', 4500);
   },
 
   onStop() {
@@ -691,17 +704,35 @@ createPage({
     return this.list.find((m) => m.id === id);
   },
 
-  // 点缩略图：预览原图，并把原图保存进系统相册
+  // 点缩略图：预览原图，并把原图保存进系统相册；仅剩临时地址的图先下载再保存
   async onPreviewImage(e) {
     const m = this.findMessage(e.currentTarget.dataset.id);
-    if (!m || !imageStore.owned(wx, m.imagePath)) return;
-    wx.previewImage({ current: m.imagePath, urls: [m.imagePath], fail: () => this.$toast(this.data.t.imageGone, 'warn') });
+    const src = m && (m.imagePath || m.imageUrl);
+    if (!src) return;
+    if (m.imagePath && !imageStore.owned(wx, m.imagePath)) return;
+    wx.previewImage({ current: src, urls: [src], fail: () => this.$toast(this.data.t.imageGone, 'warn') });
     await this.saveMessageImage(m);
   },
 
+  // 远程图（本机保存失败时留下的临时地址）：先下载到临时文件
+  async downloadRemoteImage(m) {
+    try {
+      const res = await new Promise((resolve, reject) => wx.downloadFile({ url: m.imageUrl, success: resolve, fail: reject }));
+      if (!res || res.statusCode !== 200 || !res.tempFilePath) throw { errMsg: 'download status' };
+      return res.tempFilePath;
+    } catch (e) {
+      const info = L.downloadFailText(e && e.errMsg, m.imageUrl);
+      this.$toast(i18n.t(info.key, info.params), 'error', 5000);
+      return '';
+    }
+  },
+
   async saveMessageImage(m) {
-    if (!m || !m.imagePath) return;
-    const saved = await album.save(wx, m.imagePath);
+    if (!m) return;
+    let path = m.imagePath || '';
+    if (!path && m.imageUrl) path = await this.downloadRemoteImage(m);
+    if (!path) return;
+    const saved = await album.save(wx, path);
     if (saved.ok) this.$toast(i18n.t('common.savedAlbum'), 'success');
     else if (saved.reason === 'denied') this.$toast(i18n.t('common.albumDenied'), 'warn', 3000);
     else this.$toast(i18n.t('common.albumFailed'), 'warn');

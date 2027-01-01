@@ -101,7 +101,9 @@ test('客户端 parse：云函数调用失败/未部署、返回空文字都有�
   await assert.rejects(client.parse(noCloud, { name: 'a.pdf', path: 'p', size: 1 }), (e) => e.code === 'E_DOC_CLOUD');
 
   const failPrepare = { cloud: { callFunction: (o) => o.fail({ errMsg: 'cloud function not found' }) } };
-  await assert.rejects(client.parse(failPrepare, { name: 'a.pdf', path: 'p', size: 1 }), (e) => e.code === 'E_DOC_CALL');
+  await assert.rejects(client.parse(failPrepare, { name: 'a.pdf', path: 'p', size: 1 }), (e) => e.code === 'E_DOC_DEPLOY');
+  const failCall = { cloud: { callFunction: (o) => o.fail({ errMsg: 'request:fail timeout' }) } };
+  await assert.rejects(client.parse(failCall, { name: 'a.pdf', path: 'p', size: 1 }), (e) => e.code === 'E_DOC_CALL');
 
   const deleted = [];
   const empty = {

@@ -5,6 +5,10 @@ module.exports = {
     emptyTitle: '有什么可以帮你', emptyDesc: '点一个快捷提问，或直接在下面输入', placeholder: '问点什么…', drawPlaceholder: '描述想画的画面，例如：示例公司开业海报，红色喜庆',
     drawToggle: '画图', drawOn: '画图中', drawHint: '画图模式：发送后会生成图片并直接出现在对话里', drawGenerating: '正在画图…', drawSlow: '模型有点忙，还在继续等…',
     drawFailed: '生成失败，请重试', drawSaveFailed: '图片已生成，但没能存到本机，请重试', drawEmpty: '先描述一下想画什么',
+    drawRemoteWarn: '图片已生成，但没能存到本机，已用临时地址显示在对话里（12 小时内有效），请尽快保存到相册',
+    imageRemoteNote: '这张图暂以临时地址显示（12 小时内有效），点图或长按可保存到相册',
+    downloadFailed: '图片下载失败，可能地址已过期或网络不通，请重试',
+    domainMissing: '下载域名未配置：请在小程序后台「downloadFile 合法域名」添加 {host}，开发调试可勾选“不校验合法域名”',
     thinking: '思考中…', degraded: '当前环境不支持流式，已整段返回', interrupted: '已中断：长时间没有收到新内容，已保留收到的部分',
     stopped: '已停止（服务端可能仍在生成）', stoppedEmpty: '，没有生成内容', retry: '重试', export: '导出', copy: '复制', copied: '已复制',
     regenerate: '重新生成', fav: '收藏', faved: '已收藏', favAdded: '已收藏', favRemoved: '已取消收藏', favPrompt: '已收藏为提示词', favFailed: '收藏失败',
@@ -25,18 +29,23 @@ module.exports = {
     myMsg: '我的消息', assistantReply: '助手回复', menuCopy: '复制', menuFav: '收藏', menuFavPrompt: '收藏为提示词', menuUnfav: '取消收藏', menuDelete: '删除', menuSave: '保存到相册',
     trimmed: '消息超过 200 条，已丢弃最旧的', storageFull: '存储空间不足，这条消息没能保存，请到「设置」清理历史或画廊', saveFailed: '保存失败', settingsSaveFailed: '设置没能保存',
     promptEmpty: '提示词内容不能为空', promptTooLong: '提示词最多 {n} 字', promptLimit: '自定义提示词最多 {n} 个', customName: '自定义{n}', genFailed: '生成失败，请重试',
-    parseTitle: '解析文档', parseNote: '文件将上传至你的云开发环境提取文字，并在解析后尝试删除云端副本。提取内容会随对话发送给模型。', parsing: '正在解析', parseFailed: '文档解析失败，请检查云函数部署、文件格式或重试',
+    parseTitle: '解析文档', parseNote: '文件会上传到你的云开发环境提取文字（需已部署 document-bridge 云函数并安装依赖），解析后会尝试删除云端副本。仅支持 PDF、DOCX、XLSX 且不超过 8 MB；提取的文字会随对话发送给模型。', parsing: '正在解析…', parseFailed: '文档解析失败：请确认文件为 PDF/DOCX/XLSX 且不超过 8 MB、未加密，或稍后重试',
     imageSaveFailed: '图片保存失败，请重试', filePickerTitle: '选择聊天文件', filePickerNote: '微信会打开聊天文件列表供你选择文件，这只是读取文件，不会把文件转发给任何人。', filePickerContinue: '继续选择', filePickerCancel: '取消',
     emoji: '表情',
     att: {
       add: '添加附件', emoji: '表情', photo: '选择图片', camera: '拍照', video: '选择视频', file: '选择文件',
-      remove: '移除', unavailable: '当前微信版本不支持此入口', imageLarge: '图片超过 2 MB，请压缩后重试',
+      remove: '移除', unavailable: '当前微信版本不支持此入口', imageLarge: '图片压缩后仍超过 2 MB，请换一张再试',
       imageFormat: '仅支持 JPG、PNG、WebP 图片', readFailed: '读取失败，请重试',
       imageReady: '图片已选；发送至混元后保存在本机对话', imageModel: '图片需要混元 4 或混元 4 Flash，请先切换模型',
       imageRetry: '图片问题暂不支持重新生成，请重新选择图片再发送', fileReady: '已读取文本：',
       textLarge: '文本文件超过 64 KB，请拆分后重试', encoding: '仅支持 UTF-8 文本文件',
-      fileUnsupported: '目前仅解析 UTF-8 文本文件（txt、md、csv、json、xml、log）。PDF、DOC、DOCX、XLSX 尚未接入解析服务，未发送给模型。',
-      videoUnsupported: '当前不读取视频，也不抽帧或发送封面；尚未接入视频模型。'
+      fileUnsupported: '支持 UTF-8 文本文件（txt、md、csv、json、xml、log）与 PDF、DOCX、XLSX 文档（不超过 8 MB）。PDF/DOCX/XLSX 解析需先在云开发环境部署 document-bridge 云函数（含依赖）；老版 DOC 请另存为 DOCX。未解析的文件不会发送给模型。',
+      videoUnsupported: '当前不读取视频，也不抽帧或发送封面；尚未接入视频模型。',
+      parseTitle: '解析文档',
+      parseNote: '文件会上传到你的云开发环境提取文字（需已部署 document-bridge 云函数并安装依赖），解析后会尝试删除云端副本。仅支持 PDF、DOCX、XLSX 且不超过 8 MB；提取的文字会随对话发送给模型。',
+      parsing: '正在解析…',
+      parseFailed: '文档解析失败：请确认文件为 PDF/DOCX/XLSX 且不超过 8 MB、未加密，或稍后重试',
+      docDeployFailed: '文档解析失败：文档云函数 document-bridge 尚未部署（或未安装依赖），请在小程序云开发环境部署该云函数后再试'
     }
   },
   drawer: {

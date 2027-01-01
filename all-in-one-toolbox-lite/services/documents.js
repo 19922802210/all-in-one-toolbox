@@ -12,13 +12,19 @@ function extOf(name) {
   return m ? m[1].toLowerCase() : '';
 }
 
+// 云函数未部署 / 名称写错时 wx.cloud.callFunction 的报错（-501000、FunctionName ... not found 等）
+function isDeployError(err) {
+  const msg = String((err && (err.errMsg || err.message)) || err || '');
+  return /-501000|FUNCTION_NOT_FOUND|FunctionName parameter could not be found|function not found|cloud function.{0,20}not (found|exist)|函数不存在|未部署/i.test(msg);
+}
+
 async function invoke(w, data) {
   if (!w.cloud || !w.cloud.callFunction) throw coded('E_DOC_CLOUD', 'cloud function unavailable');
   let r;
   try {
     r = await callWx(w.cloud.callFunction.bind(w.cloud), { name: NAME, data });
   } catch (e) {
-    throw coded('E_DOC_CALL', 'cloud function call failed');
+    throw coded(isDeployError(e) ? 'E_DOC_DEPLOY' : 'E_DOC_CALL', 'cloud function call failed');
   }
   if (!r || !r.result || typeof r.result !== 'object') throw coded('E_DOC_RESULT', 'bad cloud function result');
   return r.result;

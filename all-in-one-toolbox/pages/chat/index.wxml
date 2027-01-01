@@ -30,15 +30,16 @@
       <view class="msg {{item.role}}" wx:for="{{messages}}" wx:key="id">
         <view class="bubble {{item.role}}" data-id="{{item.id}}" bindlongpress="onLongPress">
           <block wx:if="{{item.role === 'user'}}">
-            <image wx:if="{{item.imagePath}}" class="message-image" src="{{item.imagePath}}" mode="aspectFill" data-id="{{item.id}}" catchtap="onPreviewImage" />
+            <image wx:if="{{item.imageSrc}}" class="message-image" src="{{item.imageSrc}}" mode="aspectFill" data-id="{{item.id}}" catchtap="onPreviewImage" />
             <text class="user-text" user-select>{{item.content}}</text>
           </block>
           <block wx:else>
-            <image wx:if="{{item.imagePath}}" class="message-image ai-image" src="{{item.imagePath}}" mode="aspectFill" data-id="{{item.id}}" catchtap="onPreviewImage" />
+            <image wx:if="{{item.imageSrc}}" class="message-image ai-image" src="{{item.imageSrc}}" mode="aspectFill" data-id="{{item.id}}" catchtap="onPreviewImage" />
             <aio-markdown wx:if="{{item.content}}" content="{{item.content}}" streaming="{{item.streaming}}" theme="{{theme}}" bindcopycode="onCopyCode" bindtaplink="onTapLink" />
             <view class="thinking" wx:elif="{{item.streaming}}">{{drawMode || item.model === 'hy-image-v3.5-preview' ? t.drawGenerating : t.thinking}}</view>
           </block>
         </view>
+        <view class="note" wx:if="{{item.imageRemote}}">{{t.imageRemoteNote}}</view>
         <view class="note" wx:if="{{item.degraded}}">{{t.degraded}}</view>
         <view class="note" wx:if="{{item.interrupted}}">{{t.interrupted}}</view>
         <view class="note" wx:if="{{item.stopped}}">{{t.stopped}}{{item.content ? '' : t.stoppedEmpty}}</view>

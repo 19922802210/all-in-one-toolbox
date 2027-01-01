@@ -42,7 +42,7 @@ function trimMessages(list, max = MAX_MESSAGES) {
 // 只保留需要持久化的字段（界面用的 fav、streaming 等不入库）
 function toStored(msg) {
   const out = { id: msg.id, role: msg.role, content: msg.content, ts: msg.ts };
-  ['model', 'degraded', 'stopped', 'interrupted', 'error', 'imagePath', 'generated'].forEach((k) => {
+  ['model', 'degraded', 'stopped', 'interrupted', 'error', 'imagePath', 'imageUrl', 'generated'].forEach((k) => {
     if (msg[k]) out[k] = msg[k];
   });
   return out;
@@ -168,8 +168,9 @@ const favPayload = (msg) => ({ type: favType(msg), title: Array.from(msg.content
 
 function menuItems(msg, faved) {
   const items = [];
-  if (msg.role === 'assistant' && msg.imagePath) items.push({ key: 'save', text: i18n.t('chat.menuSave'), icon: 'download' });
-  if (msg.content || !msg.imagePath) {
+  const hasImage = !!(msg.imagePath || msg.imageUrl);
+  if (msg.role === 'assistant' && hasImage) items.push({ key: 'save', text: i18n.t('chat.menuSave'), icon: 'download' });
+  if (msg.content || !hasImage) {
     items.push({ key: 'copy', text: i18n.t('chat.menuCopy'), icon: 'copy' });
     const favText = faved ? i18n.t('chat.menuUnfav') : msg.role === 'user' ? i18n.t('chat.menuFavPrompt') : i18n.t('chat.menuFav');
     items.push({ key: faved ? 'unfav' : 'fav', text: favText, icon: faved ? 'star-fill' : 'star' });
@@ -185,8 +186,22 @@ function decorateMessages(list, { streamingId = '', isFav = () => false } = {}) 
   return list.map((m) => Object.assign({}, m, {
     fav: isFav(m),
     streaming: m.id === streamingId,
-    errText: errorText(m.error)
+    errText: errorText(m.error),
+    imageSrc: m.imagePath || m.imageUrl || '',
+    imageRemote: !m.imagePath && !!m.imageUrl
   }));
+}
+
+// 远程图片地址的主机名；下载失败时用于提示该把哪个域名加进 downloadFile 合法域名
+function hostOf(url) {
+  const m = /^https?:\/\/([^/?#]+)/.exec(String(url || ''));
+  return m ? m[1] : '';
+}
+
+// 下载远程图片失败时的本地化提示 key 与参数
+function downloadFailText(errMsg, url) {
+  if (/domain/i.test(String(errMsg || ''))) return { key: 'chat.domainMissing', params: { host: hostOf(url) || 'downloadFile' } };
+  return { key: 'chat.downloadFailed', params: {} };
 }
 
 // ---------- 生图意图 ----------
@@ -231,8 +246,7 @@ function resultToPatch(res) {
 
 // 发起一次生成。result 永远 resolve（失败时带 error），页面据此更新气泡
 function generateReply({ ai, model, systemPrompt, history, userText, userContent, rounds, temperature, onText, onDegrade, onModelReplaced, idleMs }) {
-  const messages = buildMessages({ systemPrompt, history, userText, rounds });
-  if (userContent && messages.length) messages[messages.length - 1].content = userContent;
+  const messages = buildMessages({ systemPrompt, history, userText, userContent, rounds });
   let task;
   try {
     const opts = { model, messages, temperature, onText, onDegrade, onModelReplaced };
@@ -252,7 +266,7 @@ module.exports = {
   retireDate, modelOptions, isRetired,
   promptList, resolvePromptId, systemPromptText, addCustomPrompt, removeCustomPrompt,
   clampRounds, clampTemperature, inputHeight,
-  favType, favPayload, menuItems, errorText, decorateMessages,
+  favType, favPayload, menuItems, errorText, decorateMessages, hostOf, downloadFailText,
   detectDrawIntent, resultToPatch, generateReply
 };
 

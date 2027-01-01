@@ -9,6 +9,7 @@ const L = require('./logic');
 const A = require('./attachments');
 const imageStore = require('./image-store');
 const documents = require('../../services/documents');
+const imageCompress = require('../../utils/image-compress');
 
 const DRAFT_NAME = 'chat';
 const DRAFT_DELAY = 400;
@@ -69,11 +70,11 @@ createPage({
 
   onUnload() {
     this._dead = true;
+    if (this.task) this.task.stop(); // 页面卸载：停止消费流，已生成内容由生成流程保存
   },
 
-  // 页面卸载或小程序进后台：停止消费流，已生成内容由生成流程保存
+  // 小程序进后台：只保存草稿，不打断正在进行的生成（含图片请求），回来后仍接着收结果
   onLeave() {
-    if (this.task) this.task.stop();
     this.flushDraft();
   },
 
@@ -207,43 +208,51 @@ createPage({
 
   onAttachment() {
     const items = [i18n.t('attach.photo'), i18n.t('attach.camera'), i18n.t('attach.file')];
-    wx.showActionSheet({
-      itemList: items,
-      success: (r) => {
-        if (r.tapIndex === 2) { this.chooseChatFile(); return; }
-        if (!wx.chooseMedia) { this.$toast(i18n.t('attach.unavailable'), 'warn'); return; }
-        wx.chooseMedia({
-          count: 1,
-          mediaType: ['image'],
-          sourceType: [r.tapIndex === 1 ? 'camera' : 'album'],
-          success: (res) => {
-            const f = res.tempFiles && res.tempFiles[0];
-            if (f) this.prepareImage(f);
-          },
-          fail: () => {}
-        });
-      },
-      fail: () => {}
+    return new Promise((resolve) => {
+      wx.showActionSheet({
+        itemList: items,
+        success: (r) => {
+          if (r.tapIndex === 2) { this.chooseChatFile(); resolve(); return; }
+          if (!wx.chooseMedia) { this.$toast(i18n.t('attach.unavailable'), 'warn'); resolve(); return; }
+          wx.chooseMedia({
+            count: 1,
+            mediaType: ['image'],
+            sourceType: [r.tapIndex === 1 ? 'camera' : 'album'],
+            success: (res) => {
+              const f = res.tempFiles && res.tempFiles[0];
+              if (!f) { resolve(); return; }
+              this.prepareImage(f).then(resolve, resolve);
+            },
+            fail: () => resolve()
+          });
+        },
+        fail: () => resolve()
+      });
     });
   },
 
-  // 选中的图片：检查大小与格式，读出 base64 作为本次请求的图片内容
-  prepareImage(f) {
-    const path = f.tempFilePath || f.path || '';
-    if (f.size > A.MAX_IMAGE) { this.$toast(i18n.t('attach.imageLarge'), 'warn'); return; }
-    const mime = A.imageMime(path) || A.imageMime(f.name || '');
+  // 选中的图片：超过 2 MB 先自动压缩/缩放（拍照原图通常超过 2 MB），再检查格式并读出 base64
+  async prepareImage(f) {
+    const orig = f.tempFilePath || f.path || '';
+    if (!orig) return;
+    const res = await imageCompress.compressToLimit(wx, orig, f.size, A.MAX_IMAGE);
+    if (res.size > A.MAX_IMAGE) { this.$toast(i18n.t('attach.imageLarge'), 'warn'); return; }
+    const mime = A.imageMime(res.path) || (res.compressed ? 'image/jpeg' : A.imageMime(f.name || ''));
     if (!mime) { this.$toast(i18n.t('attach.imageFormat'), 'warn'); return; }
     const fs = wx.getFileSystemManager && wx.getFileSystemManager();
     if (!fs || !fs.readFile) { this.$toast(i18n.t('attach.readFailed'), 'error'); return; }
-    fs.readFile({
-      filePath: path,
-      encoding: 'base64',
-      success: (data) => {
-        const b64 = data && data.data !== undefined ? data.data : data;
-        this.attachment = { kind: 'image', name: A.baseName(path), sourcePath: path, mime, data: 'data:' + mime + ';base64,' + b64 };
-        this.setData({ attachmentName: this.attachmentLabel() });
-      },
-      fail: () => this.$toast(i18n.t('attach.readFailed'), 'error')
+    await new Promise((resolve) => {
+      fs.readFile({
+        filePath: res.path,
+        encoding: 'base64',
+        success: (data) => {
+          const b64 = data && data.data !== undefined ? data.data : data;
+          this.attachment = { kind: 'image', name: A.baseName(orig), sourcePath: res.path, mime, data: 'data:' + mime + ';base64,' + b64 };
+          this.setData({ attachmentName: this.attachmentLabel() });
+          resolve();
+        },
+        fail: () => { this.$toast(i18n.t('attach.readFailed'), 'error'); resolve(); }
+      });
     });
   },
 
@@ -293,7 +302,7 @@ createPage({
         this.attachment = { kind: 'text', name: f.name, data: text };
         this.setData({ attachmentName: this.attachmentLabel() });
       } catch (e) {
-        this.$toast(i18n.t('attach.docFailed'), 'error', 3500);
+        this.$toast(i18n.t(e && e.code === 'E_DOC_DEPLOY' ? 'attach.docDeployFailed' : 'attach.docFailed'), 'error', 4000);
       } finally {
         this.$loading(false);
       }

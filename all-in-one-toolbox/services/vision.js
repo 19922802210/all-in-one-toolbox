@@ -1,4 +1,5 @@
 // 拍照识字 / 拍照翻译：选图、读取 base64、拼提示词。纯逻辑集中在 Node 可测的部分，页面只做交互。
+const { compressToLimit } = require('../utils/image-compress');
 const MAX_IMAGE = 2 * 1024 * 1024;
 const MAX_SIDE_NOTE = '图片超过 2 MB';
 
@@ -69,7 +70,12 @@ function pickImage(w, sourceType = 'album') {
     const done = (res) => {
       const f = res && res.tempFiles && res.tempFiles[0];
       if (!f) return reject(Object.assign(new Error('no file'), { code: 'E_CANCEL' }));
-      resolve({ path: f.tempFilePath || f.path, size: Number(f.size) || 0 });
+      const p = f.tempFilePath || f.path;
+      // 拍照原图通常超过 2 MB：先自动压缩/缩放，压完仍超限才交给 readDataUrl 报 E_IMAGE_LARGE
+      compressToLimit(w, p, f.size, MAX_IMAGE).then(
+        (out) => resolve({ path: out.path, size: out.size, compressed: out.compressed }),
+        () => resolve({ path: p, size: Number(f.size) || 0, compressed: false })
+      );
     };
     const fail = (e) => {
       const msg = String((e && e.errMsg) || '');

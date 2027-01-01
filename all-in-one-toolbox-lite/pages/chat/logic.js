@@ -255,8 +255,7 @@ function resultToPatch(res) {
 
 // 发起一次生成。result 永远 resolve（失败时带 error），页面据此更新气泡
 function generateReply({ ai, model, systemPrompt, history, userText, userContent, rounds = ROUNDS, temperature, onText, onDegrade, onModelReplaced, idleMs }) {
-  const messages = buildMessages({ systemPrompt, history, userText, rounds });
-  if (userContent && messages.length) messages[messages.length - 1].content = userContent;
+  const messages = buildMessages({ systemPrompt, history, userText, userContent, rounds });
   let task;
   try {
     const opts = { model, messages, temperature, onText, onDegrade, onModelReplaced };

@@ -18,7 +18,7 @@ test('图片附件：选择图片、读取 base64、发送给多模态模型并�
     log.actionSheetIndex = 0; // 选择图片
     log.chooseMediaFiles = [{ tempFilePath: 'wxfile://tmp/photo.jpg', size: 1024 }];
     log.readData = 'YWJj';
-    inst.onAttachment();
+    await inst.onAttachment();
     assert.deepStrictEqual(log.actionSheetItems, ['选择图片', '拍照', '选择文件']);
     assert.strictEqual(inst.attachment.kind, 'image');
     assert.strictEqual(inst.attachment.mime, 'image/jpeg');
@@ -56,7 +56,7 @@ test('图片附件：模型不支持图片时拦截并提示切换；切到混�
     log.actionSheetIndex = 1; // 拍照
     log.chooseMediaFiles = [{ tempFilePath: 'wxfile://tmp/shot.png', size: 2048 }];
     log.readData = 'YWJj';
-    inst.onAttachment();
+    await inst.onAttachment();
     assert.strictEqual(inst.attachment.mime, 'image/png');
     await send(inst, '看图');
     assert.ok(log.toasts.some((t) => /混元 4/.test(t)));
@@ -69,15 +69,15 @@ test('图片附件：模型不支持图片时拦截并提示切换；切到混�
   } finally { cleanup(); }
 });
 
-test('图片附件：超过 2 MB、格式不支持、读取失败都给出提示', () => {
+test('图片附件：超过 2 MB、格式不支持、读取失败都给出提示', async () => {
   const { inst, log } = boot();
   try {
-    inst.prepareImage({ tempFilePath: 'wxfile://tmp/big.jpg', size: 3 * 1024 * 1024 });
+    await inst.prepareImage({ tempFilePath: 'wxfile://tmp/big.jpg', size: 3 * 1024 * 1024 });
     assert.ok(log.toasts.some((t) => /2 MB/.test(t)));
-    inst.prepareImage({ tempFilePath: 'wxfile://tmp/photo.heic', size: 100 });
+    await inst.prepareImage({ tempFilePath: 'wxfile://tmp/photo.heic', size: 100 });
     assert.ok(log.toasts.some((t) => /JPG/.test(t)));
     log.readError = true;
-    inst.prepareImage({ tempFilePath: 'wxfile://tmp/photo.webp', size: 100 });
+    await inst.prepareImage({ tempFilePath: 'wxfile://tmp/photo.webp', size: 100 });
     assert.ok(log.toasts.some((t) => /读取失败/.test(t)));
     assert.strictEqual(inst.attachment, null);
   } finally { cleanup(); }
@@ -90,7 +90,7 @@ test('图片消息：点缩略图预览并保存到相册；拒绝授权引导�
     log.actionSheetIndex = 0;
     log.chooseMediaFiles = [{ tempFilePath: 'wxfile://tmp/photo.jpg', size: 1024 }];
     log.readData = 'YWJj';
-    inst.onAttachment();
+    await inst.onAttachment();
     await send(inst, '看图');
     const user = inst.data.messages[0];
     await tap(inst, 'onTapImage', { id: user.id });
@@ -141,7 +141,7 @@ test('删除图片消息和新对话都会清理 chatimg_* 缓存文件', async 
     log.actionSheetIndex = 0;
     log.chooseMediaFiles = [{ tempFilePath: 'wxfile://tmp/photo.jpg', size: 1024 }];
     log.readData = 'YWJj';
-    inst.onAttachment();
+    await inst.onAttachment();
     await send(inst, '第一张');
     const firstPath = inst.data.messages[0].imagePath;
     log.confirm = true;
@@ -149,7 +149,7 @@ test('删除图片消息和新对话都会清理 chatimg_* 缓存文件', async 
     assert.deepStrictEqual(log.removedFiles, [firstPath]);
     assert.strictEqual(storage.getMessages().length, 1);
 
-    inst.onAttachment();
+    await inst.onAttachment();
     await send(inst, '第二张');
     const secondPath = inst.data.messages.find((m) => m.role === 'user').imagePath;
     assert.ok(secondPath);
@@ -174,7 +174,7 @@ test('文档附件：确认后上传到云开发解析、客户端删除云端�
     };
     let forwarded = 0;
     global.wx.shareFileMessage = () => { forwarded += 1; };
-    inst.onAttachment();
+    await inst.onAttachment();
     assert.strictEqual(log.chooseFileType, 'file');
     await new Promise((r) => setTimeout(r, 0));
     assert.strictEqual(log.modal.length, 1);
@@ -206,7 +206,7 @@ test('文档附件：取消确认不上传；解析失败提示；提取超过 6
     log.actionSheetIndex = 2;
     log.chooseFiles = [{ name: 'a.pdf', path: 'wxfile://tmp/a.pdf', size: 100 }];
     log.confirm = false;
-    inst.onAttachment();
+    await inst.onAttachment();
     await new Promise((r) => setTimeout(r, 10));
     assert.strictEqual(log.cloudCalls.length, 0);
     assert.strictEqual(inst.attachment, null);
@@ -233,23 +233,23 @@ test('文件选择：不支持的扩展名弹说明；文本文件直接读取�
   try {
     log.actionSheetIndex = 2;
     log.chooseFiles = [{ name: 'photo.zip', path: 'wxfile://tmp/photo.zip', size: 10 }];
-    inst.onAttachment();
+    await inst.onAttachment();
     assert.strictEqual(log.modal[0].title, '选择文件');
     assert.match(log.modal[0].content, /PDF、DOCX、XLSX/);
 
     log.chooseFiles = [{ name: 'note.txt', path: 'wxfile://tmp/note.txt', size: 10 }];
     log.readData = '你好，文本';
-    inst.onAttachment();
+    await inst.onAttachment();
     assert.strictEqual(inst.attachment.kind, 'text');
     assert.strictEqual(inst.attachment.data, '你好，文本');
 
     log.chooseFiles = [{ name: 'big.txt', path: 'wxfile://tmp/big.txt', size: 70 * 1024 }];
-    inst.onAttachment();
+    await inst.onAttachment();
     assert.ok(log.toasts.some((t) => /64 KB/.test(t)));
 
     log.chooseFiles = [{ name: 'bad.txt', path: 'wxfile://tmp/bad.txt', size: 10 }];
     log.readData = 'abc\ufffd';
-    inst.onAttachment();
+    await inst.onAttachment();
     assert.ok(log.toasts.some((t) => /UTF-8/.test(t)));
   } finally { cleanup(); }
 });

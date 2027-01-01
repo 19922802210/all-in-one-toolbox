@@ -98,7 +98,7 @@ test('design §15 导出形式：Node 里 require 不访问 wx', () => {
   assert.deepStrictEqual(keys('../services/usage'), ['createUsage', 'record', 'reset', 'summary']);
   assert.deepStrictEqual(keys('../utils/storage').filter((k) => ['storage', 'createStorage'].includes(k)), ['createStorage', 'storage']);
   assert.deepStrictEqual(keys('../utils/format'), ['formatDate', 'formatDateTime', 'formatNumber', 'formatSize', 'greeting', 'weekday']);
-  assert.deepStrictEqual(keys('../utils/token'), ['estimateMessages', 'estimateTokens']);
+  assert.deepStrictEqual(keys('../utils/token'), ['contentText', 'estimateMessages', 'estimateTokens']);
   assert.deepStrictEqual(keys('../utils/theme'), ['apply', 'resolve', 'systemTheme']);
   assert.deepStrictEqual(keys('../utils/clipboard'), ['copy']);
   assert.deepStrictEqual(keys('../utils/guard'), ['createLocker', 'throttle']);
