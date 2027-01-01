@@ -5,6 +5,8 @@
   "scripts": {
     "test": "node --test",
     "check": "node scripts/check.js",
+    "acceptance": "node --test && node scripts/check.js && node scripts/verify-import.js --zip",
     "pack": "node scripts/pack.js"
   }
 }
+
