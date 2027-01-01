@@ -46,6 +46,7 @@
           <view class="retry press" wx:if="{{item.error && index === messages.length - 1 && !generating}}" data-id="{{item.id}}" bindtap="onRegen">重试</view>
         </view>
         <view class="acts" wx:if="{{item.role === 'assistant' && !item.streaming && (!item.error || item.content)}}">
+          <view class="act press" wx:if="{{item.content}}" data-id="{{item.id}}" bindtap="onExport"><text>导出</text></view>
           <view class="act press" wx:if="{{item.content}}" data-id="{{item.id}}" bindtap="onCopy"><aio-icon name="copy" size="30" color="text-2" theme="{{theme}}" /><text>复制</text></view>
           <view class="act press" wx:if="{{index === messages.length - 1 && !generating && !item.error}}" data-id="{{item.id}}" bindtap="onRegen"><aio-icon name="refresh" size="30" color="text-2" theme="{{theme}}" /><text>重新生成</text></view>
           <view class="act press" wx:if="{{item.content}}" data-id="{{item.id}}" bindtap="onFav"><aio-icon name="{{item.fav ? 'star-fill' : 'star'}}" size="30" color="{{item.fav ? 'primary' : 'text-2'}}" theme="{{theme}}" /><text>{{item.fav ? '已收藏' : '收藏'}}</text></view>

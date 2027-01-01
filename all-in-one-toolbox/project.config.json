@@ -13,9 +13,23 @@
   },
   "packOptions": {
     "ignore": [
-      { "type": "folder", "value": "test" },
-      { "type": "folder", "value": "scripts" },
-      { "type": "folder", "value": ".kiro" }
+      {
+        "type": "folder",
+        "value": "test"
+      },
+      {
+        "type": "folder",
+        "value": "scripts"
+      },
+      {
+        "type": "folder",
+        "value": ".kiro"
+      },
+      {
+        "type": "folder",
+        "value": "cloudfunctions"
+      }
     ]
-  }
+  },
+  "cloudfunctionRoot": "cloudfunctions/"
 }

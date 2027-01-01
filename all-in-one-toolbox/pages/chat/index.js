@@ -7,6 +7,7 @@ const { PROMPT_PRESETS, CHIPS } = require('../../config/chat-presets');
 const L = require('./logic');
 const A = require('./attachments');
 const imageStore = require('./image-store');
+const documents = require('../../services/documents');
 
 const DRAFT_NAME = 'chat';
 const DRAFT_DELAY = 400;
@@ -401,6 +402,14 @@ createPage({
     wx.chooseMessageFile({ count: 1, type: 'file', success: (res) => {
       const f = res.tempFiles && res.tempFiles[0];
       if (!f) return;
+      if (documents.extOf(f.name)) {
+        wx.showModal({ title: '解析文档', content: '文件将上传至你的云开发环境提取文字，并在解析后尝试删除云端副本。提取内容会随对话发送给模型。', success: async (choice) => {
+          if (!choice.confirm) return;
+          try { this.$loading(true, '正在解析'); const text = await documents.parse(wx, f); this.attachment = {kind:'text', name:f.name, data:text}; this.setData({attachmentName:t.fileReady + f.name}); }
+          catch (_) { this.$toast('文档解析失败，请检查云函数部署、文件格式或重试', 'error', 3500); }
+          finally { this.$loading(false); }
+        }}); return;
+      }
       if (!A.isText(f.name)) { wx.showModal({ title: t.file, content: t.fileUnsupported, showCancel: false }); return; }
       if (f.size > A.MAX_TEXT) return this.$toast(t.textLarge, 'warn');
       wx.getFileSystemManager().readFile({ filePath: f.path, encoding: 'utf8', success: (data) => {
@@ -579,6 +588,24 @@ createPage({
     const m = this.findMessage(e.currentTarget.dataset.id);
     if (!m || !imageStore.owned(wx, m.imagePath)) return;
     wx.previewImage({ current: m.imagePath, urls: [m.imagePath], fail: () => this.$toast('图片已失效或无法打开', 'warn') });
+  },
+
+  onExport(e) {
+    const m = this.findMessage(e.currentTarget.dataset.id);
+    if (!m || m.role !== 'assistant' || !m.content) return;
+    wx.showActionSheet({itemList:['导出 Word', '导出 Excel', '导出 PDF'], success: async (r) => {
+      const ext = ['docx','xlsx','pdf'][r.tapIndex]; if (!ext) return;
+      try {
+        this.$loading(true, '正在生成');
+        const filePath = await documents.exportReply(wx, m.content, ext);
+        this.$loading(false);
+        wx.showActionSheet({itemList:['发送文件', '打开并保存'], success: (choice) => {
+          if (choice.tapIndex === 0 && wx.shareFileMessage) wx.shareFileMessage({filePath, fileName:'reply.' + ext, fail:() => this.$toast('发送取消或失败', 'warn')});
+          else if (choice.tapIndex === 1 && wx.openDocument) wx.openDocument({filePath, fileType:ext, showMenu:true, fail:() => this.$toast('打开失败', 'warn')});
+          else this.$toast('当前微信版本不支持此操作', 'warn');
+        }});
+      } catch (_) { this.$loading(false); this.$toast('导出失败，请检查云函数和字体配置', 'error', 3500); }
+    }});
   },
 
   onCopy(e) {

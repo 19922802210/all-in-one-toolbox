@@ -15,7 +15,7 @@ const zlib = require('zlib');
 
 const projectDir = path.resolve(__dirname, '..');
 const NAME = path.basename(projectDir);
-const EXCLUDE_TOP = new Set(['project.private.config.json', 'config.js', 'test', 'scripts', '.kiro', 'package.json', 'package-lock.json', '进度.md']);
+const EXCLUDE_TOP = new Set(['project.private.config.json', 'config.js', 'test', 'scripts', 'cloudfunctions', '.kiro', 'package.json', 'package-lock.json', '进度.md']);
 const EXCLUDE_ANY = new Set(['.git', 'node_modules', '.DS_Store', 'Thumbs.db']);
 const EXCLUDE_SUFFIX = ['.log', '.zip'];
 

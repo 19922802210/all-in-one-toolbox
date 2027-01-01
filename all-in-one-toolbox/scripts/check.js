@@ -112,7 +112,7 @@ function readJson(file) {
 
 function isSourceFile(root, file) {
   const r = rel(root, file);
-  return SOURCE_EXT.has(path.extname(file)) && !THIRD_PARTY.has(r);
+  return SOURCE_EXT.has(path.extname(file)) && path.basename(file) !== 'package-lock.json' && !THIRD_PARTY.has(r);
 }
 
 function sourceFiles(root) {
@@ -340,3 +340,4 @@ function main() {
 if (require.main === module) main();
 
 module.exports = { runChecks, parseWxml, definesMember };
+
