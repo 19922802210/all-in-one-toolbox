@@ -5,6 +5,7 @@ const ai = require('../../services/ai');
 const { getModel, resolveModel } = require('../../config/models');
 const { PROMPT_PRESETS, CHIPS } = require('../../config/chat-presets');
 const L = require('./logic');
+const A = require('./attachments');
 
 const DRAFT_NAME = 'chat';
 const DRAFT_DELAY = 400;
@@ -41,10 +42,14 @@ createPage({
     tempText: '0.7',
     chips: CHIPS,
     emojiOpen: false,
-    emojis: ['😀', '😄', '😊', '🙂', '😍', '🥰', '😎', '🤔', '😂', '😭', '😅', '😴', '👍', '👏', '🙏', '💪', '❤️', '🎉', '✨', '🌹', '☀️', '🔥', '✅', '💡']
+    emojis: ['😀', '😄', '😊', '🙂', '😍', '🥰', '😎', '🤔', '😂', '😭', '😅', '😴', '👍', '👏', '🙏', '💪', '❤️', '🎉', '✨', '🌹', '☀️', '🔥', '✅', '💡'],
+    attachmentName: '',
+    attachmentText: A.labels('zh')
   },
 
   onLoad() {
+    this.attachment = null;
+    this.setData({ attachmentText: A.labels(A.language(wx)) });
     this.list = []; // 当前会话消息（存储格式），界面用的是 decorate 后的副本
     this.scrollSeq = 0;
     this.init();
@@ -363,19 +368,69 @@ createPage({
     this.setInput(cur.trim() ? `${cur}\n${chip.text}` : chip.text, true);
   },
 
+  onAttachment() {
+    const t = this.data.attachmentText;
+    wx.showActionSheet({ itemList: [t.photo, t.camera, t.video, t.file], success: (r) => {
+      this.onRemoveAttachment();
+      if (r.tapIndex === 3) return this.chooseChatFile();
+      const video = r.tapIndex === 2;
+      if (!wx.chooseMedia) return this.$toast(t.unavailable, 'warn');
+      wx.chooseMedia({ count: 1, mediaType: [video ? 'video' : 'image'], sourceType: [r.tapIndex === 1 ? 'camera' : 'album'], success: (res) => {
+        const f = res.tempFiles && res.tempFiles[0];
+        if (!f) return;
+        if (video) { wx.showModal({ title: t.video, content: t.videoUnsupported, showCancel: false }); return; }
+        if (f.size > A.MAX_IMAGE) return this.$toast(t.imageLarge, 'warn');
+        const path = f.tempFilePath;
+        wx.getFileSystemManager().readFile({ filePath: path, encoding: 'base64', success: (data) => {
+          const mime = A.imageMime(path);
+          if (!mime) return this.$toast(t.imageFormat, 'warn');
+          this.attachment = { kind: 'image', name: path.split('/').pop(), data: 'data:' + mime + ';base64,' + data.data };
+          this.setData({ attachmentName: t.imageReady });
+        }, fail: () => this.$toast(t.readFailed, 'error') });
+      }});
+    }});
+  },
+
+  chooseChatFile() {
+    const t = this.data.attachmentText;
+    if (!wx.chooseMessageFile) return this.$toast(t.unavailable, 'warn');
+    wx.chooseMessageFile({ count: 1, type: 'file', success: (res) => {
+      const f = res.tempFiles && res.tempFiles[0];
+      if (!f) return;
+      if (!A.isText(f.name)) { wx.showModal({ title: t.file, content: t.fileUnsupported, showCancel: false }); return; }
+      if (f.size > A.MAX_TEXT) return this.$toast(t.textLarge, 'warn');
+      wx.getFileSystemManager().readFile({ filePath: f.path, encoding: 'utf8', success: (data) => {
+        if (String(data.data).indexOf('\ufffd') >= 0 || String(data.data).indexOf('\0') >= 0) return this.$toast(t.encoding, 'warn');
+        this.attachment = { kind: 'text', name: f.name, data: String(data.data) };
+        this.setData({ attachmentName: t.fileReady + f.name });
+      }, fail: () => this.$toast(t.readFailed, 'error') });
+    }});
+  },
+
+  onRemoveAttachment() { this.attachment = null; this.setData({ attachmentName: '' }); },
+  onEmoji() {
+    wx.showActionSheet({ itemList: A.EMOJI, success: (r) => {
+      if (A.EMOJI[r.tapIndex]) this.setInput(this.data.input + A.EMOJI[r.tapIndex], true);
+    }});
+  },
+
   // ---------- 发送与生成 ----------
 
   onSend() {
     const text = this.data.input;
     if (!L.canSend(text, this.data.generating)) return undefined; // 空内容或正在生成：忽略
     return this.$lock('send', async () => {
+      const attachment = this.attachment;
+      if (attachment && attachment.kind === 'image' && !A.supportsImage(this.data.model)) { this.$toast(this.data.attachmentText.imageModel, 'warn'); return; }
       const sid = this.ensureSession(text);
       if (!sid) return;
-      const userMsg = L.createMessage('user', text.trim());
+      const composed = A.compose(text.trim(), attachment);
+      const userMsg = L.createMessage('user', composed.stored);
+      this.onRemoveAttachment();
       this.setInput('', false);
       clearTimeout(this.draftTimer);
       storage.setDraft(DRAFT_NAME, '');
-      await this.generate(sid, this.list, userMsg);
+      await this.generate(sid, this.list, userMsg, composed.content);
     });
   },
 
@@ -404,18 +459,19 @@ createPage({
     const id = e.currentTarget.dataset.id;
     const r = L.trimForRegenerate(this.list, id);
     if (!r || id !== this.streamingId()) return undefined; // 只有最后一条助手回复能重新生成
+    if (A.hasImageMarker(r.userMsg.content)) { this.$toast(this.data.attachmentText.imageRetry, 'warn'); return undefined; }
     return this.$lock('send', async () => {
       await this.generate(this.data.currentId, r.history, r.userMsg);
     });
   },
 
-  generate(sid, history, userMsg) {
-    const p = this.runGenerate(sid, history, userMsg);
+  generate(sid, history, userMsg, userContent) {
+    const p = this.runGenerate(sid, history, userMsg, userContent);
     this.genPromise = p;
     return p;
   },
 
-  async runGenerate(sid, history, userMsg) {
+  async runGenerate(sid, history, userMsg, userContent) {
     const placeholder = L.createMessage('assistant', '', { model: this.data.model });
     const base = history.concat(userMsg, placeholder);
     const idx = base.length - 1;
@@ -436,6 +492,7 @@ createPage({
       systemPrompt: L.systemPromptText(this.data.promptId, settings.customPrompts),
       history,
       userText: userMsg.content,
+      userContent,
       rounds: L.clampRounds(settings.rounds),
       temperature: L.clampTemperature(settings.temperature),
       idleMs: this.streamIdleMs, // 默认 30 秒；测试里可调小
@@ -689,4 +746,5 @@ createPage({
 
   noop() {}
 });
+
 
