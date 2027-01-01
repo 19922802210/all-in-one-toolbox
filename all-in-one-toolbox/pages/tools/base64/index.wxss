@@ -1,2 +1,6 @@
 /* base64 */
 @import "../tools.wxss";
+
+/* Two columns leave room for the longer URL-safe label on small screens. */
+.acts { flex-wrap: wrap; gap: 16rpx; }
+.acts .btn, .acts .btn:last-child { flex: 1 1 calc(50% - 8rpx); min-width: 0; margin: 0; padding: 0 12rpx; white-space: normal; line-height: 1.3; }
