@@ -23,3 +23,20 @@ PDF 需要系统安装 `pdftotext`；扫描件/图片 PDF 需要另行 OCR。DOC
 
 PDF extraction requires `pdftotext`; scanned PDFs need separate OCR. Convert legacy DOC to DOCX with trusted software first. DOCX extraction covers body paragraphs; XLSX extraction covers cell values (cached values for formulas), not full fidelity, charts or comments. Input and expanded data are limited to 20 MiB, output to 64 KiB; exceeding a limit fails rather than silently truncating. Review the result and privacy implications before sending.
 
+
+## 离线导出回复 / Offline export
+
+小程序里点击回复的「复制」，在可信电脑上粘贴到 UTF-8 文本文件 `reply.txt`；在仓库的 `all-in-one-toolbox` 目录安装本地依赖后运行：
+
+```sh
+python -m pip install -r scripts/requirements-documents.txt
+python scripts/export-document.py reply.txt reply.docx
+python scripts/export-document.py reply.txt reply.xlsx
+python scripts/export-document.py reply.txt reply.pdf
+```
+
+生成后可在电脑保存或通过微信手动发送。脚本不上传，也不会覆盖已有文件。Excel 每行写入 A 列，所有内容按纯文本保存，公式不会执行；单行最多 32767 字符。Word 和 PDF 保留纯文本及换行，不还原 Markdown 排版、表格或图片。PDF 使用 CJK 字体映射，少数表情和特殊字符可能无法显示。输入上限为 64 KiB。
+
+完整验收需要 Python、上述三个包以及 PATH 中的 `pdftotext`（Poppler）；缺依赖会明确失败，不跳过文档测试。小程序内直接导出 DOCX/XLSX/PDF、直接读取 PDF/Office 和自动发送仍未实现；上述是可运行的电脑端降级流程。
+
+Copy a reply into a UTF-8 text file on a trusted computer and run the commands above. Files stay local and existing files are never overwritten. DOCX/PDF are plain text, and XLSX places each line as a literal string in column A. PDF may not render emoji or rare glyphs. Direct in-app document parsing and export are not implemented.
