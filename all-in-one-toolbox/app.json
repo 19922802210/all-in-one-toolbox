@@ -26,9 +26,9 @@
   ],
   "window": {
     "navigationBarTitleText": "综合工具箱",
-    "navigationBarBackgroundColor": "#FFF7EE",
+    "navigationBarBackgroundColor": "#F5F6F8",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#FFF7EE",
+    "backgroundColor": "#F5F6F8",
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
@@ -59,3 +59,4 @@
   "lazyCodeLoading": "requiredComponents",
   "sitemapLocation": "sitemap.json"
 }
+
