@@ -1,6 +1,6 @@
 @import "./styles/theme.wxss";
 
-page { background: #FFF7EE; font-size: 30rpx; line-height: 1.6; --t-fast: 120ms; --t-base: 220ms; --ease: cubic-bezier(.2,.8,.2,1); }
+page { background: #F5F6F8; font-size: 30rpx; line-height: 1.6; --t-fast: 120ms; --t-base: 220ms; --ease: cubic-bezier(.2,.8,.2,1); }
 view, text, input, textarea, button, scroll-view { box-sizing: border-box; }
 
 .page { min-height: 100vh; background: var(--bg); color: var(--text); transition: background-color var(--t-base), color var(--t-base); }
@@ -31,3 +31,4 @@ input.field { height: 88rpx; }
 .press:active { transform: scale(.96); opacity: .9; }
 
 @keyframes pageIn { from { opacity: 0; transform: translateY(16rpx); } to { opacity: 1; transform: none; } }
+
