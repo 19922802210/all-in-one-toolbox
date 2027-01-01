@@ -55,3 +55,9 @@
 .field { margin-top: 12rpx; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes up { from { transform: translateY(100%); } }
+
+
+.emoji-toggle { display: flex; align-items: center; justify-content: center; width: 70rpx; height: 88rpx; padding: 0; margin: 0 12rpx 0 0; background: var(--card); color: var(--text); font-size: 42rpx; border-radius: 20rpx; }
+.emoji-toggle::after { border: none; }
+.emoji-grid { display: flex; flex-wrap: wrap; max-height: 300rpx; overflow-y: auto; background: var(--card); border-radius: 20rpx; }
+.emoji-cell { width: 12.5%; height: 68rpx; display: flex; justify-content: center; align-items: center; font-size: 38rpx; }
