@@ -51,7 +51,11 @@
     </scroll-view>
 
     <!-- 输入栏 -->
+    <view class="emoji-grid" wx:if="{{emojiOpen}}">
+      <view class="emoji-cell" wx:for="{{emojis}}" wx:key="*this" data-emoji="{{item}}" bindtap="onPickEmoji">{{item}}</view>
+    </view>
     <view class="input-bar">
+      <button class="emoji-toggle" aria-label="表情" bindtap="onToggleEmoji">☺</button>
       <textarea class="input" style="height:{{inputH}}rpx" value="{{input}}" placeholder="问点什么…" placeholder-class="ph" maxlength="4000" auto-height="{{false}}" show-confirm-bar="{{false}}" cursor-spacing="24" focus="{{focus}}" disable-default-padding bindinput="onInput" bindlinechange="onLineChange" bindblur="onInputBlur" />
       <view class="send stop press" wx:if="{{generating}}" bindtap="onStop"><aio-icon name="stop" size="40" color="on-primary" theme="{{theme}}" /></view>
       <view class="send press {{canSend && !locks.send ? '' : 'off'}}" wx:else bindtap="onSend"><aio-icon name="send" size="40" color="on-primary" theme="{{theme}}" /></view>
@@ -118,3 +122,4 @@
   <aio-menu id="aio-menu" />
   <aio-loading id="aio-loading" mode="overlay" theme="{{theme}}" />
 </view>
+
