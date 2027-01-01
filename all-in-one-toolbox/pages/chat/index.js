@@ -39,7 +39,9 @@ createPage({
     rounds: 6,
     tempInt: 7,
     tempText: '0.7',
-    chips: CHIPS
+    chips: CHIPS,
+    emojiOpen: false,
+    emojis: ['😀', '😄', '😊', '🙂', '😍', '🥰', '😎', '🤔', '😂', '😭', '😅', '😴', '👍', '👏', '🙏', '💪', '❤️', '🎉', '✨', '🌹', '☀️', '🔥', '✅', '💡']
   },
 
   onLoad() {
@@ -339,6 +341,19 @@ createPage({
   flushDraft() {
     clearTimeout(this.draftTimer);
     storage.setDraft(DRAFT_NAME, this.data.input);
+  },
+
+  onToggleEmoji() {
+    this.setData({ emojiOpen: !this.data.emojiOpen, focus: false });
+    if (wx.hideKeyboard) wx.hideKeyboard();
+  },
+
+  onPickEmoji(e) {
+    const emoji = e.currentTarget.dataset.emoji;
+    if (!this.data.emojis.includes(emoji)) return;
+    const text = this.data.input + emoji;
+    if (text.length > 4000) { this.$toast('输入内容不能超过 4000 字', 'warn'); return; }
+    this.setInput(text, false);
   },
 
   onChip(e) {
@@ -674,3 +689,4 @@ createPage({
 
   noop() {}
 });
+
