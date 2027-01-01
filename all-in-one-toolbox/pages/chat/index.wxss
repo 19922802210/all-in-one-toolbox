@@ -65,3 +65,5 @@
 .attachment { padding: 12rpx 16rpx; font-size: 24rpx; color: var(--text-2); background: var(--bg-2); border-radius: 16rpx; overflow-wrap: anywhere; }
 .remove-attachment { color: var(--primary-2); margin-left: 16rpx; }
 
+
+.message-image { display: block; width: 240rpx; height: 240rpx; max-width: 60vw; border-radius: 16rpx; margin-bottom: 10rpx; }

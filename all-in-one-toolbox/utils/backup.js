@@ -10,7 +10,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 function buildBackup(storage, { appVersion = '1.0.0', now = Date.now() } = {}) {
   const sessions = storage.listSessions();
   const messages = {};
-  sessions.forEach((s) => { messages[s.id] = storage.getMessages(s.id); });
+  sessions.forEach((s) => { messages[s.id] = storage.getMessages(s.id).map((m) => { const copy = Object.assign({}, m); delete copy.imagePath; return copy; }); });
   const drafts = {};
   storage.allKeys().filter((k) => k.startsWith('draft:')).forEach((k) => { drafts[k.slice(6)] = storage.get(k, null); });
   const gallery = storage.listGallery().map((g) => {
@@ -327,3 +327,4 @@ function readFromChosenFile() {
 }
 
 module.exports = { buildBackup, validateBackup, applyBackup, recoverImport, exportToFile, readFromChosenFile };
+

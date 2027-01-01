@@ -29,7 +29,10 @@
     <scroll-view class="msgs" scroll-y scroll-top="{{scrollTop}}" wx:else>
       <view class="msg {{item.role}}" wx:for="{{messages}}" wx:key="id">
         <view class="bubble {{item.role}}" data-id="{{item.id}}" bindlongpress="onLongPress">
-          <text class="user-text" wx:if="{{item.role === 'user'}}" user-select>{{item.content}}</text>
+          <block wx:if="{{item.role === 'user'}}">
+            <image wx:if="{{item.imagePath}}" class="message-image" src="{{item.imagePath}}" mode="aspectFill" data-id="{{item.id}}" catchtap="onPreviewImage" />
+            <text class="user-text" user-select>{{item.content}}</text>
+          </block>
           <block wx:else>
             <aio-markdown wx:if="{{item.content}}" content="{{item.content}}" streaming="{{item.streaming}}" theme="{{theme}}" bindcopycode="onCopyCode" bindtaplink="onTapLink" />
             <view class="thinking" wx:elif="{{item.streaming}}">思考中…</view>

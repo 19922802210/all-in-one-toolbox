@@ -41,7 +41,7 @@ function trimMessages(list, max = MAX_MESSAGES) {
 // 只保留需要持久化的字段（界面用的 fav、streaming 等不入库）
 function toStored(msg) {
   const out = { id: msg.id, role: msg.role, content: msg.content, ts: msg.ts };
-  ['model', 'degraded', 'stopped', 'interrupted', 'error'].forEach((k) => {
+  ['model', 'degraded', 'stopped', 'interrupted', 'error', 'imagePath'].forEach((k) => {
     if (msg[k]) out[k] = msg[k];
   });
   return out;

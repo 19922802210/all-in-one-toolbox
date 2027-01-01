@@ -6,6 +6,7 @@ const { getModel, resolveModel } = require('../../config/models');
 const { PROMPT_PRESETS, CHIPS } = require('../../config/chat-presets');
 const L = require('./logic');
 const A = require('./attachments');
+const imageStore = require('./image-store');
 
 const DRAFT_NAME = 'chat';
 const DRAFT_DELAY = 400;
@@ -49,6 +50,7 @@ createPage({
 
   onLoad() {
     this.attachment = null;
+    imageStore.cleanup(wx, storage).catch(() => {});
     this.setData({ attachmentText: A.labels(A.language(wx)) });
     this.list = []; // 当前会话消息（存储格式），界面用的是 decorate 后的副本
     this.scrollSeq = 0;
@@ -301,15 +303,18 @@ createPage({
       const ok = await this.$confirm({ title: '删除会话', content: '会话里的所有消息会一起删除，无法恢复。', confirmText: '删除', danger: true });
       if (!ok) return;
       if (id === this.data.currentId) await this.stopAndWait();
+      const imagePaths = [...new Set(storage.getMessages(id).map((m) => m.imagePath).filter(Boolean))];
       const res = storage.deleteSession(id);
       if (!res.ok) {
         this.$toast(res.message || '删除失败', 'error');
         return;
       }
+      const cleanup = await imageStore.cleanup(wx, storage, imagePaths);
+      if (cleanup.failed.length || !cleanup.saved) this.$toast('会话已删除，但部分图片缓存未能清理', 'warn', 3500);
       const next = L.pickAfterDelete(storage.listSessions(), id, this.data.currentId);
       if (id === this.data.currentId) this.loadSession(next);
       else this.refreshSessions();
-      this.$toast('已删除', 'success');
+      if (!cleanup.failed.length && cleanup.saved) this.$toast('已删除', 'success');
     });
   },
 
@@ -371,7 +376,6 @@ createPage({
   onAttachment() {
     const t = this.data.attachmentText;
     wx.showActionSheet({ itemList: [t.photo, t.camera, t.video, t.file], success: (r) => {
-      this.onRemoveAttachment();
       if (r.tapIndex === 3) return this.chooseChatFile();
       const video = r.tapIndex === 2;
       if (!wx.chooseMedia) return this.$toast(t.unavailable, 'warn');
@@ -384,7 +388,7 @@ createPage({
         wx.getFileSystemManager().readFile({ filePath: path, encoding: 'base64', success: (data) => {
           const mime = A.imageMime(path);
           if (!mime) return this.$toast(t.imageFormat, 'warn');
-          this.attachment = { kind: 'image', name: path.split('/').pop(), data: 'data:' + mime + ';base64,' + data.data };
+          this.attachment = { kind: 'image', name: path.split('/').pop(), sourcePath: path, mime, data: 'data:' + mime + ';base64,' + data.data };
           this.setData({ attachmentName: t.imageReady });
         }, fail: () => this.$toast(t.readFailed, 'error') });
       }});
@@ -425,7 +429,12 @@ createPage({
       const sid = this.ensureSession(text);
       if (!sid) return;
       const composed = A.compose(text.trim(), attachment);
-      const userMsg = L.createMessage('user', composed.stored);
+      let imagePath = '';
+      if (attachment && attachment.kind === 'image') {
+        try { imagePath = await imageStore.save(wx, attachment.sourcePath, attachment.mime); }
+        catch (_) { this.$toast('图片保存失败，请重试', 'error'); return; }
+      }
+      const userMsg = L.createMessage('user', composed.stored, imagePath ? { imagePath } : undefined);
       this.onRemoveAttachment();
       this.setInput('', false);
       clearTimeout(this.draftTimer);
@@ -478,7 +487,13 @@ createPage({
     this.list = base;
     this.setData({ generating: true, canSend: false });
     this.renderMessages(placeholder.id);
-    this.persist(sid, history.concat(userMsg));
+    if (!this.persist(sid, history.concat(userMsg))) {
+      if (userMsg.imagePath) await imageStore.cleanup(wx, storage, [userMsg.imagePath]);
+      this.list = history;
+      this.setData({ generating: false, canSend: L.canSend(this.data.input, false) });
+      this.renderMessages();
+      return;
+    }
 
     // 已下线的模型换回默认模型并提示
     const picked = resolveModel(this.data.model);
@@ -539,14 +554,15 @@ createPage({
     const res = storage.saveMessages(sid, kept.map(L.toStored));
     if (!res.ok) {
       // 会话已在别处被删除（清空历史、导入备份）：不再写回，也不打扰用户
-      if (res.code === 'E_NOT_FOUND') return;
+      if (res.code === 'E_NOT_FOUND') return false;
       if (!this._dead) this.$toast(res.code === 'E_STORAGE' ? '存储空间不足，这条消息没能保存，请到「设置」清理历史或画廊' : res.message || '保存失败', 'error', 3500);
-      return;
+      return false;
     }
     if (trimmed || res.trimmed) {
       this.list = kept;
       if (!this._dead) this.$toast('消息超过 200 条，已丢弃最旧的', 'info');
     }
+    return true;
   },
 
   onStop() {
@@ -557,6 +573,12 @@ createPage({
 
   findMessage(id) {
     return this.list.find((m) => m.id === id);
+  },
+
+  onPreviewImage(e) {
+    const m = this.findMessage(e.currentTarget.dataset.id);
+    if (!m || !imageStore.owned(wx, m.imagePath)) return;
+    wx.previewImage({ current: m.imagePath, urls: [m.imagePath], fail: () => this.$toast('图片已失效或无法打开', 'warn') });
   },
 
   onCopy(e) {
@@ -612,8 +634,13 @@ createPage({
     return this.$lock('delete', async () => {
       const ok = await this.$confirm({ title: '删除消息', content: '这条消息会从本会话中删除。', confirmText: '删除', danger: true });
       if (!ok) return;
-      this.list = L.removeMessage(this.list, m.id);
-      this.persist(this.data.currentId, this.list);
+      const next = L.removeMessage(this.list, m.id);
+      if (!this.persist(this.data.currentId, next)) return;
+      this.list = next;
+      if (m.imagePath) {
+        const cleanup = await imageStore.cleanup(wx, storage, [m.imagePath]);
+        if (cleanup.failed.length || !cleanup.saved) this.$toast('图片缓存未能清理', 'warn');
+      }
       this.renderMessages();
     });
   },

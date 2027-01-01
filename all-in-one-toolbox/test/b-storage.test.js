@@ -90,3 +90,18 @@ test('收藏满 300 返回 E_LIMIT', () => {
   for (let i = 0; i < 300; i++) assert.ok(storage.addFav({ type: 'reply', content: 'c' + i }).ok);
   assert.strictEqual(storage.addFav({ type: 'reply', content: 'more' }).code, 'E_LIMIT');
 });
+
+
+test('损坏的页面初始化列表和自定义提示词回退为空，避免页面初始化异常', () => {
+  const { storage } = memory();
+  storage.set('sessions', { corrupt: true });
+  storage.set('gallery', 'corrupt');
+  storage.set('favs', [null]);
+  storage.set('recent', 'corrupt');
+  storage.set('settings', { customPrompts: [null, { id: 'x', text: 'ok' }] });
+  assert.deepStrictEqual(storage.listSessions(), []);
+  assert.deepStrictEqual(storage.listGallery(), []);
+  assert.deepStrictEqual(storage.listFavs(), []);
+  assert.deepStrictEqual(storage.listRecent(), []);
+  assert.strictEqual(storage.getSettings().customPrompts.length, 1);
+});
