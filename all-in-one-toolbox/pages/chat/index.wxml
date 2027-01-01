@@ -50,8 +50,11 @@
       </view>
     </scroll-view>
 
+    <view class="attachment" wx:if="{{attachmentName}}">{{attachmentName}} <text class="remove-attachment" bindtap="onRemoveAttachment">{{attachmentText.remove}}</text></view>
     <!-- 输入栏 -->
     <view class="input-bar">
+      <view class="attach-button press" bindtap="onAttachment" aria-label="{{attachmentText.add}}">＋</view>
+      <view class="attach-button press" bindtap="onEmoji" aria-label="{{attachmentText.emoji}}">☺</view>
       <textarea class="input" style="height:{{inputH}}rpx" value="{{input}}" placeholder="问点什么…" placeholder-class="ph" maxlength="4000" auto-height="{{false}}" show-confirm-bar="{{false}}" cursor-spacing="24" focus="{{focus}}" disable-default-padding bindinput="onInput" bindlinechange="onLineChange" bindblur="onInputBlur" />
       <view class="send stop press" wx:if="{{generating}}" bindtap="onStop"><aio-icon name="stop" size="40" color="on-primary" theme="{{theme}}" /></view>
       <view class="send press {{canSend && !locks.send ? '' : 'off'}}" wx:else bindtap="onSend"><aio-icon name="send" size="40" color="on-primary" theme="{{theme}}" /></view>
@@ -104,11 +107,11 @@
         <view class="hint" wx:else>已有 5 个自定义提示词，删掉一个才能再加。</view>
 
         <view class="group">上下文轮数：{{rounds}} 轮</view>
-        <slider min="1" max="20" step="1" value="{{rounds}}" activeColor="#FF7A1A" backgroundColor="{{theme === 'dark' ? '#3A2F27' : '#F1E2D2'}}" block-size="20" bindchanging="onRoundsChanging" bindchange="onRoundsChange" />
+        <slider min="1" max="20" step="1" value="{{rounds}}" activeColor="{{theme === 'dark' ? '#FF8A33' : '#3B5CCC'}}" backgroundColor="{{theme === 'dark' ? '#3A2F27' : '#DFE2E7'}}" block-size="20" bindchanging="onRoundsChanging" bindchange="onRoundsChange" />
         <view class="hint">每次请求只带最近这么多轮问答，越多越耗额度。</view>
 
         <view class="group">温度：{{tempText}}</view>
-        <slider min="0" max="10" step="1" value="{{tempInt}}" activeColor="#FF7A1A" backgroundColor="{{theme === 'dark' ? '#3A2F27' : '#F1E2D2'}}" block-size="20" bindchanging="onTempChanging" bindchange="onTempChange" />
+        <slider min="0" max="10" step="1" value="{{tempInt}}" activeColor="{{theme === 'dark' ? '#FF8A33' : '#3B5CCC'}}" backgroundColor="{{theme === 'dark' ? '#3A2F27' : '#DFE2E7'}}" block-size="20" bindchanging="onTempChanging" bindchange="onTempChange" />
         <view class="hint">越低越稳，越高越发散。个别模型不接受时会自动去掉温度重试。</view>
       </scroll-view>
     </view>
@@ -118,3 +121,4 @@
   <aio-menu id="aio-menu" />
   <aio-loading id="aio-loading" mode="overlay" theme="{{theme}}" />
 </view>
+

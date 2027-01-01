@@ -1,14 +1,14 @@
 /* 两套色板。页面根节点、tabBar 根节点和组件根节点挂 theme-light / theme-dark */
 .theme-light {
-  --bg: #FFF7EE; --bg-2: #FFEFDD; --card: #FFFFFF;
-  --text: #2A2118; --text-2: #6F5F50; --text-3: #A6978A;
-  --primary: #FF7A1A; --primary-2: #E8650B; --primary-soft: #FFE9D3; --on-primary: #2A1500;
-  --border: #F1E2D2; --danger: #E5484D; --success: #2EA36B; --warn: #E9A23B;
-  --code-bg: #2B2520; --code-text: #FBEBDD;
-  --bubble-user: #FF7A1A; --bubble-ai: #FFFFFF;
-  --mask: rgba(42,33,24,.45);
-  --shadow: 0 8rpx 28rpx rgba(255,122,26,.12);
-  --shadow-lg: 0 16rpx 48rpx rgba(120,70,20,.18);
+  --bg: #F5F6F8; --bg-2: #EBEDF0; --card: #FFFFFF;
+  --text: #202124; --text-2: #62666D; --text-3: #8B9098;
+  --primary: #3B5CCC; --primary-2: #304CAB; --primary-soft: #E8ECFA; --on-primary: #FFFFFF;
+  --border: #DFE2E7; --danger: #E5484D; --success: #2EA36B; --warn: #E9A23B;
+  --code-bg: #23262D; --code-text: #F4F5F7;
+  --bubble-user: #3B5CCC; --bubble-ai: #FFFFFF;
+  --mask: rgba(25,30,40,.45);
+  --shadow: 0 8rpx 28rpx rgba(25,30,40,.06);
+  --shadow-lg: 0 16rpx 48rpx rgba(25,30,40,.16);
 }
 .theme-dark {
   --bg: #15110E; --bg-2: #1D1814; --card: #241E19;
@@ -21,3 +21,4 @@
   --shadow: 0 8rpx 28rpx rgba(0,0,0,.45);
   --shadow-lg: 0 16rpx 48rpx rgba(0,0,0,.6);
 }
+

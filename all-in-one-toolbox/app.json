@@ -26,15 +26,15 @@
   ],
   "window": {
     "navigationBarTitleText": "综合工具箱",
-    "navigationBarBackgroundColor": "#FFF7EE",
+    "navigationBarBackgroundColor": "#F5F6F8",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#FFF7EE",
+    "backgroundColor": "#F5F6F8",
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
     "custom": true,
-    "color": "#A6978A",
-    "selectedColor": "#FF7A1A",
+    "color": "#8B9098",
+    "selectedColor": "#3B5CCC",
     "list": [
       { "pagePath": "pages/home/index", "text": "首页" },
       { "pagePath": "pages/chat/index", "text": "对话" },
@@ -59,3 +59,4 @@
   "lazyCodeLoading": "requiredComponents",
   "sitemapLocation": "sitemap.json"
 }
+

@@ -1,5 +1,5 @@
 // 主题解析与应用
-const BG = { light: '#FFF7EE', dark: '#15110E' };
+const BG = { light: '#F5F6F8', dark: '#15110E' };
 
 function resolve(pref, systemTheme) {
   if (pref === 'light' || pref === 'dark') return pref;
@@ -24,3 +24,4 @@ function apply(theme) {
 }
 
 module.exports = { resolve, systemTheme, apply };
+
