@@ -11,7 +11,8 @@
 
 | 项目 | 文件夹 | 类型 | 入口 | 状态 |
 |---|---|---|---|---|
-| 综合工具箱（小程序） | [`all-in-one-toolbox/`](all-in-one-toolbox/) | 微信小程序 | 微信开发者工具导入该文件夹 | 可用；两轮评审已合并（#13、#26）；界面仅中文（自用版），英文界面用开源模板 |
+| 综合工具箱（小程序·精装版） | [`all-in-one-toolbox/`](all-in-one-toolbox/) | 微信小程序 | 微信开发者工具导入该文件夹 | 可用；两轮评审已合并（#13、#26）；在草稿 #54 基础上补齐对话画图、拍照识字、拍照翻译、附件与导出、中英双语与三档主题；私有精装版用 `scripts/export-private.js` 导出 |
+| 综合工具箱（小程序·简洁版） | [`all-in-one-toolbox-lite/`](all-in-one-toolbox-lite/) | 微信小程序 | 微信开发者工具导入该文件夹 | 可用；只有对话 + 生图，支持照片/图片与 Excel/Word/PDF 互发，中英双语与三档主题 |
 | 小程序开源模板 | [`cloudbase-miniapp-ai-starter/`](cloudbase-miniapp-ai-starter/) | 微信小程序模板 | 微信开发者工具导入；未配置时进入演示模式 | 可用；三轮评审已合并（#14、#29、#31）；中英双语界面；未公开、未发 Release |
 | 物业办公工具台 | — | — | — | 已迁至私有仓库，不在本仓库 |
 | Xiaoding Studio 网站 | — | — | — | 已迁至私有仓库，不在本仓库 |
@@ -28,10 +29,12 @@
 ## 各项目怎么用
 
 ### 综合工具箱（小程序）
-- 用途：AI 对话、AI 生图、文案工坊（12 个模板）、11 个本地小工具，以及主题、用量、收藏、备份恢复。
-- 运行：微信开发者工具 → 导入 `all-in-one-toolbox/` → 填自己的 AppID → 预览或上传体验版。详细步骤见 [README](all-in-one-toolbox/README.md)。
-- 测试：在该文件夹运行 `node --test` 和 `node scripts/check.js`。
-- 限制：个人主体只能体验版自用；真机效果未验证；界面仅中文，英文界面见开源模板。英文说明见 [README.en](all-in-one-toolbox/README.en.md)。
+- 用途（精装版 `all-in-one-toolbox/`）：AI 对话（附件图片/文本/PDF/DOCX/XLSX、画图模式、导出、收藏、会话管理）、AI 生图、文案工坊（12 个模板）、工具箱（首页显示单位换算、字数统计、货币换算；8 个旧工具保留页面但隐藏）、拍照识字、拍照翻译，以及中英双语、三档主题、用量、收藏、备份恢复；可选云函数 `cloudfunctions/document-bridge` 做文档解析与导出。
+- 用途（简洁版 `all-in-one-toolbox-lite/`）：只有对话 + 生图，支持照片/图片与 Excel/Word/PDF 互发，生图从对话框调用并回发对话；同样中英双语与三档主题。
+- 运行：微信开发者工具 → 导入对应文件夹 → 填自己的 AppID → 预览或上传体验版。详细步骤见精装版 [README](all-in-one-toolbox/README.md) 与简洁版 README。
+- 私有精装版：在 `all-in-one-toolbox/` 运行 `node scripts/export-private.js <仓库外目录>`，把导出的文件夹推到自己的私有仓库；脚本不读写真实 envId/AppID。
+- 测试：在对应文件夹运行 `node --test`、`node scripts/check.js`、`node scripts/verify-import.js --zip`；精装版文档测试另见 README。
+- 限制：个人主体只能体验版自用；真机效果未验证；简洁版与精装版的云函数都未真实部署，两账号隔离未验证。英文说明见 [README.en](all-in-one-toolbox/README.en.md)。
 
 ### 小程序开源模板（cloudbase-miniapp-ai-starter）
 - 用途：从自用版脱敏而来的 CloudBase AI 小程序模板，中英双语，MIT 许可证。

@@ -3,6 +3,7 @@ const { createPage } = require('../../utils/page');
 const L = require('./logic');
 
 createPage({
+  i18n: ['copy'],
   data: {
     state: 'ready', // ready | empty（模板是内置配置，没有加载过程和读取失败）
     keyword: '',
@@ -12,6 +13,12 @@ createPage({
   },
 
   onLoad() {
+    this.refresh();
+  },
+
+  // 切换语言：分类名和模板文案重算
+  onLangChange() {
+    this.setData({ categories: L.categoryRows(this.data.category) });
     this.refresh();
   },
 
@@ -30,8 +37,10 @@ createPage({
     this.refresh();
   },
 
+  // 分类 chip 的 data-key（新）或 data-name（旧）都接受
   onPickCategory(e) {
-    const category = e.currentTarget.dataset.name;
+    const ds = e.currentTarget.dataset || {};
+    const category = ds.key || ds.name;
     this.setData({ category, categories: L.categoryRows(category) });
     this.refresh();
   },

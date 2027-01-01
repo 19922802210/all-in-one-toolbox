@@ -1,15 +1,19 @@
 // 收藏页纯函数：类型筛选、行整形、菜单
 const { formatDateTime } = require('../../utils/format');
+const { t } = require('../../utils/i18n');
 
 const FILTERS = [
-  { key: 'all', name: '全部' },
-  { key: 'prompt', name: '对话提示词' },
-  { key: 'image-prompt', name: '生图提示词' },
-  { key: 'copy', name: '文案' }
+  { key: 'all', get name() { return t('favorites.filterAll'); } },
+  { key: 'prompt', get name() { return t('favorites.filterPrompt'); } },
+  { key: 'image-prompt', get name() { return t('favorites.filterImage'); } },
+  { key: 'copy', get name() { return t('favorites.filterCopy'); } }
 ];
-const TYPE_NAMES = { prompt: '对话提示词', 'image-prompt': '生图提示词', copy: '文案' };
+const TYPE_KEYS = { prompt: 'favorites.filterPrompt', 'image-prompt': 'favorites.filterImage', copy: 'favorites.filterCopy' };
 // 能带入输入框的类型 → 目标页
-const CARRY = { prompt: { target: 'chat', name: '对话', path: '/pages/chat/index' }, 'image-prompt': { target: 'image', name: '生图', path: '/pages/image/index' } };
+const CARRY = {
+  prompt: { target: 'chat', get name() { return t('favorites.carryChat'); }, path: '/pages/chat/index' },
+  'image-prompt': { target: 'image', get name() { return t('favorites.carryImage'); }, path: '/pages/image/index' }
+};
 
 const filterRows = (current) => FILTERS.map((f) => ({ key: f.key, name: f.name, selected: f.key === current }));
 
@@ -23,17 +27,18 @@ function toRows(favs, type = 'all') {
       title: f.title || String(f.content).slice(0, 20),
       content: f.content,
       preview: String(f.content).replace(/\s+/g, ' ').slice(0, 80),
-      typeName: TYPE_NAMES[f.type] || '其他',
+      typeName: TYPE_KEYS[f.type] ? t(TYPE_KEYS[f.type]) : t('favorites.typeOther'),
       canCarry: !!CARRY[f.type],
       carryName: CARRY[f.type] ? CARRY[f.type].name : '',
+      carryText: CARRY[f.type] ? t('favorites.carry', { name: CARRY[f.type].name }) : '',
       timeText: formatDateTime(f.ts)
     }));
 }
 
 function menuItems(row) {
-  const items = [{ key: 'copy', text: '复制', icon: 'copy' }];
-  if (row.canCarry) items.push({ key: 'carry', text: `带入${row.carryName}`, icon: 'send' });
-  items.push({ key: 'delete', text: '删除', icon: 'trash', danger: true });
+  const items = [{ key: 'copy', text: t('common.copy'), icon: 'copy' }];
+  if (row.canCarry) items.push({ key: 'carry', text: row.carryText, icon: 'send' });
+  items.push({ key: 'delete', text: t('common.delete'), icon: 'trash', danger: true });
   return items;
 }
 

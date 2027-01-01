@@ -3,13 +3,13 @@
     <view class="head">
       <view class="avatar"><aio-icon name="user" size="56" color="primary" theme="{{theme}}" /></view>
       <view>
-        <view class="head-title">综合工具箱</view>
-        <view class="hint">版本 {{version}}</view>
+        <view class="head-title">{{t.appName}}</view>
+        <view class="hint">{{t.version}} {{version}}</view>
       </view>
     </view>
 
     <view class="card">
-      <view class="title">主题</view>
+      <view class="title">{{t.themeTitle}}</view>
       <view class="seg">
         <view class="seg-item press {{item.selected ? 'on' : ''}}" wx:for="{{themes}}" wx:key="key" data-key="{{item.key}}" bindtap="onPickTheme">{{item.name}}</view>
       </view>

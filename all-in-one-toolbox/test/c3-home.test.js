@@ -26,7 +26,8 @@ test('额度概览整形：空数据、万位换算、估算提示', () => {
 });
 
 test('入口：主入口与 11 个工具路径齐全', () => {
-  assert.strictEqual(H.MAIN_ENTRIES.length, 5);
+  assert.strictEqual(H.MAIN_ENTRIES.length, 7);
+  assert.deepStrictEqual(H.MAIN_ENTRIES.map((e) => e.id), ['chat', 'image', 'copy', 'tools', 'ocr', 'translate', 'mine']);
   assert.strictEqual(H.toolEntries().length, 3);
   assert.strictEqual(TOOLS.length, 11);
 });

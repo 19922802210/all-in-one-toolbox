@@ -2,3 +2,7 @@
 *.zip
 node_modules/
 tools/acceptance/.browsers/
+
+# Python 运行缓存
+__pycache__/
+*.pyc

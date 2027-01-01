@@ -1,0 +1,5 @@
+@import "../ocr/index.wxss";
+.target-label { margin-top: 24rpx; font-size: 28rpx; font-weight: 600; }
+.targets { display: flex; flex-wrap: wrap; margin-top: 12rpx; }
+.acts { display: flex; margin-top: 8rpx; }
+.acts .btn + .btn { margin-left: 16rpx; }

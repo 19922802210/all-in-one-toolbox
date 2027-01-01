@@ -3,6 +3,7 @@
 // 👨‍👩‍👧（家庭，5 个码点）、🇨🇳（国旗，2 个码点）、👍🏽（带肤色）、e + 组合重音、\r\n 都算 1 个。
 // 不依赖 Intl.Segmenter（小程序各端支持情况不一），自己按 Unicode 字素簇的主要规则合并；
 // 引擎支持 \p{M} 时用它识别组合符，否则用常见组合符的码位范围。
+const { t } = require('../../../utils/i18n');
 
 let MARK = null;
 try {
@@ -83,19 +84,19 @@ function count(text) {
 // 页面展示用的行
 function rows(c) {
   return [
-    { label: '字符数', value: c.chars },
-    { label: '不含空格', value: c.charsNoSpace },
-    { label: '中文字', value: c.cjk },
-    { label: '英文词', value: c.words },
-    { label: '行数', value: c.lines },
-    { label: '段落数', value: c.paragraphs },
-    { label: 'UTF-8 字节', value: c.bytes || 0 }
+    { label: t('tool_wordcount.chars'), value: c.chars },
+    { label: t('tool_wordcount.charsNoSpace'), value: c.charsNoSpace },
+    { label: t('tool_wordcount.cjk'), value: c.cjk },
+    { label: t('tool_wordcount.words'), value: c.words },
+    { label: t('tool_wordcount.lines'), value: c.lines },
+    { label: t('tool_wordcount.paragraphs'), value: c.paragraphs },
+    { label: t('tool_wordcount.bytes'), value: c.bytes || 0 }
   ];
 }
 
 // 复制用的文字摘要
 function toText(c) {
-  return rows(c).map((r) => `${r.label}：${r.value}`).join('\n');
+  return rows(c).map((r) => t('common.kv', { k: r.label, v: r.value })).join('\n');
 }
 
 module.exports = { count, rows, toText, graphemeCount, utf8Bytes };

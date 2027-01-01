@@ -23,7 +23,9 @@
     "pages/tools/datediff/index",
     "pages/tools/unit/index",
     "pages/tools/qrcode/index",
-    "pages/tools/currency/index"
+    "pages/tools/currency/index",
+    "pages/ocr/index",
+    "pages/translate/index"
   ],
   "window": {
     "navigationBarTitleText": "综合工具箱",

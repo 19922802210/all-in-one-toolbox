@@ -13,7 +13,8 @@ Folder names are in Chinese and are kept as they are; the English names below ar
 
 | Project | Folder | Type | Entry point | Status |
 |---|---|---|---|---|
-| All-in-One All-in-One Toolbox mini program (personal edition) | [`all-in-one-toolbox/`](all-in-one-toolbox/) | WeChat mini program | Import the folder into WeChat DevTools | Usable; two review rounds merged (#13, #26); Chinese-only interface (personal edition), use the open-source template for English |
+| All-in-One Toolbox mini program (deluxe edition) | [`all-in-one-toolbox/`](all-in-one-toolbox/) | WeChat mini program | Import the folder into WeChat DevTools | Usable; two review rounds merged (#13, #26); continuing draft #54 with in-chat draw mode, photo OCR, photo translate, attachments and export, bilingual UI and three theme modes; export the private deluxe edition with `scripts/export-private.js` |
+| All-in-One Toolbox mini program (lite edition) | [`all-in-one-toolbox-lite/`](all-in-one-toolbox-lite/) | WeChat mini program | Import the folder into WeChat DevTools | Usable; chat + image generation only, photos/images and Excel/Word/PDF via the cloud function, bilingual UI and three theme modes |
 | CloudBase AI Starter (open-source template) | [`cloudbase-miniapp-ai-starter/`](cloudbase-miniapp-ai-starter/) | WeChat mini program template | Import into WeChat DevTools; demo mode when not configured | Usable; three review rounds merged (#14, #29, #31); Chinese & English interface; not public, no release yet |
 | Property Office Toolbox | — | — | — | Moved to a private repository; not in this repository |
 | Xiaoding Studio website | — | — | — | Moved to a private repository; not in this repository |
@@ -29,11 +30,13 @@ Item-by-item acceptance results, test counts and the things you need to do yours
 
 ## How to use each project
 
-### All-in-One All-in-One Toolbox mini program (personal edition)
-- What it does: AI chat, AI images, a copy workshop (12 templates), 11 local tools, plus themes, usage, saved items and backup / restore.
-- Run: WeChat DevTools → import `all-in-one-toolbox/` → enter your own AppID → preview or upload a trial version. Step by step in the [README](all-in-one-toolbox/README.md) / [README.en](all-in-one-toolbox/README.en.md).
-- Tests: in that folder run `node --test` and `node scripts/check.js`.
-- Limits: an individual-owned mini program can only be used as a trial version; behaviour on real devices is not verified; the interface is Chinese only (the open-source template has English).
+### All-in-One Toolbox mini programs (deluxe and lite)
+- Deluxe (`all-in-one-toolbox/`): AI chat (image/text/PDF/DOCX/XLSX attachments, draw mode, export, saved items, session management), AI images, a copy workshop (12 templates), a toolbox showing unit converter, word count and currency converter (8 legacy tools keep their pages but are hidden from the entries), photo OCR, photo translate, bilingual Chinese/English UI, light/dark/system themes, usage, saved items and backup / restore; the optional `cloudfunctions/document-bridge` function parses and exports documents.
+- Lite (`all-in-one-toolbox-lite/`): chat + image generation only; photos/images and Excel/Word/PDF via the cloud function, with image generation invoked from the composer and posted back into the chat; bilingual and three themes too.
+- Private deluxe: run `node scripts/export-private.js <outDir outside the repo>` in `all-in-one-toolbox/` and push the exported folder to your own private repo; the script never reads or writes real env IDs or AppIDs.
+- Run: WeChat DevTools → import the folder → enter your own AppID → preview or upload a trial version. Details in the deluxe [README.en](all-in-one-toolbox/README.en.md) and the lite README.
+- Tests: in the edition's folder run `node --test`, `node scripts/check.js`, `node scripts/verify-import.js --zip`; document tests are described in the deluxe README.
+- Limits: an individual-owned mini program can only be used as a trial version; behaviour on real devices is not verified; neither edition's cloud function has been deployed for real and two-account isolation is untested.
 
 ### CloudBase AI Starter (cloudbase-miniapp-ai-starter)
 - What it does: a CloudBase AI mini program template derived from the personal edition with personal data removed. Chinese and English, MIT license.

@@ -1,5 +1,8 @@
 // 底部操作菜单
+const { i18nBehavior } = require('../../utils/i18n-behavior');
+
 Component({
+  behaviors: [i18nBehavior([])],
   properties: {
     title: { type: String, value: '' },
     items: { type: Array, value: [] },

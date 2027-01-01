@@ -1,6 +1,7 @@
 // 单位换算：上下两个输入框双向实时换算
 const { createPage } = require('../../../utils/page');
 const { storage } = require('../../../utils/storage');
+const { t } = require('../../../utils/i18n');
 const tools = require('../logic');
 const L = require('./logic');
 
@@ -12,10 +13,12 @@ function indexOfUnit(cat, id) {
 }
 
 createPage({
+  i18n: ['tl', 'tool_unit'],
+  navTitleKey: 'toolsCfg.unit.name',
   data: {
-    cats: L.CATEGORIES.map((c) => ({ id: c.id, name: c.name })),
+    cats: [],
     catId: 'length',
-    units: L.CATEGORIES[0].units,
+    units: [],
     fromIdx: indexOfUnit(L.CATEGORIES[0], 'm'),
     toIdx: indexOfUnit(L.CATEGORIES[0], 'cm'),
     aText: '',
@@ -28,10 +31,16 @@ createPage({
     storage.pushRecent(tools.recentEntry('unit'));
   },
 
+  // 类别和单位名称随语言变化（onLoad 时 createPage 也会调用一次）
+  onLangChange() {
+    const cat = L.getCategory(this.data.catId);
+    this.setData({ cats: L.CATEGORIES.map((c) => ({ id: c.id, name: c.name })), units: cat.units.map((u) => ({ id: u.id, name: u.name })) });
+  },
+
   onPickCat(e) {
     const cat = L.getCategory(e.currentTarget.dataset.id);
     const pair = DEFAULT_PAIR[cat.id];
-    this.setData({ catId: cat.id, units: cat.units, fromIdx: indexOfUnit(cat, pair[0]), toIdx: indexOfUnit(cat, pair[1]) });
+    this.setData({ catId: cat.id, units: cat.units.map((u) => ({ id: u.id, name: u.name })), fromIdx: indexOfUnit(cat, pair[0]), toIdx: indexOfUnit(cat, pair[1]) });
     this.recalc();
   },
 
@@ -83,11 +92,11 @@ createPage({
   onCopy() {
     const { units, fromIdx, toIdx, aText, bText } = this.data;
     if (!String(aText).trim() || !String(bText).trim()) {
-      this.$toast('请先输入要换算的数字', 'warn');
+      this.$toast(t('tool_unit.copyEmpty'), 'warn');
       return undefined;
     }
     const text = `${aText} ${units[fromIdx].name} = ${bText} ${units[toIdx].name}`;
-    return this.$lock('copy', () => this.$copy(text, '已复制'));
+    return this.$lock('copy', () => this.$copy(text, t('common.copied')));
   },
 
   onClear() {

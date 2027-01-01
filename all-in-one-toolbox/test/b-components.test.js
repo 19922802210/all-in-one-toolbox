@@ -37,8 +37,8 @@ function instance(def, props = {}) {
 const SPEC = {
   'aio-icon': { name: '', size: 40, color: 'text', theme: 'light' },
   'aio-loading': { show: false, text: '', mode: 'inline', theme: 'light' },
-  'aio-empty': { icon: 'inbox', title: '这里还是空的', desc: '', actionText: '', theme: 'light' },
-  'aio-error': { icon: 'alert', title: '出错了', code: '', desc: '', retryText: '重试', showRetry: true, theme: 'light' },
+  'aio-empty': { icon: 'inbox', title: '', desc: '', actionText: '', theme: 'light' },
+  'aio-error': { icon: 'alert', title: '', code: '', desc: '', retryText: '', showRetry: true, theme: 'light' },
   'aio-menu': { title: '', items: [], theme: 'light' },
   'aio-markdown': { content: '', streaming: false, theme: 'light' },
   'aio-skeleton': { rows: 3, image: false, ratio: '1:1', theme: 'light' }

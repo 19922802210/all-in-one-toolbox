@@ -1,14 +1,17 @@
-// 文本模型清单（只有这 4 个走小程序成长计划赠送额度）
+// 文本模型清单（只有这 4 个走小程序成长计划赠送额度）；显示名随界面语言变化
+const i18n = require('../utils/i18n');
+
 const RETIRE = '2027-01-22T00:00:00+08:00';
 const SOON_MS = 30 * 24 * 3600 * 1000;
 const DEFAULT_MODEL = 'hy4-flash';
+const LOCALE_KEY = { 'hy4-flash': 'hy4-flash', hy4: 'hy4', 'deepseek-v4.1-flash': 'dsFlash', 'deepseek-v4.1-flash-1017': 'dsFlash1017' };
 
 const MODELS = [
-  { id: 'hy4-flash', name: '混元 4 Flash', tag: '快', desc: '日常问答、改写、翻译，响应快', default: true },
-  { id: 'hy4', name: '混元 4', tag: '强', desc: '复杂分析、长文写作、需要更强推理时用' },
-  { id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', tag: '', desc: '代码与逻辑推理，中英文都稳', retireAt: RETIRE },
-  { id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1017', tag: '', desc: '固定版本，结果更可复现', retireAt: RETIRE }
-];
+  { id: 'hy4-flash', default: true },
+  { id: 'hy4' },
+  { id: 'deepseek-v4.1-flash', retireAt: RETIRE },
+  { id: 'deepseek-v4.1-flash-1017', retireAt: RETIRE }
+].map((m) => i18n.localized(m, `models.${LOCALE_KEY[m.id]}`, ['name', 'tag', 'desc']));
 
 const getModel = (id) => MODELS.find((m) => m.id === id);
 

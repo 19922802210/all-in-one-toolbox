@@ -25,8 +25,8 @@
     </view>
     <view wx:elif="{{block.type === 'code'}}" class="code">
       <view class="code-head">
-        <text>{{block.lang || '代码'}}{{block.open ? '（生成中）' : ''}}</text>
-        <text class="copy" data-index="{{bi}}" bindtap="onCopyCode">复制代码</text>
+        <text>{{block.lang || t.codeFallback}}{{block.open ? t.generating : ''}}</text>
+        <text class="copy" data-index="{{bi}}" bindtap="onCopyCode">{{t.copyCode}}</text>
       </view>
       <scroll-view scroll-x class="code-scroll"><text class="code-text" user-select>{{block.text}}</text></scroll-view>
     </view>

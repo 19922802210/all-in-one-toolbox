@@ -1,5 +1,6 @@
 // AI 纯函数：消息构建、结果解析、错误翻译
 const { estimateTokens, estimateMessages } = require('../utils/token');
+const { t } = require('../utils/i18n');
 
 const IMAGE_MODEL = 'hy-image-v3.5-preview';
 
@@ -62,28 +63,32 @@ function extractImage(res) {
   return { url: img.url, width: img.width, height: img.height };
 }
 
-const ERRORS = {
-  E_SDK_MISSING: ['当前微信基础库太旧，请升级微信，或把开发者工具基础库调到 3.17.4 以上', false],
-  E_MODEL_OFFLINE: ['这个模型已下线或不可用，请换一个模型', false],
-  E_QUOTA: ['额度用完了或资源不足，请到云开发控制台查看资源包（不要开通付费）', false],
-  E_RATE: ['请求太频繁，请稍等几秒再试', true],
-  E_MODERATION: ['内容没通过安全审核，请换个说法', false],
-  E_AUTH: ['云开发环境未就绪：请确认填了自己的 AppID（游客模式不行）', false],
-  E_NO_ENV: ['还没配置云开发环境 ID：复制 config.example.js 为 config.js，填入你的环境 ID 后重新编译（见 README）', false],
-  E_PARAM: ['参数不被接受，请在设置里恢复默认温度', false],
-  E_TIMEOUT: ['等太久了，可能网络慢或模型忙，请重试', true],
-  E_NET: ['网络不通，请检查网络后重试', true],
-  E_SERVER: ['服务暂时出错，请稍后重试', true],
-  E_EMPTY: ['模型没有返回内容，请重试或换个说法', true],
-  // 请求已发出但返回里没有可读的流：不自动重发，避免同一个问题扣两次额度
-  E_STREAM_SHAPE: ['请求已发出，但返回格式不是流式，为避免重复扣费没有自动重发。可以稍后手动重试', true],
-  // 收到部分内容后长时间没有新内容
-  E_IDLE: ['长时间没有收到新内容，已中断，前面收到的部分已保留', true],
-  // 生图超时：服务端可能还在生成并扣费，不建议马上重试
-  E_IMAGE_TIMEOUT: ['等了很久还没出图。服务端可能还在生成，并可能已经扣了额度；结果晚到会自动存进画廊，建议先等几分钟再决定是否重试', false],
-  E_STORAGE: ['本地存储空间不足，请到设置清理历史', false],
-  E_UNKNOWN: ['出了点问题，请重试', true]
+// 错误码 → 是否可重试。提示文案在 locales 的 errors 分区，按当前界面语言取
+const RETRYABLE = {
+  E_SDK_MISSING: false,
+  E_MODEL_OFFLINE: false,
+  E_QUOTA: false,
+  E_RATE: true,
+  E_MODERATION: false,
+  E_AUTH: false,
+  E_NO_ENV: false,
+  E_PARAM: false,
+  E_TIMEOUT: true,
+  E_NET: true,
+  E_SERVER: true,
+  E_EMPTY: true,
+  E_STREAM_SHAPE: true,
+  E_IDLE: true,
+  E_IMAGE_TIMEOUT: false,
+  E_STORAGE: false,
+  E_UNKNOWN: true
 };
+
+// ERRORS[code][0] 是当前语言的提示，[1] 是是否可重试（读取时才取词，所以切换语言立即生效）
+const ERRORS = {};
+Object.keys(RETRYABLE).forEach((code) => {
+  ERRORS[code] = Object.defineProperty([null, RETRYABLE[code]], 0, { get: () => t('errors.' + code), enumerable: true });
+});
 
 // 顺序固定；只匹配整词或短语
 const TEXT_RULES = [

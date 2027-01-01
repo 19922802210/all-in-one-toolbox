@@ -1,9 +1,9 @@
 @import "./styles/theme.wxss";
 
-page { background: #F5F6F8; font-size: 30rpx; line-height: 1.6; --t-fast: 120ms; --t-base: 220ms; --ease: cubic-bezier(.2,.8,.2,1); }
+page { background: #F5F6F8; font-size: 30rpx; line-height: 1.6; --t-fast: 120ms; --t-base: 220ms; --ease: cubic-bezier(.2,.8,.2,1); --radius: 28rpx; --radius-sm: 20rpx; --radius-pill: 999rpx; }
 view, text, input, textarea, button, scroll-view { box-sizing: border-box; }
 
-.page { min-height: 100vh; background: var(--bg); color: var(--text); transition: background-color var(--t-base), color var(--t-base); }
+.page { min-height: 100vh; width: 100%; overflow-x: hidden; background: var(--bg); color: var(--text); transition: background-color var(--t-base), color var(--t-base); animation: pageIn var(--t-base) var(--ease); }
 /* 大屏限宽必须用 px（rpx 会随屏幕放大） */
 .page-inner { max-width: 640px; margin: 0 auto; padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom)); }
 /* tab 页额外给自定义 tabBar 留位置 */

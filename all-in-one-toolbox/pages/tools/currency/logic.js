@@ -1,10 +1,10 @@
 // Frankfurter v1 supplies a dated EUR-base snapshot; cross-rates use that same snapshot.
-const CURRENCIES = [
-  {id:'CNY', name:'CNY 人民币'}, {id:'USD', name:'USD 美元'}, {id:'EUR', name:'EUR 欧元'},
-  {id:'JPY', name:'JPY 日元'}, {id:'HKD', name:'HKD 港元'}, {id:'GBP', name:'GBP 英镑'},
-  {id:'AUD', name:'AUD 澳元'}, {id:'CAD', name:'CAD 加元'}, {id:'CHF', name:'CHF 瑞士法郎'},
-  {id:'SGD', name:'SGD 新加坡元'}, {id:'KRW', name:'KRW 韩元'}, {id:'NZD', name:'NZD 新西兰元'}
-];
+const { t } = require('../../../utils/i18n');
+
+// 币种名称随界面语言变化（locales 的 tool_currency.names 分区）
+const currency = (id) => ({ id, get name() { return t('tool_currency.names.' + id); } });
+const CURRENCIES = ['CNY', 'USD', 'EUR', 'JPY', 'HKD', 'GBP', 'AUD', 'CAD', 'CHF', 'SGD', 'KRW', 'NZD'].map(currency);
+
 function snapshot(data) {
   if (!data || data.base !== 'EUR' || !/^\d{4}-\d{2}-\d{2}$/.test(data.date || '') || !data.rates || typeof data.rates !== 'object') return null;
   const parsed = new Date(data.date + 'T00:00:00Z');

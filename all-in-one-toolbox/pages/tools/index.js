@@ -5,7 +5,13 @@ const L = require('./logic');
 
 createPage({
   tabIndex: 3,
+  i18n: ['tl'],
   data: { keyword: '', list: VISIBLE_TOOLS },
+
+  // 切换语言：列表里的工具名称和说明重新取词
+  onLangChange() {
+    this.setData({ list: L.filterTools(this.data.keyword, VISIBLE_TOOLS) });
+  },
 
   // 输入时实时过滤
   onSearch(e) {
@@ -23,4 +29,3 @@ createPage({
     this.$go(e.currentTarget.dataset.path);
   }
 });
-

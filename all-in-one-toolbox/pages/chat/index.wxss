@@ -34,7 +34,7 @@
 .send.off { opacity: .4; }
 
 /* 弹层：高于 tabBar(900)，低于菜单(1000) */
-.sheet-mask { position: fixed; inset: 0; z-index: 950; display: flex; align-items: flex-end; justify-content: center; background: var(--mask); animation: fade 180ms ease; }
+.sheet-mask { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 950; display: flex; align-items: flex-end; justify-content: center; background: var(--mask); animation: fade 180ms ease; }
 .sheet { width: 100%; max-width: 640px; max-height: 80vh; padding: 0 32rpx calc(24rpx + env(safe-area-inset-bottom)); border-radius: 36rpx 36rpx 0 0; background: var(--card); color: var(--text); animation: up 240ms cubic-bezier(.2,.8,.2,1); }
 .sheet-title { padding: 28rpx 0 16rpx; text-align: center; font-size: 32rpx; font-weight: 600; }
 .sheet-scroll { max-height: 68vh; }
@@ -67,3 +67,14 @@
 
 
 .message-image { display: block; width: 240rpx; height: 240rpx; max-width: 60vw; border-radius: 16rpx; margin-bottom: 10rpx; }
+
+.draw-toggle { display: flex; align-items: center; justify-content: center; width: 64rpx; height: 88rpx; margin-right: 8rpx; border-radius: 20rpx; }
+.draw-toggle.on { background: var(--primary-soft); }
+.draw-hint { padding: 10rpx 16rpx; margin-bottom: 10rpx; border-radius: 16rpx; font-size: 24rpx; color: var(--text-2); background: var(--primary-soft); }
+.draw-slow { color: var(--warn); }
+.ai-image { margin-bottom: 0; }
+.bubble.assistant .ai-image + aio-markdown { display: block; margin-top: 10rpx; }
+.emoji-grid { padding: 8rpx 4rpx; border: 1px solid var(--border); }
+.emoji-cell { border-radius: 16rpx; }
+.emoji-cell:active { background: var(--bg-2); }
+.message-image { border: 1px solid var(--border); }

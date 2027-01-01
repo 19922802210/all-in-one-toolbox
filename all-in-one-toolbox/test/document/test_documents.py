@@ -3,6 +3,7 @@ import io
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -33,20 +34,26 @@ class Documents(unittest.TestCase):
                     self.assertEqual(sheet['A2'].value, '=1+1')
 
     def test_pdf_roundtrip(self):
-        self.assertTrue(shutil.which('pdftotext'), '安装 poppler 的 pdftotext 后运行此验收')
+        # PDF 文字层用纯 Python 的 pypdf 读取（跨平台）；pdftotext 存在时再额外核对英文。
+        # Read the PDF text layer with pypdf (pure Python, cross-platform); pdftotext is optional.
+        from pypdf import PdfReader
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / 'sample.pdf'
             p.write_bytes(export.render('中文测试\nHello PDF', '.pdf'))
-            text = extract.extract(p)
+            text = PdfReader(str(p)).pages[0].extract_text()
             self.assertIn('中文测试', text)
             self.assertIn('Hello PDF', text)
+            if shutil.which('pdftotext'):
+                run = subprocess.run(['pdftotext', str(p), '-'], capture_output=True)
+                self.assertEqual(run.returncode, 0)
+                self.assertIn('Hello PDF', run.stdout.decode('utf-8', 'replace'))
 
     def test_limits_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as d:
             src, dst = Path(d) / 'in.txt', Path(d) / 'out.docx'
             src.write_text('中文', encoding='utf-8')
             dst.write_bytes(b'keep')
-            run = subprocess.run(['python3', str(ROOT / 'scripts/export-document.py'), str(src), str(dst)], capture_output=True)
+            run = subprocess.run([sys.executable, str(ROOT / 'scripts/export-document.py'), str(src), str(dst)], capture_output=True)
             self.assertNotEqual(run.returncode, 0)
             self.assertEqual(dst.read_bytes(), b'keep')
         with self.assertRaises(ValueError):
