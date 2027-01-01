@@ -2,7 +2,7 @@
   <view class="page-inner">
     <view class="card">
       <view class="lab">长度：{{length}} 位</view>
-      <slider min="4" max="64" step="1" value="{{length}}" activeColor="#FF7A1A" backgroundColor="{{theme === 'dark' ? '#3A2F27' : '#F1E2D2'}}" block-size="20" bindchanging="onLenChanging" bindchange="onLenChange" />
+      <slider min="4" max="64" step="1" value="{{length}}" activeColor="{{theme === 'dark' ? '#FF8A33' : '#3B5CCC'}}" backgroundColor="{{theme === 'dark' ? '#3A2F27' : '#DFE2E7'}}" block-size="20" bindchanging="onLenChanging" bindchange="onLenChange" />
       <view class="lab">包含</view>
       <view class="opts">
         <view class="chip press {{opts[item.key] ? 'active' : ''}}" wx:for="{{switches}}" wx:key="key" data-key="{{item.key}}" bindtap="onToggle">{{item.name}}</view>
@@ -29,3 +29,4 @@
   <aio-menu id="aio-menu" />
   <aio-loading id="aio-loading" mode="overlay" theme="{{theme}}" />
 </view>
+
