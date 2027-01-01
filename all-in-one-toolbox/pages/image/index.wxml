@@ -24,7 +24,7 @@
           <view class="chip press {{item.selected ? 'active' : ''}}" wx:for="{{styles}}" wx:key="key" data-key="{{item.key}}" bindtap="onPickStyle">{{item.name}}</view>
         </view>
 
-        <view class="group">尺寸</view>
+        <view class="group row">尺寸 <button class="size-help" aria-label="尺寸说明" bindtap="onSizeHelp">!</button></view>
         <view class="chips">
           <view class="chip press {{item.selected ? 'active' : ''}}" wx:for="{{sizes}}" wx:key="ratio" data-ratio="{{item.ratio}}" bindtap="onPickSize">{{item.ratio}}</view>
         </view>
@@ -80,3 +80,4 @@
   <aio-menu id="aio-menu" />
   <aio-loading id="aio-loading" mode="overlay" theme="{{theme}}" />
 </view>
+
