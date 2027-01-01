@@ -465,7 +465,8 @@ test('货币页：英文界面下币种名、来源和错误提示都是英文',
   const inst = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(p) { Object.assign(this.data, p); }, selectComponent() { return null; } });
   try {
     inst.onLoad({});
-    assert.strictEqual(inst.data.error, 'No rates yet. Go online and retry');
+    assert.match(inst.data.error, /^No rates yet\. Go online and retry\./);
+    assert.match(inst.data.error, /api\.frankfurter\.dev/);
     assert.strictEqual(inst.data.rows[0].name, 'USD US dollar');
     // 缓存存在但联网失败：用缓存，提示英文
     store.set('dl:fx:frankfurter-v1', JSON.stringify({ base: 'EUR', date: '2026-12-31', rates: { CNY: 7, USD: 1.1 } }));

@@ -24,5 +24,4 @@
 .thumb.unsaved-pic { padding-top: 0; height: 480rpx; }
 
 
-.size-help { display: inline-flex; align-items: center; justify-content: center; width: 38rpx; height: 38rpx; margin: 0 0 0 12rpx; padding: 0; border: 1px solid var(--text-3); border-radius: 50%; background: transparent; color: var(--text-2); font-size: 24rpx; line-height: 1; }
-.size-help::after { border: 0; }
+.size-help { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 38rpx; height: 38rpx; min-width: 38rpx; max-width: 38rpx; min-height: 38rpx; max-height: 38rpx; margin: 0 0 0 12rpx; padding: 0; border: 1px solid var(--text-3); border-radius: 50%; background: transparent; color: var(--text-2); font-size: 22rpx; line-height: 1; box-sizing: border-box; }

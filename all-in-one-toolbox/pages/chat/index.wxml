@@ -36,7 +36,7 @@
           <block wx:else>
             <image wx:if="{{item.imagePath}}" class="message-image ai-image" src="{{item.imagePath}}" mode="aspectFill" data-id="{{item.id}}" catchtap="onPreviewImage" />
             <aio-markdown wx:if="{{item.content}}" content="{{item.content}}" streaming="{{item.streaming}}" theme="{{theme}}" bindcopycode="onCopyCode" bindtaplink="onTapLink" />
-            <view class="thinking" wx:elif="{{item.streaming}}">{{drawMode ? t.drawGenerating : t.thinking}}</view>
+            <view class="thinking" wx:elif="{{item.streaming}}">{{drawMode || item.model === 'hy-image-v3.5-preview' ? t.drawGenerating : t.thinking}}</view>
           </block>
         </view>
         <view class="note" wx:if="{{item.degraded}}">{{t.degraded}}</view>
@@ -63,7 +63,7 @@
     </view>
     <view class="input-bar">
       <view class="attach-button press" bindtap="onAttachment" aria-label="{{attachmentText.add}}">＋</view>
-      <button class="emoji-toggle press" aria-label="{{t.emoji}}" bindtap="onToggleEmoji">☺</button>
+      <view class="emoji-toggle press" role="button" aria-label="{{t.emoji}}" bindtap="onToggleEmoji"><text class="emoji-icon">☺</text></view>
       <view class="draw-toggle press {{drawMode ? 'on' : ''}}" bindtap="onToggleDraw" aria-label="{{t.drawToggle}}">
         <aio-icon name="wand" size="34" color="{{drawMode ? 'primary' : 'text-2'}}" theme="{{theme}}" />
       </view>

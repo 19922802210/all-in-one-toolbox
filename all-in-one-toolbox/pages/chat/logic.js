@@ -189,6 +189,35 @@ function decorateMessages(list, { streamingId = '', isFav = () => false } = {}) 
   }));
 }
 
+// ---------- 生图意图 ----------
+
+// 提问做法、要提示词、问功能位置的说法不当作生图请求
+const DRAW_ASK_RE = /怎么画|如何画|怎样画|怎么生成|如何生成|怎样生成|怎么制作|如何制作|提示词|画图代码|教程|步骤|怎么写|怎么描述|如何描述|怎么用|如何用|在哪|哪里|怎么开|怎么关|为什么|什么意思|how\s+to|how\s+do\s+i|prompt|tutorial|explain|what\s+is|where\s+is/i;
+// 中文：明确的生图对象（图片/海报/壁纸等）
+const DRAW_ZH_OBJ_RE = /(?:画|绘制|生成|创作|做|来|出)\s*(?:一|1|两|几)?\s*(?:张|幅|个|份|版)?\s*(?:图片|图像|插画|海报|壁纸|头像|表情包|图标|照片|logo)/i;
+// 中文：画图 + 对象/量词（画一只橘猫、绘制一个图标、画图）
+const DRAW_ZH_ACT_RE = /(?:画|绘制)\s*(?:一|个|张|幅|只|条|位|座|两|几)\s*[\u4e00-\u9fa5A-Za-z0-9]/;
+const DRAW_ZH_DRAW_RE = /(?:帮我|请|给我|替我)?\s*(?:画|绘制|生成|做|来)\s*(?:一|1)?\s*(?:张|幅|个)?\s*(?:图|画)(?:[\s，。,.!！?？]|$)/;
+// 英文：生图动词 + 图像名词
+const DRAW_EN_OBJ_RE = /\b(?:draw|paint|generate|create|make|render|design)\b[^.!?。！？]{0,48}\b(?:image|picture|photo|illustration|artwork|poster|wallpaper|avatar|logo|icon|drawing|painting|sketch|cartoon)\b/i;
+// 英文：draw/paint 后带宾语（排除 draw a conclusion 等固定说法）
+const DRAW_EN_ACT_RE = /\b(?:draw|paint)\s+(?:me\s+)?(?:a|an|some|the)?\s*[a-z0-9][\w\s-]{0,24}/i;
+const DRAW_EN_NOT_RE = /\b(?:conclusion|conclusions|attention|comparison|parallel|distinction|inference|line between)\b/i;
+// 只说了功能名、没有具体画面内容
+const DRAW_BARE_RE = /^(?:画图|生图|画个图|生成图片|draw|paint|generate image|create image)$/i;
+
+// 识别一句话是不是让 AI 直接出图（中英文）。带附件或询问做法的场景由调用方排除/跳过
+function detectDrawIntent(text) {
+  const s = String(text || '').trim();
+  if (!s || s.length > 500) return false;
+  if (DRAW_BARE_RE.test(s)) return false;
+  if (DRAW_ASK_RE.test(s)) return false;
+  if (DRAW_ZH_OBJ_RE.test(s) || DRAW_ZH_ACT_RE.test(s) || DRAW_ZH_DRAW_RE.test(s)) return true;
+  if (DRAW_EN_OBJ_RE.test(s)) return true;
+  if (DRAW_EN_ACT_RE.test(s) && !DRAW_EN_NOT_RE.test(s)) return true;
+  return false;
+}
+
 // ---------- 生成流程 ----------
 
 const plainError = (e) => ({ code: (e && e.code) || 'E_UNKNOWN', message: (e && e.message) || i18n.t('chat.genFailed'), retryable: !e || e.retryable !== false });
@@ -224,7 +253,7 @@ module.exports = {
   promptList, resolvePromptId, systemPromptText, addCustomPrompt, removeCustomPrompt,
   clampRounds, clampTemperature, inputHeight,
   favType, favPayload, menuItems, errorText, decorateMessages,
-  resultToPatch, generateReply
+  detectDrawIntent, resultToPatch, generateReply
 };
 
 

@@ -311,6 +311,8 @@ createPage({
     const text = this.data.input;
     if (!L.canSend(text, this.data.generating)) return undefined; // 空内容或正在生成：忽略
     if (this.data.imgGenerating) { this.$toast(i18n.t('chat.imageBusy'), 'warn'); return undefined; }
+    // 对话里直接说「画一张… / 生成图片…」：没有附件时直接调生图模型，把图片发回对话
+    if (!this.attachment && L.detectDrawIntent(text)) return this.onSendDrawIntent(text);
     return this.$lock('send', async () => {
       const attachment = this.attachment;
       if (attachment && attachment.kind === 'image' && !A.supportsImage(this.data.model)) {
@@ -333,6 +335,66 @@ createPage({
       clearTimeout(this.draftTimer);
       storage.setDraft(DRAFT_NAME, '');
       await this.generate(this.list, userMsg, composed.content);
+    });
+  },
+
+  // 对话中说要画图：先存用户消息，再调混元生图并把图片作为一条图片消息追加到对话
+  onSendDrawIntent(text) {
+    return this.$lock('image', async () => {
+      const prompt = L.composePrompt(L.clampPrompt(String(text).trim()), this.data.imgStyleKey);
+      const size = L.sizeFor(this.data.imgRatio);
+      const userMsg = L.createMessage('user', String(text).trim());
+      this.onRemoveAttachment();
+      this.setInput('', false);
+      clearTimeout(this.draftTimer);
+      storage.setDraft(DRAFT_NAME, '');
+      const withUser = this.persist(this.list.concat(userMsg));
+      if (!withUser) return;
+      this.list = withUser;
+      this.renderMessages();
+      this.setData({ imgGenerating: true, imgSlow: false, imgError: null, imgErrorText: '' });
+      try {
+        const r = await L.generateImage({
+          ai,
+          prompt,
+          size,
+          save: (url) => imageStore.saveGenerated(wx, url),
+          timeoutMs: this.imageTimeoutMs,
+          slowMs: this.imageSlowMs,
+          onSlow: () => { if (!this._dead) this.setData({ imgSlow: true }); }
+        });
+        if (this._dead) {
+          if (r.saved && r.saved.path) imageStore.cleanup(wx, storage, [r.saved.path]).catch(() => {});
+          return;
+        }
+        const msg = L.createMessage('assistant', prompt, {
+          kind: 'image',
+          prompt,
+          size,
+          model: IMAGE_MODEL,
+          imagePath: r.saved.persisted ? r.saved.path : '',
+          imageUrl: r.saved.persisted ? '' : (r.saved.remoteUrl || r.image.url)
+        });
+        const saved = this.persist(this.list.concat(msg));
+        if (!saved) {
+          if (r.saved && r.saved.path) await imageStore.cleanup(wx, storage, [r.saved.path]);
+          this.$toast(L.errorText({ code: 'E_STORAGE', message: '' }), 'error', 3500);
+          return;
+        }
+        this.list = saved;
+        this.renderMessages();
+        if (r.saved.persisted) this.$toast(i18n.t('image.success'), 'success');
+        else this.$toast(i18n.t('image.savedRemoteWarn'), 'warn', 4000);
+      } catch (err) {
+        if (this._dead) return;
+        const info = L.plainError(err);
+        const failMsg = L.createMessage('assistant', L.errorText(info), { error: info, model: IMAGE_MODEL });
+        const saved = this.persist(this.list.concat(failMsg));
+        if (saved) { this.list = saved; this.renderMessages(); }
+        this.$toast(L.errorText(info), 'error', 3500);
+      } finally {
+        if (!this._dead) this.setData({ imgGenerating: false, imgSlow: false });
+      }
     });
   },
 

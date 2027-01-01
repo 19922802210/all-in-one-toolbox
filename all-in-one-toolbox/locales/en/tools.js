@@ -21,8 +21,8 @@ module.exports = {
     rateMeta: '{source} · rate date {date}', disclaimer: 'For reference only. Actual exchange rates and fees depend on your provider.',
     copyResult: 'Copy result', refresh: 'Update rates', copied: 'Copied', noCopy: 'Nothing to copy yet', copyRateDate: 'Rate date: {date}',
     cacheSource: 'Offline cache', remoteSource: 'Frankfurter reference rates',
-    noNetwork: 'Cannot reach the network. Go online and update the rates first', cacheSaveFailed: 'Rates updated, but saving the cache failed',
-    staleCache: 'Update failed. Using the last cache; check the date', noRates: 'No rates yet. Go online and retry',
+    noNetwork: 'Cannot update rates: check your network first. If it keeps failing, add https://api.frankfurter.dev to the request allowed domains under Development → Development Settings → Server Domains in the WeChat Mini Program admin', cacheSaveFailed: 'Rates updated, but saving the cache failed',
+    staleCache: 'Update failed. Still using the last cache; check the date. If it keeps failing, make sure https://api.frankfurter.dev is in the request allowed domains in the WeChat Mini Program admin', noRates: 'No rates yet. Go online and retry. If it keeps failing, add https://api.frankfurter.dev to the request allowed domains in the WeChat Mini Program admin',
     names: {
       CNY: 'CNY Chinese yuan', USD: 'USD US dollar', EUR: 'EUR Euro', JPY: 'JPY Japanese yen', HKD: 'HKD Hong Kong dollar', GBP: 'GBP British pound',
       AUD: 'AUD Australian dollar', CAD: 'CAD Canadian dollar', CHF: 'CHF Swiss franc', SGD: 'SGD Singapore dollar', KRW: 'KRW Korean won', NZD: 'NZD New Zealand dollar'

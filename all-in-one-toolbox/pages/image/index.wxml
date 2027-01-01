@@ -24,7 +24,7 @@
           <view class="chip press {{item.selected ? 'active' : ''}}" wx:for="{{styles}}" wx:key="key" data-key="{{item.key}}" bindtap="onPickStyle">{{item.name}}</view>
         </view>
 
-        <view class="group row">{{t.sizeLabel}} <button class="size-help" aria-label="{{t.sizeHelpTitle}}" bindtap="onSizeHelp">!</button></view>
+        <view class="group row">{{t.sizeLabel}}<view class="size-help press" role="button" aria-label="{{t.sizeHelpTitle}}" bindtap="onSizeHelp">!</view></view>
         <view class="chips">
           <view class="chip press {{item.selected ? 'active' : ''}}" wx:for="{{sizes}}" wx:key="ratio" data-ratio="{{item.ratio}}" bindtap="onPickSize">{{item.ratio}}</view>
         </view>

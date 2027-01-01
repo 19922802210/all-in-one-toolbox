@@ -21,8 +21,8 @@ module.exports = {
     rateMeta: '{source} · 汇率日期 {date}', disclaimer: '仅供参考，实际交易汇率和费用以服务商为准。',
     copyResult: '复制结果', refresh: '更新汇率', copied: '已复制', noCopy: '暂无可复制的结果', copyRateDate: '汇率日期：{date}',
     cacheSource: '离线缓存', remoteSource: 'Frankfurter 参考汇率',
-    noNetwork: '无法联网；请先联网更新汇率', cacheSaveFailed: '汇率已更新，但缓存保存失败',
-    staleCache: '更新失败，使用上次缓存；请留意日期', noRates: '暂无汇率，请联网后重试',
+    noNetwork: '无法联网更新汇率：请先检查网络。若一直失败，请到微信公众平台「开发管理 → 开发设置 → 服务器域名」把 https://api.frankfurter.dev 加入 request 合法域名', cacheSaveFailed: '汇率已更新，但缓存保存失败',
+    staleCache: '更新失败，已继续使用上次缓存（请留意日期）。若一直失败，请确认微信小程序后台已在 request 合法域名中加入 https://api.frankfurter.dev', noRates: '暂无汇率：请联网后重试。若一直失败，请到微信公众平台把 https://api.frankfurter.dev 加入 request 合法域名',
     names: {
       CNY: 'CNY 人民币', USD: 'USD 美元', EUR: 'EUR 欧元', JPY: 'JPY 日元', HKD: 'HKD 港元', GBP: 'GBP 英镑',
       AUD: 'AUD 澳元', CAD: 'CAD 加元', CHF: 'CHF 瑞士法郎', SGD: 'SGD 新加坡元', KRW: 'KRW 韩元', NZD: 'NZD 新西兰元'

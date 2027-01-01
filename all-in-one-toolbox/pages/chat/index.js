@@ -462,6 +462,8 @@ createPage({
     if (this.data.drawMode) return this.onSendDraw();
     const text = this.data.input;
     if (!L.canSend(text, this.data.generating)) return undefined; // 空内容或正在生成：忽略
+    // 对话里直接说「画一张… / 生成图片…」：没有附件时直接调生图模型，不只回提示词
+    if (!this.attachment && L.detectDrawIntent(text)) return this.onSendDraw();
     return this.$lock('send', async () => {
       const attachment = this.attachment;
       if (attachment && attachment.kind === 'image' && !A.supportsImage(this.data.model)) { this.$toast(this.data.attachmentText.imageModel, 'warn'); return; }
@@ -508,7 +510,8 @@ createPage({
     const r = L.trimForRegenerate(this.list, id);
     if (!r || id !== this.streamingId()) return undefined; // 只有最后一条助手回复能重新生成
     const last = this.list[this.list.length - 1];
-    if (last && last.generated) {
+    // 画图消息（含失败待重试的）重新生成仍走生图
+    if (last && (last.generated || last.model === 'hy-image-v3.5-preview')) {
       return this.$lock('send', async () => {
         await this.generateDraw(this.data.currentId, r.history, r.userMsg);
       });
