@@ -7,22 +7,15 @@
     "enhance": true,
     "minified": true,
     "postcss": true,
-    "urlCheck": false
+    "urlCheck": false,
+    "ignoreDevUnusedFiles": false,
+    "ignoreUploadUnusedFiles": false
   },
   "packOptions": {
     "ignore": [
-      {
-        "type": "folder",
-        "value": "test"
-      },
-      {
-        "type": "folder",
-        "value": "scripts"
-      },
-      {
-        "type": "folder",
-        "value": ".kiro"
-      }
+      { "type": "folder", "value": "test" },
+      { "type": "folder", "value": "scripts" },
+      { "type": "folder", "value": ".kiro" }
     ]
   }
 }
